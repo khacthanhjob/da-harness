@@ -1,0 +1,50 @@
+flowchart LR
+    subgraph date["Date Dimension"]
+        T_Date["Date (10 cols)"]
+    end
+    subgraph fact["Fact Tables"]
+        T_DataPlan["DataPlan (8 cols)"]
+        T_Sales["Sales (18 cols)"]
+        T_dim_receivables_detail["dim_receivables_detail (20 cols)"]
+        T_fact_planning["fact_planning (4 cols)"]
+    end
+    subgraph dimension["Dimension Tables"]
+        T_Counties["Counties (7 cols)"]
+        T_Countries["Countries (2 cols)"]
+        T_CustomerGroups["CustomerGroups (6 cols)"]
+        T_Customers["Customers (10 cols)"]
+        T_Employees["Employees (2 cols)"]
+        T_Group_Unit["Group Unit (2 cols)"]
+        T_MaterialGroups["MaterialGroups (2 cols)"]
+        T_Products["Products (7 cols)"]
+        T_Provinces["Provinces (7 cols)"]
+    end
+    subgraph measure_table["Measure Tables"]
+        T_BOD_Measure["BOD Measure (25 measures)"]
+        T_Dashboard_BOD["Dashboard BOD (3 measures)"]
+        T_Label["Label (17 measures)"]
+        T_Measure["Measure (87 measures)"]
+        T_Parameter["Parameter (18 measures)"]
+    end
+    subgraph field_parameter["Field Parameters"]
+        T_Parameter_Measure["Parameter Measure (4 cols)"]
+        T_Parameter_Objects["Parameter Objects (3 cols)"]
+        T_Parameter_Objects_CustomerTypes["Parameter Objects CustomerTypes (2 cols)"]
+        T_Parameter_Previous_Year["Parameter Previous Year (4 cols)"]
+    end
+    T_Parameter_Objects_CustomerTypes -->|"Type = CustomerType"| T_Sales
+    T_MaterialGroups -->|"ProductGroup = ProductGroup"| T_Products
+    T_Counties -->|"CountyID = County ID"| T_Customers
+    T_Provinces <-->|"ProvinceID = ProvinceID"| T_Counties
+    T_Countries -->|"Country = Country"| T_Provinces
+    T_CustomerGroups -->|"CustomerGroupID = CustomerGroup"| T_Customers
+    T_Date -->|"Date = Date"| T_DataPlan
+    T_CustomerGroups -->|"CustomerGroupID = Khu vực Sales"| T_DataPlan
+    T_Parameter_Objects_CustomerTypes -->|"Type = Nhóm Khách Hàng"| T_DataPlan
+    T_Customers -->|"CustomerID = CustomerID"| T_Sales
+    T_Employees -->|"EmployeeID = EmployeeID"| T_Sales
+    T_Products -->|"ProductID = ProductID"| T_Sales
+    T_Date -->|"Date = Date"| T_Sales
+    T_Customers -->|"CustomerID = customer_id"| T_dim_receivables_detail
+    T_fact_planning <-->|"customer_group_report_id = Customer_group_report_id"| T_CustomerGroups
+    T_Date -->|"Date = date"| T_fact_planning

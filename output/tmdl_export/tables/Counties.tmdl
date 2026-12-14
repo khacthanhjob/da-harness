@@ -1,0 +1,93 @@
+table Counties
+	lineageTag: 62768701-7174-4a7a-9863-4a608e945bc6
+
+	measure 'Label selected tooltip' = ```
+			
+			COALESCE(
+			    IF(HASONEVALUE(CustomerGroups[CustomerGroupName]), SELECTEDVALUE(CustomerGroups[CustomerGroupName])),
+			    IF(HASONEVALUE(CustomerGroups[CustomerGroupID]),   SELECTEDVALUE(CustomerGroups[CustomerGroupID])),
+			    IF(HASONEVALUE(Counties[CountyName]),              SELECTEDVALUE(Counties[CountyName])),
+			    IF(HASONEVALUE(Products[ProductName]),             SELECTEDVALUE(Products[ProductName])),
+			    IF(HASONEVALUE(Customers[CustomerName]),           SELECTEDVALUE(Customers[CustomerName])),
+			    IF(HASONEVALUE(Products[ProductID]),               SELECTEDVALUE(Products[ProductID])),
+			    IF(HASONEVALUE(Provinces[ProvinceFullName]),       SELECTEDVALUE(Provinces[ProvinceFullName]))
+			)
+			
+			```
+		formatString: text
+		lineageTag: a69cbea8-0d0b-4ce7-bb18-1d22d3220f30
+
+		annotation PBI_FormatHint = {"isCustom":true}
+
+	column CountyID
+		dataType: string
+		lineageTag: d990ec47-a25f-4a21-b9af-1dde50ea029b
+		summarizeBy: none
+		sourceColumn: CountyID
+
+		annotation SummarizationSetBy = Automatic
+
+	column CountyName
+		dataType: string
+		lineageTag: f0f2a9e6-3d56-466c-9f60-de977f697815
+		summarizeBy: none
+		sourceColumn: CountyName
+
+		annotation SummarizationSetBy = Automatic
+
+	column CountyVisual
+		dataType: string
+		lineageTag: 83dc757f-efda-4210-805d-fd1a29b2dc61
+		summarizeBy: none
+		sourceColumn: CountyVisual
+
+		annotation SummarizationSetBy = Automatic
+
+	column Note
+		dataType: string
+		lineageTag: 3947d9d4-561b-42df-94f0-0d7905c8fa38
+		summarizeBy: none
+		sourceColumn: Note
+
+		annotation SummarizationSetBy = Automatic
+
+	column Population
+		dataType: int64
+		formatString: 0
+		lineageTag: 91b22404-a4a8-4687-95da-ce1d21d1d841
+		summarizeBy: sum
+		sourceColumn: Population
+
+		annotation SummarizationSetBy = Automatic
+
+	column Area
+		dataType: double
+		lineageTag: 32d56ae0-7634-4c51-8eb3-069aa844d788
+		summarizeBy: sum
+		sourceColumn: Area
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column ProvinceID
+		dataType: string
+		lineageTag: e3dbd72d-c85f-4833-8c62-0fa85005de24
+		summarizeBy: none
+		sourceColumn: ProvinceID
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Counties = m
+		mode: import
+		source =
+				let
+				    Source = dim_counties,
+				    #"Renamed Columns" = Table.RenameColumns(Source,{{"county_id", "CountyID"}, {"county_name", "CountyName"}, {"county_visual", "CountyVisual"}, {"note", "Note"}, {"population", "Population"}, {"area", "Area"}, {"province_id", "ProvinceID"}})
+				in
+				    #"Renamed Columns"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

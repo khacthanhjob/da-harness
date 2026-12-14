@@ -1,0 +1,113 @@
+# Power BI Semantic Model Graph & Measure Automation (`da-harness`)
+
+Powered by **[microsoft/powerbi-modeling-mcp](https://github.com/microsoft/powerbi-modeling-mcp)** (`v1.0.1`, Windows x64), connected to [`source/Báo cáo bán hàng.pbix`](source/Báo%20cáo%20bán%20hàng.pbix).
+
+## Project Structure
+
+```text
+d:\Project\da-harness\
+├── source\
+│   └── Báo cáo bán hàng.pbix               # Source Power BI report
+├── tools\
+│   └── powerbi-modeling-mcp\
+│       └── powerbi-modeling-mcp.exe        # Microsoft Power BI Modeling MCP v1.0.1 (win-x64)
+├── config\
+│   └── measure_templates.json              # Customizable DAX & naming templates (modern / prefix)
+├── scripts\
+│   ├── pbi_mcp_client.py                   # Stdio JSON-RPC 2.0 client for powerbi-modeling-mcp.exe
+│   ├── extract_model.py                    # Extracts live semantic model metadata + TMDL export
+│   ├── build_measure_graph.py              # Builds full semantic model & measure dependency graph
+│   └── automate_measures.py                # Graph-driven measure automation CLI (dry-run / validate / apply)
+└── output\
+    ├── semantic_model.json                 # Full extracted model metadata (26 tables, 151 measures, 18 rels)
+    ├── tmdl_export\                        # Exported TMDL snapshot (31 files)
+    ├── measure_dependency_graph.html       # Interactive full semantic model & measure lineage explorer
+    ├── measure_graph.json / .mmd           # Graph JSON & Mermaid measure lineage diagram
+    ├── model_erd.mmd                       # Mermaid semantic model ERD
+    └── creation_graph_<origin>.html / .mmd # Focused Measure Creation Graph per origin measure
+```
+
+---
+
+## Quick Start
+
+> Make sure **`Báo cáo bán hàng.pbix`** is open in Power BI Desktop before running live MCP commands.
+
+### 1. List Origin Measures & Coverage Matrix
+
+See every origin measure in `Báo cáo bán hàng.pbix` and which derived layers (`PY`, `PM`, `PD`, `YoY`, `Diff`, `Diff%`, `Label`) already exist:
+
+```powershell
+python scripts\automate_measures.py --list-origins
+```
+
+### 2. Preview & Validate Derived Measures + Generate Creation Graph (Safe Dry-Run)
+
+Generates the interactive **Measure Creation Graph** (`output/creation_graph_<origin>.html` & `.mmd`) showing upstream tables/columns, the origin measure, and all planned derived measures in strict topological order (`Step 1` → `Step 4`), and validates every generated DAX expression live via MCP `dax_query_operations(Validate)`:
+
+```powershell
+python scripts\automate_measures.py `
+  --origin "# Average Order Value" `
+  --periods "PY,PM,PD,YoY" `
+  --style modern `
+  --validate-dax
+```
+
+### 3. Apply (Create Measures Atomically in Power BI Desktop via MCP)
+
+Once you've reviewed the creation graph and DAX validation, pass `--apply` to create the measures in Power BI Desktop inside a transaction via `measure_operations(Create)`:
+
+```powershell
+python scripts\automate_measures.py `
+  --origin "# Average Order Value" `
+  --periods "PY,PM,PD,YoY" `
+  --style modern `
+  --validate-dax `
+  --apply
+```
+
+> **Important:** After `--apply`, press **Ctrl+S** in Power BI Desktop to save the updated `.pbix` file.
+
+### 4. Supported Options
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--origin` | *(required)* | Exact name of an existing origin measure (or new name when paired with `--origin-dax`) |
+| `--origin-dax` | `None` | Create a brand-new origin measure first (Step 0), then derive all variants from it |
+| `--periods` | `PY,PM,PD,YoY` | Comma-separated periods: `PY`, `PM`, `PD`, `YoY`, `YTD`, `MTD`, `QTD` |
+| `--layers` | `period,diff,diff_pct,label` | Layers to generate (prerequisite layers are auto-included) |
+| `--style` | `modern` | `modern` (`Sum Lost Revenue (Churned)` 16-measure pattern) or `prefix` (`# PY ...` legacy pattern) |
+| `--pct-mode` | `growth` | `growth` = `DIVIDE(this - vs, vs, 0)` (recommended) or `ratio` = `DIVIDE(this, vs, 0)` |
+| `--yoy-mode` | `standard` | `standard` = `SAMEPERIODLASTYEAR('Date'[Date])` or `maxdate` (`[# MaxDate] - 365` filter) |
+| `--table` | *(auto)* | Host table for created measures (auto-detected from origin measure) |
+| `--label-table` | *(same as `--table`)* | Optional separate table for Label measures (e.g. `Label`) |
+| `--overwrite` | `False` | Update existing derived measures instead of skipping them |
+| `--validate-dax` | `False` | Validate all generated DAX against live Power BI Desktop via MCP |
+| `--apply` | `False` | Execute transactional `Create`/`Update` in Power BI Desktop (omit for safe dry-run) |
+
+### 5. Re-extract Model & Rebuild Full Interactive Graph
+
+```powershell
+python scripts\extract_model.py --instance "Báo cáo bán hàng" --export-tmdl output\tmdl_export
+python scripts\build_measure_graph.py --model-json output\semantic_model.json --out-dir output
+```
+
+---
+
+## Registering `powerbi-modeling-mcp` in MCP Client Config (`mcp_config.json`)
+
+If you also want your IDE / AI agent to call `powerbi-modeling-mcp` tools directly as a native MCP server:
+
+```json
+{
+  "mcpServers": {
+    "powerbi-modeling-mcp": {
+      "command": "D:\\Project\\da-harness\\tools\\powerbi-modeling-mcp\\powerbi-modeling-mcp.exe",
+      "args": [
+        "--start",
+        "--accepteula"
+      ]
+    }
+  }
+}
+```

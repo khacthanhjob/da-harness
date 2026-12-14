@@ -1,0 +1,235 @@
+table Label
+	lineageTag: 40df737b-9d89-434a-805d-eac6ad60de64
+
+	measure '# Label Have Customer' =
+			
+			IF(
+			    HASONEVALUE(Counties[CountyName]),
+			    "Có",
+			    BLANK()
+			)
+		lineageTag: 0d45ae15-d70c-4463-91a6-fa5c6e5e8b15
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Label County Coverage' = ```
+			
+			Var province = SELECTEDVALUE(Provinces[Province]) 
+			var result = if(province = BLANK(),"Tổng cộng",province) 
+			RETURN
+			result & ": " & [# Label Coverage]  
+			```
+		lineageTag: db0d3894-7806-4c15-a44a-eb31d8e3cb48
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Label Coverage' = [# Count County Have Customer] & " /" & [# Count County] & " quận,huyện"
+		lineageTag: 72238ab7-54cf-47d2-8e95-f9e594df6e17
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Label Province Coverage' = [# Count Province Have Customer] & " /" & [# Count Province] & " Tỉnh"
+		lineageTag: 2b167d4c-3cc9-4f3a-bddc-4668e4629260
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Label Update data' = ```
+			"Dữ liệu mới nhất: " & 
+			FORMAT(CALCULATE(MAX(Sales[Date]), REMOVEFILTERS('Date')), "dd/MM/yyyy") & 
+			" (" & 
+			DATEDIFF(CALCULATE(MAX(Sales[Date]), REMOVEFILTERS('Date')), TODAY(), DAY) & 
+			" ngày trước)"
+			```
+		displayFolder: Label
+		lineageTag: b710e523-f8e2-480e-9ec5-23a497b3bdf9
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Label YoY Year' = "Cùng kì: "
+		displayFolder: Label
+		lineageTag: b0d62098-b3ec-4f41-8627-49f5f11ddc9b
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Label Year' = "Năm " & SELECTEDVALUE('Date'[Date].[Year])
+		displayFolder: Label
+		lineageTag: 1d7e73a1-132c-417e-8b5a-f19e0971c798
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Label Diff YoY Count Customers' =
+			
+			
+			VAR up_arrow = UNICHAR(9650)
+			VAR down_arrow = UNICHAR(9660)
+			VAR target =  [# YoY Count Customers]
+			VAR targetdiffamount = [# Diff YoY Count Customers]
+			VAR targetpercent = FORMAT(DIVIDE(targetdiffamount, target,0), "0%")
+			
+			RETURN
+			IF(
+			    targetdiffamount <0, targetpercent&" "&down_arrow,
+			    targetpercent&" "&up_arrow
+			)
+		displayFolder: Label Diff YoY
+		lineageTag: e84ce5b5-4550-48d4-9fe0-039b9887eb9b
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Label Diff YoY Count Province' = ```
+			
+			        VAR up_arrow = UNICHAR(9650)
+			        VAR down_arrow = UNICHAR(9660)
+			        VAR target = [# YoY Count Province]
+			        VAR targetdiffamount = [# Diff YoY Count Province]
+			        VAR targetpercent = FORMAT(DIVIDE(targetdiffamount, target, 0), "0%")
+			        RETURN
+			        IF(
+			            targetdiffamount < 0, 
+			            targetpercent & " " & down_arrow,
+			            targetpercent & " " & up_arrow
+			        )
+			```
+		formatString: Text
+		displayFolder: Label Diff YoY
+		lineageTag: 54e72e1b-5663-41c5-92a4-5ec920936405
+
+	measure '# Label Diff YoY Sum Net Revenue' =
+			
+			
+			VAR up_arrow = UNICHAR(9650)
+			VAR down_arrow = UNICHAR(9660)
+			VAR target =  [# YoY Sum Net Revenue]
+			VAR targetdiffamount = [# Diff YoY Sum Net Revenue]
+			VAR targetpercent = FORMAT(DIVIDE(targetdiffamount, target,0), "0%")
+			
+			RETURN
+			IF(
+			    targetdiffamount <0, targetpercent&" "&down_arrow,
+			    targetpercent&" "&up_arrow
+			)
+		displayFolder: Label Diff YoY
+		lineageTag: d20819e1-0ed3-4db5-9721-2d4006cee859
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Label Diff YoY Sum Rebate' =
+			
+			
+			VAR up_arrow = UNICHAR(9650)
+			VAR down_arrow = UNICHAR(9660)
+			VAR target =  [# YoY Sum Rebate]
+			VAR targetdiffamount = [# Diff YoY Sum Rebate]
+			VAR targetpercent = FORMAT(DIVIDE(targetdiffamount, target,0), "0%")
+			
+			RETURN
+			IF(
+			    targetdiffamount <0, targetpercent&" "&down_arrow,
+			    targetpercent&" "&up_arrow
+			)
+		displayFolder: Label Diff YoY
+		lineageTag: 0b5a67b1-59a1-40c2-95d8-20d791b5917a
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Label Diff YoY Sum Revenue' =
+			
+			
+			VAR up_arrow = UNICHAR(9650)
+			VAR down_arrow = UNICHAR(9660)
+			VAR target =  [# YoY Sum Revenue]
+			VAR targetdiffamount = [# Diff YoY Sum Revenue]
+			VAR targetpercent = FORMAT(DIVIDE(targetdiffamount, target,0), "0%")
+			
+			RETURN
+			IF(
+			    targetdiffamount <0, targetpercent&" "&down_arrow,
+			    targetpercent&" "&up_arrow
+			)
+		displayFolder: Label Diff YoY
+		lineageTag: aad3f0bc-3830-43ef-a311-492c593395a9
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Label Diff YoY Sum Profit' = ```
+			
+			        VAR up_arrow = UNICHAR(9650)
+			        VAR down_arrow = UNICHAR(9660)
+			        VAR target = [# YoY Sum Profit]
+			        VAR targetdiffamount = [# Diff YoY Sum Profit]
+			        VAR targetpercent = FORMAT(DIVIDE(targetdiffamount, target, 0), "0%")
+			        RETURN
+			        IF(
+			            targetdiffamount < 0, 
+			            targetpercent & " " & down_arrow,
+			            targetpercent & " " & up_arrow
+			        )
+			```
+		formatString: Text
+		displayFolder: Label Diff YoY
+		lineageTag: 4c838ec3-2984-401a-b440-28ef30eb2f70
+
+	measure '# Label Diff YoY Sum Cost' = ```
+			
+			        VAR up_arrow = UNICHAR(9650)
+			        VAR down_arrow = UNICHAR(9660)
+			        VAR target = [# YoY Sum Cost]
+			        VAR targetdiffamount = [# Diff YoY Sum Cost]
+			        VAR targetpercent = FORMAT(DIVIDE(targetdiffamount, target, 0), "0%")
+			        RETURN
+			        IF(
+			            targetdiffamount < 0, 
+			            targetpercent & " " & down_arrow,
+			            targetpercent & " " & up_arrow
+			        )
+			```
+		formatString: Text
+		displayFolder: Label Diff YoY
+		lineageTag: f4f857ae-f3dd-4c2c-b375-eb590698cef1
+
+	measure '# Label Diff YoY Sum Less Deduction' = ```
+			
+			        VAR up_arrow = UNICHAR(9650)
+			        VAR down_arrow = UNICHAR(9660)
+			        VAR target = [# YoY Sum Less Deduction]
+			        VAR targetdiffamount = [# Diff YoY Sum Less Deduction]
+			        VAR targetpercent = FORMAT(DIVIDE(targetdiffamount, target, 0), "0%")
+			        RETURN
+			        IF(
+			            targetdiffamount < 0, 
+			            targetpercent & " " & down_arrow,
+			            targetpercent & " " & up_arrow
+			        )
+			```
+		formatString: Text
+		displayFolder: Label Diff YoY
+		lineageTag: f38491b4-a3a1-4a61-9fb1-1a02bfedd0ce
+
+	measure 'Label first county' = FIRSTNONBLANK(Counties[CountyName],1)
+		displayFolder: Label
+		lineageTag: 24fa46ca-a6bf-42e9-bff9-6d98d2fa54a1
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Label first_province' = FIRSTNONBLANK(Provinces[Province],1)
+		displayFolder: Label
+		lineageTag: f114a255-13e9-439d-bbd4-84342d752fe9
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition Label = m
+		mode: import
+		source =
+				let
+				    Source = Table.FromRows(Json.Document(Binary.Decompress(Binary.FromText("i44FAA==", BinaryEncoding.Base64), Compression.Deflate)), let _t = ((type nullable text) meta [Serialized.Text = true]) in type table [Column1 = _t]),
+				    #"Changed Type" = Table.TransformColumnTypes(Source,{{"Column1", type text}}),
+				    #"Removed Columns" = Table.RemoveColumns(#"Changed Type",{"Column1"})
+				in
+				    #"Removed Columns"
+
+	changedProperty = IsHidden
+
+	annotation PBI_ResultType = Table
+
+	annotation PBI_NavigationStepName = Navigation
+

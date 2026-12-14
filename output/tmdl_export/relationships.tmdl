@@ -1,0 +1,77 @@
+relationship b69be50b-36e2-d619-1236-c29df570509f
+	fromColumn: Sales.CustomerType
+	toColumn: 'Parameter Objects CustomerTypes'.Type
+
+relationship AutoDetected_42f6b18a-acb0-4914-bd47-236dd97ea8c6
+	fromColumn: Products.ProductGroup
+	toColumn: MaterialGroups.ProductGroup
+
+relationship AutoDetected_4edd51f8-83da-4e62-b3f9-9deb11552db5
+	fromColumn: Customers.'County ID'
+	toColumn: Counties.CountyID
+
+relationship AutoDetected_73ebeab6-4bf2-47a4-818a-0504306337f1
+	crossFilteringBehavior: bothDirections
+	fromColumn: Counties.ProvinceID
+	toColumn: Provinces.ProvinceID
+
+relationship AutoDetected_d8489a45-f427-4e28-a0a6-94c24cf2dadf
+	fromColumn: Provinces.Country
+	toColumn: Countries.Country
+
+relationship AutoDetected_791a3ec4-c1c5-48ac-9923-375404dcf6cc
+	fromColumn: Customers.CustomerGroup
+	toColumn: CustomerGroups.CustomerGroupID
+
+relationship 83bc5688-2b76-0ad4-b1d0-e025c439f83e
+	fromColumn: DataPlan.Date
+	toColumn: Date.Date
+
+relationship 7aff6b17-8f85-4975-47a4-96f7aee27a0f
+	fromColumn: DataPlan.'Khu vực Sales'
+	toColumn: CustomerGroups.CustomerGroupID
+
+relationship ee3599cc-a4f3-d579-b301-f582244f1c3b
+	fromColumn: DataPlan.'Nhóm Khách Hàng'
+	toColumn: 'Parameter Objects CustomerTypes'.Type
+
+relationship AutoDetected_0584584a-3c04-4ef1-af64-ac6aa0f2db8a
+	fromColumn: Sales.CustomerID
+	toColumn: Customers.CustomerID
+
+relationship AutoDetected_dbfef7aa-e2ad-41bb-b699-20e9d64ddc1d
+	fromColumn: Sales.EmployeeID
+	toColumn: Employees.EmployeeID
+
+relationship AutoDetected_c28e4bc3-b44c-411d-a9d1-e0891f64cdab
+	fromColumn: Sales.ProductID
+	toColumn: Products.ProductID
+
+relationship fa21fb33-4bf9-d068-42ee-237289a8215e
+	fromColumn: Sales.Date
+	toColumn: Date.Date
+
+relationship 51827b75-7a29-4f69-b937-120898893cf6
+	joinOnDateBehavior: datePartOnly
+	fromColumn: dim_receivables_detail.posting_date
+	toColumn: LocalDateTable_1e6d8f62-ef76-45b3-b579-c2cc7aa92f5b.Date
+
+relationship d66dffa4-ece8-459c-b111-4921778410d1
+	joinOnDateBehavior: datePartOnly
+	fromColumn: dim_receivables_detail.payment_due_date
+	toColumn: LocalDateTable_5dfd767b-60f4-45dd-8547-1bddc1441e9b.Date
+
+relationship AutoDetected_c413d619-cffc-446d-bbd8-b580a72fc4ef
+	fromColumn: dim_receivables_detail.customer_id
+	toColumn: Customers.CustomerID
+
+relationship 5047ea7b-9903-6d04-7ebd-a003879c0bc9
+	crossFilteringBehavior: bothDirections
+	toCardinality: many
+	fromColumn: CustomerGroups.Customer_group_report_id
+	toColumn: fact_planning.customer_group_report_id
+
+relationship 32534251-840b-3130-e835-d465c00873e3
+	fromColumn: fact_planning.date
+	toColumn: Date.Date
+

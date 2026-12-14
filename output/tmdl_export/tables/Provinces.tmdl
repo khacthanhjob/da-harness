@@ -1,0 +1,94 @@
+table Provinces
+	lineageTag: bc730a8a-ee1c-4fd3-9cb0-f48bfe661a93
+
+	column ProvinceID
+		dataType: string
+		lineageTag: 569147eb-a0ab-4d31-a5fe-b7c8fcc8df6b
+		summarizeBy: none
+		sourceColumn: ProvinceID
+
+		annotation SummarizationSetBy = Automatic
+
+	column Country
+		dataType: string
+		lineageTag: 7eba9dc5-4e05-458d-9aaa-a3e38bc99f6d
+		summarizeBy: none
+		sourceColumn: Country
+
+		annotation SummarizationSetBy = Automatic
+
+	column Zone
+		dataType: string
+		lineageTag: 73ed1fa7-9662-4c5b-bd72-e28c47b1605e
+		summarizeBy: none
+		sourceColumn: Zone
+
+		annotation SummarizationSetBy = Automatic
+
+	column CustomerGroup
+		dataType: string
+		lineageTag: 02509ac4-fc32-4003-867c-a6ce2edb9a57
+		summarizeBy: none
+		sourceColumn: CustomerGroup
+
+		annotation SummarizationSetBy = Automatic
+
+	column Province
+		dataType: string
+		lineageTag: 50aac27c-d05c-4ab8-9644-7d00e086401a
+		dataCategory: StateOrProvince
+		summarizeBy: none
+		sourceColumn: Province
+
+		annotation SummarizationSetBy = Automatic
+
+	column CountryID
+		dataType: string
+		lineageTag: 3e9bfbad-2a64-49b1-b5b7-baaa480d91c0
+		summarizeBy: none
+		sourceColumn: CountryID
+
+		changedProperty = DataType
+
+		annotation SummarizationSetBy = Automatic
+
+	column ProvinceFullName
+		dataType: string
+		lineageTag: 55bffa91-0d5b-4cfc-9fdb-a15b2ee38b6b
+		summarizeBy: none
+		sourceColumn: ProvinceFullName
+
+		annotation SummarizationSetBy = Automatic
+
+	hierarchy 'Zone Hierarchy'
+		lineageTag: b6049408-e040-4061-82f2-bcb16c14a22b
+
+		level Zone
+			lineageTag: ae00605c-5606-402e-93ba-113c9ed17271
+			column: Zone
+
+		level Province
+			lineageTag: 59dd05d0-5ec5-4fce-bc61-ee6bc978663b
+			column: Province
+
+	partition Provinces = m
+		mode: import
+		source =
+				let
+				    Source = dim_provinces,
+				    #"Renamed Columns" = Table.RenameColumns(Source, {
+				        {"province", "Province"},
+				        {"zone", "Zone"},
+				        {"customer_group", "CustomerGroup"},
+				        {"province_id", "ProvinceID"},
+				        {"province_full_name", "ProvinceFullName"},
+				        {"country", "Country"},
+				        {"country_id", "CountryID"}
+				    })
+				in
+				    #"Renamed Columns"
+
+	annotation PBI_ResultType = Table
+
+	annotation PBI_NavigationStepName = Navigation
+

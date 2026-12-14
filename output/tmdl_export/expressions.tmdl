@@ -1,0 +1,238 @@
+expression fact_sales = ```
+		let
+		    Source = GoogleBigQuery.Database(),
+		    #"kienthanhtin-452523" = Source{[Name="kienthanhtin-452523"]}[Data],
+		    processed_data_Schema = #"kienthanhtin-452523"{[Name="processed_data_test",Kind="Schema"]}[Data],  
+		    view_data =  #"kienthanhtin-452523"{[Name="view_sales",Kind="Schema"]}[Data], 
+		    user_name = User,
+		    fact_sales_Table = if user_name = "BOD" then
+		                            processed_data_Schema{[Name="fact_sales",Kind="Table"]}[Data]
+		                        else if user_name = "Huỳnh Văn Tài" then
+		                            view_data{[Name="sales_tai",Kind="View"]}[Data]
+		                        else if user_name = "Lê Văn Thành" then
+		                            view_data{[Name="sales_thanh",Kind="View"]}[Data]
+		                        else if user_name = "Mai Thị Bích Vân" then
+		                            view_data{[Name="sales_van",Kind="View"]}[Data]
+		                        else if user_name = "Nguyễn Quang Tuẩn" then
+		                            view_data{[Name="sales_tuan",Kind="View"]}[Data]
+		                        else if user_name = "Nguyễn Thị Bích Vi" then
+		                            view_data{[Name="sales_vi",Kind="View"]}[Data]
+		                        else if user_name = "Trần Tuấn Tú" then
+		                            view_data{[Name="sales_tu",Kind="View"]}[Data]
+		                        else if user_name = "Phan Thế Hùng" then
+		                            view_data{[Name="sales_hung",Kind="View"]}[Data]
+		                        else 
+		                            view_data{[Name="sales_all",Kind="View"]}[Data],
+		    #"Renamed Columns" = if user_name <> "BOD" then 
+		                            Table.RenameColumns(fact_sales_Table,{{"sales_order_id", "SaleOrderID"}, {"date", "Date"}, {"customer_id", "CustomerID"}, {"employee_id", "EmployeeID"}, {"employee_name", "EmployeeName"}, {"product_id", "ProductID"}, {"quantity", "Quantity"}, {"unit_price", "UnitPrice"}, {"total_amount", "TotalAmount"}, {"rebates", "Rebates"}, {"quantity_return", "Quantity_Return"}, {"value_return", "Value_Return"}, {"discount", "Discount"}, {"net_revenue", "Net_Revenue"}})
+		                         else 
+		                            Table.RenameColumns(fact_sales_Table,{{"sales_order_id", "SaleOrderID"}, {"date", "Date"}, {"customer_id", "CustomerID"}, {"employee_id", "EmployeeID"}, {"employee_name", "EmployeeName"}, {"product_id", "ProductID"}, {"quantity", "Quantity"}, {"unit_price", "UnitPrice"}, {"total_amount", "TotalAmount"}, {"rebates", "Rebates"}, {"quantity_return", "Quantity_Return"}, {"value_return", "Value_Return"}, {"discount", "Discount"}, {"net_revenue", "Net_Revenue"}, {"cost_price", "CostPrice"}, {"gross_profit", "Gross_Profit"}})
+		in
+		    #"Renamed Columns"
+		```
+	lineageTag: 15c193ba-9fd8-4bbf-a9e6-c4df7c2058f9
+	queryGroup: Source
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+
+expression dim_products =
+		let
+		    Source = GoogleBigQuery.Database(),
+		    #"kienthanhtin-452523" = Source{[Name="kienthanhtin-452523"]}[Data],
+		    processed_data_Schema = #"kienthanhtin-452523"{[Name="processed_data",Kind="Schema"]}[Data],
+		    dim_products_Table = processed_data_Schema{[Name="dim_products",Kind="Table"]}[Data]
+		in
+		    dim_products_Table
+	lineageTag: a56c13af-790f-49ee-bb42-1b3f3379614c
+	queryGroup: Source
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+
+expression dim_product_groups =
+		let
+		    Source = GoogleBigQuery.Database(),
+		    #"kienthanhtin-452523" = Source{[Name="kienthanhtin-452523"]}[Data],
+		    processed_data_Schema = #"kienthanhtin-452523"{[Name="processed_data",Kind="Schema"]}[Data],
+		    dim_product_groups_Table = processed_data_Schema{[Name="dim_product_groups",Kind="Table"]}[Data]
+		in
+		    dim_product_groups_Table
+	lineageTag: 8908a4b4-2e33-4d99-bbc8-b9a613e14cbe
+	queryGroup: Source
+
+	annotation PBI_ResultType = Table
+
+expression dim_employees =
+		let
+		    Source = GoogleBigQuery.Database(),
+		    #"kienthanhtin-452523" = Source{[Name="kienthanhtin-452523"]}[Data],
+		    processed_data_Schema = #"kienthanhtin-452523"{[Name="processed_data",Kind="Schema"]}[Data],
+		    dim_employees_Table = processed_data_Schema{[Name="dim_employees",Kind="Table"]}[Data]
+		in
+		    dim_employees_Table
+	lineageTag: d2ea9b24-697b-4249-b2ad-c8d3b03dd516
+	queryGroup: Source
+
+	annotation PBI_ResultType = Table
+
+expression dim_customers = ```
+		let    
+		    Source = GoogleBigQuery.Database(),
+		    Project = Source{[Name="kienthanhtin-452523"]}[Data],
+		    processed_data_Schema = Project{[Name="processed_data",Kind="Schema"]}[Data],  
+		    user_name = User,
+		    Result = if user_name <> "BOD" and user_name <> "Marketing" then 
+		        Value.NativeQuery(
+		        Project,
+		        "SELECT 
+		            cs.*,
+		        FROM `kienthanhtin-452523.processed_data.dim_customers` cs
+		        LEFT JOIN `kienthanhtin-452523.processed_data.dim_customer_group_detail` dcgd
+		        ON cs.customer_group = dcgd.customer_group_id
+		        WHERE dcgd.employee_name = '" & user_name & "'",
+		        null,
+		        [EnableFolding = true]
+		    )
+		    else
+		        processed_data_Schema{[Name="dim_customers", Kind="Table"]}[Data]   
+		in
+		    Result
+		```
+	lineageTag: 6593adfd-0680-4d9a-a70b-2481693065b4
+	queryGroup: Source
+
+	annotation PBI_ResultType = Table
+
+	annotation PBI_NavigationStepName = Navigation
+
+expression dim_customer_groups = ```
+		let    
+		    Source = GoogleBigQuery.Database(),
+		    Project = Source{[Name="kienthanhtin-452523"]}[Data],
+		    processed_data_Schema = Project{[Name="processed_data",Kind="Schema"]}[Data],  
+		    user_name = User,
+		    Result = if user_name <> "BOD" and user_name <> "Marketing" then 
+		        Value.NativeQuery(
+		        Project,
+		        "SELECT 
+		            csg.*,
+		        FROM `kienthanhtin-452523.processed_data.dim_customer_groups` csg
+		        LEFT JOIN `kienthanhtin-452523.processed_data.dim_customer_group_detail` dcgd
+		        ON csg.customer_group_ID = dcgd.customer_group_id
+		        WHERE dcgd.employee_name = '" & user_name & "'",
+		        null,
+		        [EnableFolding = true]
+		    )
+		    else
+		        processed_data_Schema{[Name="dim_customer_groups", Kind="Table"]}[Data]
+		in
+		    Result
+		```
+	lineageTag: 0ad1ee45-eece-4a3d-a66d-3c0f74bb64b6
+	queryGroup: Source
+
+	annotation PBI_ResultType = Table
+
+	annotation PBI_NavigationStepName = Navigation
+
+expression dim_provinces =
+		let
+		    Source = GoogleBigQuery.Database(),
+		    #"kienthanhtin-452523" = Source{[Name="kienthanhtin-452523"]}[Data],
+		    processed_data_Schema = #"kienthanhtin-452523"{[Name="processed_data",Kind="Schema"]}[Data],
+		    dim_provinces_Table = processed_data_Schema{[Name="dim_provinces",Kind="Table"]}[Data]
+		in
+		    dim_provinces_Table
+	lineageTag: aee29a0b-b33f-4731-abb9-2f8acd80e324
+	queryGroup: Source
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+
+expression data_sales_plan = ```
+		let
+		    Source = GoogleBigQuery.Database(),
+		    Project = Source{[Name="kienthanhtin-452523"]}[Data],
+		    processed_data_Schema = Project{[Name="processed_data",Kind="Schema"]}[Data],  
+		    user_name = User,
+		    Result = if user_name <> "BOD" and user_name <> "Marketing" then 
+		        Value.NativeQuery(
+		            Project,
+		            "SELECT 
+		                csp.*
+		            FROM `kienthanhtin-452523.processed_data.data_sales_plan` csp
+		            LEFT JOIN `kienthanhtin-452523.processed_data.dim_customer_group_detail` dcgd
+		                ON csp.sales_region = dcgd.customer_group_id
+		            WHERE dcgd.employee_name = '" & user_name & "'",
+		            null,
+		            [EnableFolding = true]
+		        )
+		    else
+		        processed_data_Schema{[Name="data_sales_plan", Kind="Table"]}[Data]
+		in
+		    Result
+		```
+	lineageTag: 8b1c8569-2729-40f9-a353-0f7392a35517
+	queryGroup: Source
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+
+expression dim_counties =
+		let
+		    Source = GoogleBigQuery.Database(),
+		    #"kienthanhtin-452523" = Source{[Name="kienthanhtin-452523"]}[Data],
+		    processed_data_Schema = #"kienthanhtin-452523"{[Name="processed_data",Kind="Schema"]}[Data],
+		    dim_counties_Table = processed_data_Schema{[Name="dim_counties",Kind="Table"]}[Data],
+		    #"Changed Type" = Table.TransformColumnTypes(dim_counties_Table,{{"province_id", type text}})
+		in
+		    #"Changed Type"
+	lineageTag: bf9c5e8c-f4f9-451a-9e8c-9cfa51d51f2c
+	queryGroup: Source
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+
+expression dim_countries =
+		let
+		    Source = GoogleBigQuery.Database(),
+		    #"kienthanhtin-452523" = Source{[Name="kienthanhtin-452523"]}[Data],
+		    processed_data_Schema = #"kienthanhtin-452523"{[Name="processed_data",Kind="Schema"]}[Data],
+		    dim_countries_Table = processed_data_Schema{[Name="dim_countries",Kind="Table"]}[Data]
+		in
+		    dim_countries_Table
+	lineageTag: cbac4804-48dd-49fb-820b-71a02e57e0aa
+	queryGroup: Source
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+
+expression dim_brands =
+		let
+		    Source = GoogleBigQuery.Database(),
+		    #"kienthanhtin-452523" = Source{[Name="kienthanhtin-452523"]}[Data],
+		    processed_data_Schema = #"kienthanhtin-452523"{[Name="processed_data",Kind="Schema"]}[Data],
+		    dim_brands_Table = processed_data_Schema{[Name="dim_brands",Kind="Table"]}[Data]
+		in
+		    dim_brands_Table
+	lineageTag: 647dec2c-1b38-4dbc-90df-2a436963a51a
+	queryGroup: Source
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+
+expression User = "Marketing" meta [IsParameterQuery=true, List={"BOD", "Huỳnh Văn Tài", "Lê Văn Thành", "Nguyễn Quang Tuẩn", "Mai Thị Bích Vân", "Nguyễn Thị Bích Vi", "Trần Tuấn Tú", "Phan Thế Hùng", "Marketing"}, DefaultValue="BOD", Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 6cf24f7d-5c2a-4b63-bba3-aa042fba7dfa
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Text
+

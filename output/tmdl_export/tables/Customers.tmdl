@@ -1,0 +1,105 @@
+table Customers
+	lineageTag: 84598cb9-32a1-4b47-a861-b4ac2ec68a43
+
+	column CustomerID
+		dataType: string
+		lineageTag: 5d0c25d2-b82d-42fa-ad2d-e99235070b04
+		summarizeBy: none
+		sourceColumn: CustomerID
+
+		annotation SummarizationSetBy = Automatic
+
+	column CustomerName
+		dataType: string
+		lineageTag: d22b8ee3-9927-42d9-96b0-3317d6185133
+		summarizeBy: none
+		sourceColumn: CustomerName
+
+		annotation SummarizationSetBy = Automatic
+
+	column BillingAddress
+		dataType: string
+		lineageTag: ccad69cb-4b90-4118-8e97-774a6d1533b4
+		summarizeBy: none
+		sourceColumn: BillingAddress
+
+		annotation SummarizationSetBy = Automatic
+
+	column Province/City
+		dataType: string
+		lineageTag: 18accbf5-89de-4c68-8c3b-079f9a738f72
+		summarizeBy: none
+		sourceColumn: Province/City
+
+		annotation SummarizationSetBy = Automatic
+
+	column County
+		dataType: string
+		lineageTag: e9f6584d-eb7d-4173-b21a-e64373bee930
+		summarizeBy: none
+		sourceColumn: County
+
+		annotation SummarizationSetBy = Automatic
+
+	column CustomerGroup
+		dataType: string
+		lineageTag: ad1a6a9c-a97a-430e-a795-4680629c9c7f
+		summarizeBy: none
+		sourceColumn: CustomerGroup
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'County ID'
+		dataType: string
+		lineageTag: 29d8d4ee-52c9-4cb6-98c0-672d1bf6863d
+		summarizeBy: none
+		sourceColumn: County ID
+
+		annotation SummarizationSetBy = Automatic
+
+	column Year_Start = ```
+			
+			CALCULATE (
+			    YEAR ( MIN ( Sales[Date] ) ),
+			    FILTER (
+			        Sales,
+			        Sales[CustomerID] = Customers[CustomerID]
+			    )
+			)
+			
+			```
+		formatString: 0
+		lineageTag: 8165dc74-ef5f-4f1a-8d5f-968fd9f6e3fc
+		summarizeBy: sum
+
+		annotation SummarizationSetBy = Automatic
+
+	column industry
+		dataType: string
+		lineageTag: f45c39dd-e183-46bd-bcc4-59a9b9d8eef0
+		summarizeBy: none
+		sourceColumn: industry
+
+		annotation SummarizationSetBy = Automatic
+
+	column employee
+		dataType: string
+		lineageTag: 037d9b39-5c32-42f1-9bf4-9a013eb130db
+		summarizeBy: none
+		sourceColumn: employee
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Customers = m
+		mode: import
+		source =
+				let
+				    Source = dim_customers,
+				    #"Renamed Columns" = Table.RenameColumns(Source,{{"customer_id", "CustomerID"}, {"customer_name", "CustomerName"}, {"billing_address", "BillingAddress"}, {"province", "Province/City"}, {"county", "County"}, {"customer_group", "CustomerGroup"}, {"county_id", "County ID"}})
+				in
+				    #"Renamed Columns"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

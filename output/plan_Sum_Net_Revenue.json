@@ -1,0 +1,312 @@
+{
+  "originMeasure": "# Sum Net Revenue",
+  "targetTable": "Measure",
+  "dateColumn": "'Date'[Date]",
+  "style": "prefix",
+  "periods": [
+    "PY",
+    "PM",
+    "PD",
+    "YoY"
+  ],
+  "layers": [
+    "period",
+    "diff",
+    "diff_pct",
+    "label"
+  ],
+  "pctMode": "growth",
+  "yoyMode": "standard",
+  "summary": {
+    "totalPlanned": 16,
+    "toCreate": 10,
+    "toUpdate": 0,
+    "toSkipExisting": 6
+  },
+  "measures": [
+    {
+      "tableName": "Measure",
+      "name": "# PD Sum Net Revenue",
+      "expression": "CALCULATE([# Sum Net Revenue], PREVIOUSDAY('Date'[Date]))",
+      "displayFolder": "PD",
+      "formatString": "#,0.00",
+      "description": "Auto-generated period (PD) from [# Sum Net Revenue].",
+      "role": "period_shift",
+      "period": "PD",
+      "layerKey": "period",
+      "creationStep": 1,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Sum Net Revenue"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# PM Sum Net Revenue",
+      "expression": "CALCULATE([# Sum Net Revenue], PREVIOUSMONTH('Date'[Date]))",
+      "displayFolder": "PM",
+      "formatString": "#,0.00",
+      "description": "Auto-generated period (PM) from [# Sum Net Revenue].",
+      "role": "period_shift",
+      "period": "PM",
+      "layerKey": "period",
+      "creationStep": 1,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Sum Net Revenue"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# PY Sum Net Revenue",
+      "expression": "CALCULATE([# Sum Net Revenue], PREVIOUSYEAR('Date'[Date]))",
+      "displayFolder": "PY",
+      "formatString": "#,0.00",
+      "description": "Auto-generated period (PY) from [# Sum Net Revenue].",
+      "role": "period_shift",
+      "period": "PY",
+      "layerKey": "period",
+      "creationStep": 1,
+      "status": "existing",
+      "action": "skip",
+      "dependsOnMeasures": [
+        "# Sum Net Revenue"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# YoY Sum Net Revenue",
+      "expression": "CALCULATE([# Sum Net Revenue], SAMEPERIODLASTYEAR('Date'[Date]))",
+      "displayFolder": "YoY",
+      "formatString": "#,0.00",
+      "description": "Auto-generated period (YoY) from [# Sum Net Revenue].",
+      "role": "period_shift",
+      "period": "YoY",
+      "layerKey": "period",
+      "creationStep": 1,
+      "status": "existing",
+      "action": "skip",
+      "dependsOnMeasures": [
+        "# Sum Net Revenue"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Diff PD Sum Net Revenue",
+      "expression": "[# Sum Net Revenue] - [# PD Sum Net Revenue]",
+      "displayFolder": "PD Diff",
+      "formatString": "#,0.00",
+      "description": "Auto-generated diff (PD) from [# Sum Net Revenue].",
+      "role": "diff",
+      "period": "PD",
+      "layerKey": "diff",
+      "creationStep": 2,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Sum Net Revenue",
+        "# PD Sum Net Revenue"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Diff PM Sum Net Revenue",
+      "expression": "[# Sum Net Revenue] - [# PM Sum Net Revenue]",
+      "displayFolder": "PM Diff",
+      "formatString": "#,0.00",
+      "description": "Auto-generated diff (PM) from [# Sum Net Revenue].",
+      "role": "diff",
+      "period": "PM",
+      "layerKey": "diff",
+      "creationStep": 2,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Sum Net Revenue",
+        "# PM Sum Net Revenue"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Diff PY Sum Net Revenue",
+      "expression": "[# Sum Net Revenue] - [# PY Sum Net Revenue]",
+      "displayFolder": "PY Diff",
+      "formatString": "#,0.00",
+      "description": "Auto-generated diff (PY) from [# Sum Net Revenue].",
+      "role": "diff",
+      "period": "PY",
+      "layerKey": "diff",
+      "creationStep": 2,
+      "status": "existing",
+      "action": "skip",
+      "dependsOnMeasures": [
+        "# Sum Net Revenue",
+        "# PY Sum Net Revenue"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Diff YoY Sum Net Revenue",
+      "expression": "[# Sum Net Revenue] - [# YoY Sum Net Revenue]",
+      "displayFolder": "YoY Diff",
+      "formatString": "#,0.00",
+      "description": "Auto-generated diff (YoY) from [# Sum Net Revenue].",
+      "role": "diff",
+      "period": "YoY",
+      "layerKey": "diff",
+      "creationStep": 2,
+      "status": "existing",
+      "action": "skip",
+      "dependsOnMeasures": [
+        "# Sum Net Revenue",
+        "# YoY Sum Net Revenue"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Diff % PD Sum Net Revenue",
+      "expression": "DIVIDE([# Diff PD Sum Net Revenue], [# PD Sum Net Revenue], 0)",
+      "displayFolder": "PD Diff %",
+      "formatString": "0.00%",
+      "description": "Auto-generated diff_pct (PD) from [# Sum Net Revenue].",
+      "role": "diff_pct",
+      "period": "PD",
+      "layerKey": "diff_pct",
+      "creationStep": 3,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Diff PD Sum Net Revenue",
+        "# PD Sum Net Revenue"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Diff % PM Sum Net Revenue",
+      "expression": "DIVIDE([# Diff PM Sum Net Revenue], [# PM Sum Net Revenue], 0)",
+      "displayFolder": "PM Diff %",
+      "formatString": "0.00%",
+      "description": "Auto-generated diff_pct (PM) from [# Sum Net Revenue].",
+      "role": "diff_pct",
+      "period": "PM",
+      "layerKey": "diff_pct",
+      "creationStep": 3,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Diff PM Sum Net Revenue",
+        "# PM Sum Net Revenue"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Diff % PY Sum Net Revenue",
+      "expression": "DIVIDE([# Diff PY Sum Net Revenue], [# PY Sum Net Revenue], 0)",
+      "displayFolder": "PY Diff %",
+      "formatString": "0.00%",
+      "description": "Auto-generated diff_pct (PY) from [# Sum Net Revenue].",
+      "role": "diff_pct",
+      "period": "PY",
+      "layerKey": "diff_pct",
+      "creationStep": 3,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Diff PY Sum Net Revenue",
+        "# PY Sum Net Revenue"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Diff % YoY Sum Net Revenue",
+      "expression": "DIVIDE([# Diff YoY Sum Net Revenue], [# YoY Sum Net Revenue], 0)",
+      "displayFolder": "YoY Diff %",
+      "formatString": "0.00%",
+      "description": "Auto-generated diff_pct (YoY) from [# Sum Net Revenue].",
+      "role": "diff_pct",
+      "period": "YoY",
+      "layerKey": "diff_pct",
+      "creationStep": 3,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Diff YoY Sum Net Revenue",
+        "# YoY Sum Net Revenue"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Label Diff PD Sum Net Revenue",
+      "expression": "VAR up_arrow         = UNICHAR(9650)\nVAR down_arrow       = UNICHAR(9660)\nVAR target           = [# PD Sum Net Revenue]\nVAR targetdiffamount = [# Diff PD Sum Net Revenue]\nVAR targetpercent    = FORMAT(DIVIDE(targetdiffamount, target, 0), \"#,##0%\")\nRETURN\nIF(\n    targetdiffamount < 0,\n    targetpercent & \" \" & down_arrow,\n    targetpercent & \" \" & up_arrow\n)",
+      "displayFolder": "PD Label",
+      "formatString": "Text",
+      "description": "Auto-generated label (PD) from [# Sum Net Revenue].",
+      "role": "label",
+      "period": "PD",
+      "layerKey": "label",
+      "creationStep": 4,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# PD Sum Net Revenue",
+        "# Diff PD Sum Net Revenue"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Label Diff PM Sum Net Revenue",
+      "expression": "VAR up_arrow         = UNICHAR(9650)\nVAR down_arrow       = UNICHAR(9660)\nVAR target           = [# PM Sum Net Revenue]\nVAR targetdiffamount = [# Diff PM Sum Net Revenue]\nVAR targetpercent    = FORMAT(DIVIDE(targetdiffamount, target, 0), \"#,##0%\")\nRETURN\nIF(\n    targetdiffamount < 0,\n    targetpercent & \" \" & down_arrow,\n    targetpercent & \" \" & up_arrow\n)",
+      "displayFolder": "PM Label",
+      "formatString": "Text",
+      "description": "Auto-generated label (PM) from [# Sum Net Revenue].",
+      "role": "label",
+      "period": "PM",
+      "layerKey": "label",
+      "creationStep": 4,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# PM Sum Net Revenue",
+        "# Diff PM Sum Net Revenue"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Label Diff PY Sum Net Revenue",
+      "expression": "VAR up_arrow         = UNICHAR(9650)\nVAR down_arrow       = UNICHAR(9660)\nVAR target           = [# PY Sum Net Revenue]\nVAR targetdiffamount = [# Diff PY Sum Net Revenue]\nVAR targetpercent    = FORMAT(DIVIDE(targetdiffamount, target, 0), \"#,##0%\")\nRETURN\nIF(\n    targetdiffamount < 0,\n    targetpercent & \" \" & down_arrow,\n    targetpercent & \" \" & up_arrow\n)",
+      "displayFolder": "PY Label",
+      "formatString": "Text",
+      "description": "Auto-generated label (PY) from [# Sum Net Revenue].",
+      "role": "label",
+      "period": "PY",
+      "layerKey": "label",
+      "creationStep": 4,
+      "status": "existing",
+      "action": "skip",
+      "dependsOnMeasures": [
+        "# PY Sum Net Revenue",
+        "# Diff PY Sum Net Revenue"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Label Diff YoY Sum Net Revenue",
+      "expression": "VAR up_arrow         = UNICHAR(9650)\nVAR down_arrow       = UNICHAR(9660)\nVAR target           = [# YoY Sum Net Revenue]\nVAR targetdiffamount = [# Diff YoY Sum Net Revenue]\nVAR targetpercent    = FORMAT(DIVIDE(targetdiffamount, target, 0), \"#,##0%\")\nRETURN\nIF(\n    targetdiffamount < 0,\n    targetpercent & \" \" & down_arrow,\n    targetpercent & \" \" & up_arrow\n)",
+      "displayFolder": "YoY Label",
+      "formatString": "Text",
+      "description": "Auto-generated label (YoY) from [# Sum Net Revenue].",
+      "role": "label",
+      "period": "YoY",
+      "layerKey": "label",
+      "creationStep": 4,
+      "status": "existing",
+      "action": "skip",
+      "dependsOnMeasures": [
+        "# YoY Sum Net Revenue",
+        "# Diff YoY Sum Net Revenue"
+      ]
+    }
+  ]
+}

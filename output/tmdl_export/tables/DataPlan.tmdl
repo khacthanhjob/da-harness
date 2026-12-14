@@ -1,0 +1,88 @@
+table DataPlan
+	lineageTag: 79509c35-0149-431b-bc0e-d1c4a056e7ad
+
+	column Năm
+		dataType: int64
+		formatString: 0
+		lineageTag: 84085547-586c-4b93-bee9-0fcac6533bf1
+		summarizeBy: sum
+		sourceColumn: Năm
+
+		annotation SummarizationSetBy = Automatic
+
+	column Tháng
+		dataType: int64
+		formatString: 0
+		lineageTag: 0d6513a2-e71a-4c9c-b251-61f57971370d
+		summarizeBy: sum
+		sourceColumn: Tháng
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Mã Nhóm Hàng'
+		dataType: string
+		lineageTag: 4c88674f-896c-4f2d-9f00-b55f82e3527a
+		summarizeBy: none
+		sourceColumn: Mã Nhóm Hàng
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Nhóm Khách Hàng'
+		dataType: string
+		lineageTag: 5fc1c207-c88a-4b39-8edb-de74f77f75a4
+		summarizeBy: none
+		sourceColumn: Nhóm Khách Hàng
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Khu vực Sales'
+		dataType: string
+		lineageTag: a17e6648-cf52-4a62-bf9b-622376e91ab9
+		summarizeBy: none
+		sourceColumn: Khu vực Sales
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Doanh thu tăng trưởng'
+		dataType: int64
+		formatString: 0
+		lineageTag: df2633b1-7d96-4e4c-8cec-82ecce991b3f
+		summarizeBy: sum
+		sourceColumn: Doanh thu tăng trưởng
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Đơn giá vốn'
+		dataType: int64
+		formatString: 0
+		lineageTag: 4d3f90d3-4d3a-461b-ad90-1b698ead385b
+		summarizeBy: sum
+		sourceColumn: Đơn giá vốn
+
+		annotation SummarizationSetBy = Automatic
+
+	column Date =
+			
+			VAR DaysInMonth = DAY(EOMONTH(DATE(DataPlan[Năm], DataPlan[Tháng], 1), 0))
+			VAR RandomDay = 1
+			RETURN
+			DATE(DataPlan[Năm], DataPlan[Tháng], RandomDay)
+		formatString: Long Date
+		lineageTag: f2cd405f-368e-47af-93ad-7d95517a9526
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	partition DataPlan = m
+		mode: import
+		source =
+				let
+				    Source = data_sales_plan,
+				    #"Renamed Columns" = Table.RenameColumns(Source,{{"year", "Năm"}, {"month", "Tháng"}, {"product_group_id", "Mã Nhóm Hàng"}, {"customer_group", "Nhóm Khách Hàng"}, {"sales_region", "Khu vực Sales"}, {"revenue_growth", "Doanh thu tăng trưởng"}, {"unit_cost_price", "Đơn giá vốn"}})
+				in
+				    #"Renamed Columns"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

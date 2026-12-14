@@ -1,0 +1,47 @@
+table 'Parameter Objects'
+	lineageTag: 32b74f41-f9ef-4d1c-83d9-6c33e53774b9
+
+	column 'Objects Parameter'
+		lineageTag: efad72ef-1965-4249-809b-8daadf152ff1
+		summarizeBy: none
+		sourceColumn: [Value1]
+		sortByColumn: 'Objects Parameter Order'
+
+		relatedColumnDetails
+			groupByColumn: 'Objects Parameter Fields'
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Objects Parameter Fields'
+		isHidden
+		lineageTag: 79e0bf33-a29d-428a-b3d6-c6c43066ad2f
+		summarizeBy: none
+		sourceColumn: [Value2]
+		sortByColumn: 'Objects Parameter Order'
+
+		extendedProperty ParameterMetadata = {"version":3,"kind":2}
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Objects Parameter Order'
+		isHidden
+		formatString: 0
+		lineageTag: 26c2b583-e864-40af-93c0-a01e0b31c55c
+		summarizeBy: sum
+		sourceColumn: [Value3]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Parameter Objects' = calculated
+		mode: import
+		source =
+				{
+				    ("Tên Khách Hàng", NAMEOF('Customers'[CustomerName]), 0),
+				    ("Tên Sản Phẩm", NAMEOF('Products'[ProductName]), 1),
+				    ("Nhãn Hiệu", NAMEOF('Products'[Brand]), 2),
+				    ("Tỉnh", NAMEOF('Provinces'[Province]), 3),
+				    ("Nhóm sản phẩm",NAMEOF(MaterialGroups[ProductGroup]), 4)
+				}
+
+	annotation PBI_Id = a14748f8fc584f79880cb75691b1626e
+

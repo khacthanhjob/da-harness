@@ -1,0 +1,50 @@
+table 'Parameter Previous Year'
+	lineageTag: 9d0465bb-1bb3-4739-8e5b-8c9d8b94f7ac
+
+	column 'Parameter Previous Year'
+		lineageTag: 62bedd2c-1c84-4caa-8eed-906d82a9c942
+		summarizeBy: none
+		sourceColumn: [Value1]
+		sortByColumn: 'Parameter Previous Year Order'
+
+		relatedColumnDetails
+			groupByColumn: 'Parameter Previous Year Fields'
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Parameter Previous Year Fields'
+		isHidden
+		lineageTag: 77cf27fd-a330-4870-8d4b-6cda952e07ac
+		summarizeBy: none
+		sourceColumn: [Value2]
+		sortByColumn: 'Parameter Previous Year Order'
+
+		extendedProperty ParameterMetadata = {"version":3,"kind":2}
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Parameter Previous Year Order'
+		isHidden
+		formatString: 0
+		lineageTag: e8d2c1cb-2dec-44eb-88da-7cec8a1a5744
+		summarizeBy: sum
+		sourceColumn: [Value3]
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Chosen Name' = 'Parameter Previous Year'[Parameter Previous Year]
+		lineageTag: 3aec2025-f1fb-412d-895a-061c8898f814
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Parameter Previous Year' = calculated
+		mode: import
+		source =
+				{
+				    ("Doanh thu năm trước", NAMEOF('Measure'[# YoY Sum Revenue]), 0),
+				    ("Doanh thu thuần năm trước", NAMEOF('Measure'[# YoY Sum Net Revenue]), 1)
+				}
+
+	annotation PBI_Id = ac80ed04806a4fb690b45dd7227d6143
+

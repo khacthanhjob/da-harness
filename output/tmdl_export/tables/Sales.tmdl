@@ -1,0 +1,205 @@
+table Sales
+	lineageTag: 5af3f1d2-eb62-426b-9b39-5f4e77e07ff6
+
+	column '# Check_Revenue' = IF(Sales[TotalAmount]<0, True, False)
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 58114a8c-1e33-4a1f-8da8-446a850323a9
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	column '# Check_NetRevenue' = IF(Sales[Net_Revenue]<0, True, False)
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 2cbb6dfa-94f2-44cd-bec6-9865475e4d41
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	column '# Check_Gross_Rebate' = IF(Sales[Rebates]<0 || Sales[Value_Return]<0 || Sales[Discount]<0, True, False)
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 62195cd6-d52e-44e1-b43d-010a245c0a37
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	column CustomerType = ```
+			
+			VAR CurrentYear = YEAR(Sales[Date])
+			VAR LastYear = CurrentYear - 1
+			VAR TotalRevenue_LastYear = 
+			    CALCULATE(
+			        SUM(Sales[Net_Revenue]),
+			        FILTER(Sales, YEAR(Sales[Date]) = LastYear && Sales[CustomerID] = EARLIER(Sales[CustomerID]))
+			    )
+			VAR TotalRevenue_PrevYears = 
+			    CALCULATE(
+			        SUM(Sales[Net_Revenue]),
+			        FILTER(Sales, YEAR(Sales[Date]) < LastYear && Sales[CustomerID] = EARLIER(Sales[CustomerID]))
+			    )
+			VAR Revenue_CurrentYear = 
+			    CALCULATE(
+			        SUM(Sales[Net_Revenue]),
+			        FILTER(Sales, YEAR(Sales[Date]) = CurrentYear && Sales[CustomerID] = EARLIER(Sales[CustomerID]))
+			    )
+			VAR HasPriorYearsRevenue = 
+			    CALCULATE(
+			        COUNTROWS(Sales),
+			        FILTER(
+			            Sales,
+			            Sales[CustomerID] = EARLIER(Sales[CustomerID]) &&
+			            YEAR(Sales[Date]) < YEAR(EARLIER(Sales[Date]))
+			        )
+			    )
+			RETURN
+			    SWITCH(
+			        TRUE(),
+			        HasPriorYearsRevenue = 0, "Mới",
+			        TotalRevenue_LastYear > 1200000000, "Kim cương",
+			        TotalRevenue_LastYear > 400000000, "Vàng",
+			        TotalRevenue_LastYear > 120000000, "Bạc",
+			        TotalRevenue_LastYear > 30000000, "Đồng",
+			        "Chì"
+			    )
+			
+			```
+		lineageTag: 7f4c2574-ae17-4994-9217-7fdc29010539
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	column SaleOrderID
+		dataType: string
+		lineageTag: 55c144d4-a742-4fc0-847d-b5699f5e0122
+		summarizeBy: none
+		sourceColumn: SaleOrderID
+
+		annotation SummarizationSetBy = Automatic
+
+	column Date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 108d2f42-ba4d-478e-bf20-006702b3313e
+		summarizeBy: none
+		sourceColumn: Date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column CustomerID
+		dataType: string
+		lineageTag: c2e1f6f8-5975-42f7-b517-74163325fd2a
+		summarizeBy: none
+		sourceColumn: CustomerID
+
+		annotation SummarizationSetBy = Automatic
+
+	column EmployeeID
+		dataType: string
+		lineageTag: 58dab434-b13c-49a7-a402-a2b998e0c230
+		summarizeBy: none
+		sourceColumn: EmployeeID
+
+		annotation SummarizationSetBy = Automatic
+
+	column EmployeeName
+		dataType: string
+		lineageTag: a3557579-1265-4f04-be70-7bd6682ba485
+		summarizeBy: none
+		sourceColumn: EmployeeName
+
+		annotation SummarizationSetBy = Automatic
+
+	column ProductID
+		dataType: string
+		lineageTag: 11f88e67-dd36-4b96-be9e-ca2a2392b1c1
+		summarizeBy: none
+		sourceColumn: ProductID
+
+		annotation SummarizationSetBy = Automatic
+
+	column Quantity
+		dataType: int64
+		formatString: 0
+		lineageTag: 0c2c0a06-050e-485e-8925-7a4f1cf5694a
+		summarizeBy: sum
+		sourceColumn: Quantity
+
+		annotation SummarizationSetBy = Automatic
+
+	column UnitPrice
+		dataType: int64
+		formatString: 0
+		lineageTag: 0c683a48-0b05-4512-8765-a94b1a27fade
+		summarizeBy: sum
+		sourceColumn: UnitPrice
+
+		annotation SummarizationSetBy = Automatic
+
+	column TotalAmount
+		dataType: int64
+		formatString: 0
+		lineageTag: 0956304a-7ddf-44fd-9cda-32c040403ca2
+		summarizeBy: sum
+		sourceColumn: TotalAmount
+
+		annotation SummarizationSetBy = Automatic
+
+	column Rebates
+		dataType: int64
+		formatString: 0
+		lineageTag: edd26a04-9c6d-4be9-8788-1bf04705c2c1
+		summarizeBy: sum
+		sourceColumn: Rebates
+
+		annotation SummarizationSetBy = Automatic
+
+	column Quantity_Return
+		dataType: int64
+		formatString: 0
+		lineageTag: 016b7d2c-98bd-434e-855c-676ca7c1e652
+		summarizeBy: sum
+		sourceColumn: Quantity_Return
+
+		annotation SummarizationSetBy = Automatic
+
+	column Value_Return
+		dataType: int64
+		formatString: 0
+		lineageTag: 22d06dbc-d99a-4cd7-8c99-c1e6f6829f94
+		summarizeBy: sum
+		sourceColumn: Value_Return
+
+		annotation SummarizationSetBy = Automatic
+
+	column Discount
+		dataType: int64
+		formatString: 0
+		lineageTag: 807c3563-e271-435e-a4c3-321f9b6b24b3
+		summarizeBy: sum
+		sourceColumn: Discount
+
+		annotation SummarizationSetBy = Automatic
+
+	column Net_Revenue
+		dataType: int64
+		formatString: 0
+		lineageTag: 85a71714-9714-402c-ad39-0078eaad567d
+		summarizeBy: sum
+		sourceColumn: Net_Revenue
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Sales = m
+		mode: import
+		source = ```
+				let
+				    Source = fact_sales   
+				in
+				    Source
+				```
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

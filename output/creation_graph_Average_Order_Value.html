@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Measure Creation Graph — # Average Order Value (16 NEW)</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111827;
+    --panel2: #1e293b;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --origin: #2563eb;
+    --period: #7c3aed;
+    --diff: #d97706;
+    --pct: #db2777;
+    --label: #059669;
+    --dynamic: #0891b2;
+    --new: #10b981;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  header {
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    padding: 10px 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; z-index: 10;
+  }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; color: #f8fafc; white-space: nowrap; }
+  .badge { font-size: 11px; background: var(--panel2); border: 1px solid var(--border); padding: 2px 8px; border-radius: 999px; color: var(--muted); }
+  .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-left: auto; }
+  input, select, button {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 10px; font-size: 12px; outline: none;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  button { cursor: pointer; font-weight: 500; }
+  button:hover { background: #334155; }
+  .main { flex: 1; display: flex; overflow: hidden; position: relative; }
+  .canvas-wrap { flex: 1; position: relative; overflow: hidden; background: radial-gradient(circle at 20% 20%, #13203b 0%, #0b1120 70%); }
+  svg { width: 100%; height: 100%; cursor: grab; user-select: none; }
+  svg:active { cursor: grabbing; }
+  .sidebar {
+    width: 380px; background: var(--panel); border-left: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .sidebar-section { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  .sidebar-scroll { flex: 1; overflow-y: auto; padding: 14px 16px; }
+  .kv { display: grid; grid-template-columns: 110px 1fr; gap: 6px 8px; font-size: 12px; margin-top: 8px; }
+  .kv .k { color: var(--muted); }
+  .kv .v { color: var(--text); word-break: break-word; }
+  pre.dax {
+    background: #020617; border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 12px; font-size: 11.5px; line-height: 1.45; overflow-x: auto;
+    color: #e2e8f0; margin: 8px 0 0; white-space: pre-wrap; word-break: break-word;
+  }
+  .legend {
+    position: absolute; bottom: 12px; left: 12px; background: rgba(17, 24, 39, 0.92);
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px;
+    display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; pointer-events: none;
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; color: #cbd5e1; }
+  .dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .pill { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .list-item {
+    padding: 5px 8px; margin: 3px 0; background: var(--panel2); border-radius: 5px;
+    font-size: 12px; cursor: pointer; border: 1px solid transparent; display: flex; justify-content: space-between; align-items: center;
+  }
+  .list-item:hover { border-color: var(--accent); }
+  .sec-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 12px 0 6px; font-weight: 600; }
+  .node-box { cursor: pointer; transition: opacity 0.15s; }
+  .node-box.dimmed { opacity: 0.16; }
+  .edge-path { fill: none; transition: opacity 0.15s; }
+  .edge-path.dimmed { opacity: 0.08; }
+  .edge-path.highlighted { stroke-opacity: 1 !important; stroke-width: 2.5px !important; }
+  .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .stat-card { background: var(--panel2); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+  .stat-card .num { font-size: 18px; font-weight: 700; color: var(--accent); }
+  .stat-card .lbl { font-size: 11px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Measure Creation Graph — # Average Order Value (16 NEW)</h1>
+  <span class="badge" id="statsBadge">Loading...</span>
+  <div class="controls">
+    <select id="originSelect" title="Focus on Origin Measure Family">
+      <option value="">All Measures (Full Graph)</option>
+    </select>
+    <select id="tableSelect" title="Filter by Table">
+      <option value="">All Tables</option>
+    </select>
+    <input id="searchInput" type="text" placeholder="Search measure / column..." style="width: 190px;" />
+    <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;">
+      <input id="showTablesChk" type="checkbox" checked /> Tables &amp; Cols
+    </label>
+    <button id="fitBtn">Fit View</button>
+    <button id="clearBtn">Reset</button>
+  </div>
+</header>
+<div class="main">
+  <div class="canvas-wrap">
+    <svg id="svg">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+        </marker>
+        <marker id="arrowNew" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+        </marker>
+        <marker id="arrowHi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+        </marker>
+      </defs>
+      <g id="viewport"></g>
+    </svg>
+    <div class="legend">
+      <div class="legend-item"><span class="dot" style="background:#334155;border:1px solid #94a3b8"></span>Table</div>
+      <div class="legend-item"><span class="dot" style="background:#0f766e"></span>Column</div>
+      <div class="legend-item"><span class="dot" style="background:#2563eb"></span>Origin Measure</div>
+      <div class="legend-item"><span class="dot" style="background:#7c3aed"></span>Period (PY/PM/PD/YoY)</div>
+      <div class="legend-item"><span class="dot" style="background:#d97706"></span>Diff</div>
+      <div class="legend-item"><span class="dot" style="background:#db2777"></span>Diff % / Ratio</div>
+      <div class="legend-item"><span class="dot" style="background:#059669"></span>Label</div>
+      <div class="legend-item"><span class="dot" style="background:#065f46;border:2px dashed #34d399"></span>NEW (Planned)</div>
+    </div>
+  </div>
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <div class="stats-grid" id="statsGrid"></div>
+    </div>
+    <div class="sidebar-scroll" id="inspector">
+      <div style="color:var(--muted);font-size:12.5px;line-height:1.5;">
+        Click any node in the graph to inspect its <b>DAX expression</b>, <b>format string</b>, <b>display folder</b>, and full <b>upstream / downstream lineage</b>.
+        <br/><br/>
+        Use the <b>Origin Measure</b> dropdown above to isolate a single KPI family (e.g. <code># Sum Net Revenue</code> or <code>Sum Lost Revenue (Churned)</code>).
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+const GRAPH = {"analysis": {"totalTables": 2, "totalReferencedColumns": 39, "totalMeasures": 19, "totalRelationships": 16, "totalMeasureEdges": 34, "isDAG": true, "maxMeasureDepth": 4, "dateTable": {"table": "Date", "column": "Date", "daxRef": "'Date'[Date]"}, "originCoverage": [{"name": "# Sum Cost", "tableName": "BOD Measure", "displayFolder": "Sum", "formatString": "0.00", "expression": "SUM(Sales[CostPrice])", "downstreamCount": 6, "downstreamMeasures": ["# Diff PY Sum Cost", "# Diff YoY Sum Cost", "# Label Diff PY Sum Cost", "# Label Diff YoY Sum Cost", "# PY Sum Cost", "# YoY Sum Cost"], "coverage": {"PY": true, "PM": false, "PD": false, "YoY": true, "Diff": true, "DiffPct": false, "Label": true}}, {"name": "# Sum Profit", "tableName": "BOD Measure", "displayFolder": "Sum", "formatString": "0.00", "expression": "SUM(Sales[Gross_Profit])", "downstreamCount": 10, "downstreamMeasures": ["# Diff PY Sum Profit", "# Diff YoY Sum Profit", "# Dynamic Max year value", "# Label Diff PY Sum Profit", "# Label Diff YoY Sum Profit", "# Min year value", "# Next Target", "# PY Sum Profit", "# YoY Sum Profit", "CAGR Formula"], "coverage": {"PY": true, "PM": false, "PD": false, "YoY": true, "Diff": true, "DiffPct": false, "Label": true}}, {"name": "# Sum Remaining Receivable", "tableName": "BOD Measure", "displayFolder": "", "formatString": "#,0.00", "expression": "\nCALCULATE (\n    SUM ( dim_receivables_detail[remaining_receivable] ),\n    dim_receivables_detail[remaining_receivable] <> 0\n)\n", "downstreamCount": 2, "downstreamMeasures": ["% Menu Ratio", "Denominator Check"], "coverage": {"PY": false, "PM": false, "PD": false, "YoY": false, "Diff": false, "DiffPct": false, "Label": false}}, {"name": "# Sum net_revenue traditional channel", "tableName": "Dashboard BOD", "displayFolder": "", "formatString": "", "expression": "CALCULATE([# Sum Net Revenue], CustomerGroups[level1] = \"Kênh truyền thống\")", "downstreamCount": 3, "downstreamMeasures": ["# Contribution in Sum Revenue of Traditional Channel", "# Sum Net Revenue Last Month Traditional Channel", "# YoY Sum Net Revenue Traditional"], "coverage": {"PY": false, "PM": true, "PD": false, "YoY": true, "Diff": false, "DiffPct": false, "Label": false}}, {"name": "# Average Order Value", "tableName": "Measure", "displayFolder": "", "formatString": "", "expression": "[# Sum Net Revenue] / [# Count Order]", "downstreamCount": 16, "downstreamMeasures": ["# Average Order Value Diff % PD", "# Average Order Value Diff % PM", "# Average Order Value Diff % PY", "# Average Order Value Diff % YoY", "# Average Order Value Diff PD", "# Average Order Value Diff PM", "# Average Order Value Diff PY", "# Average Order Value Diff YoY", "# Average Order Value PD", "# Average Order Value PM", "# Average Order Value PY", "# Average Order Value YoY", "# Label Average Order Value Diff % PD", "# Label Average Order Value Diff % PM", "# Label Average Order Value Diff % PY", "# Label Average Order Value Diff % YoY"], "coverage": {"PY": true, "PM": true, "PD": true, "YoY": true, "Diff": true, "DiffPct": true, "Label": true}}, {"name": "# Count Churned Customers", "tableName": "Measure", "displayFolder": "Count", "formatString": "", "expression": "\nVAR _Year = SELECTEDVALUE ( 'Date'[Year] )\nVAR CustomersPrevYear =\n    CALCULATETABLE (\n        VALUES ( Sales[CustomerID] ),\n        FILTER ( ALL ( 'Date' ), 'Date'[Year] = _Year - 1 )\n    )\nVAR CustomersCurrYear =\n    CALCULATETABLE (\n        VALUES ( Sales[CustomerID] ),\n        FILTER ( ALL ( 'Date' ), 'Date'[Year] = _Year )\n    )\nRETURN\nCOUNTROWS ( EXCEPT ( CustomersPrevYear, CustomersCurrYear ) )\n", "downstreamCount": 0, "downstreamMeasures": [], "coverage": {"PY": false, "PM": false, "PD": false, "YoY": false, "Diff": false, "DiffPct": false, "Label": false}}, {"name": "# Count County", "tableName": "Measure", "displayFolder": "Geography", "formatString": "", "expression": "COUNT(Counties[CountyID])", "downstreamCount": 2, "downstreamMeasures": ["# Label County Coverage", "# Label Coverage"], "coverage": {"PY": false, "PM": false, "PD": false, "YoY": false, "Diff": false, "DiffPct": false, "Label": true}}, {"name": "# Count County Have Customer", "tableName": "Measure", "displayFolder": "Geography", "formatString": "", "expression": "\nCOUNTROWS(\n    FILTER(\n        DISTINCT(Customers[County ID]),\n        [# Count Customer] > 0\n    )\n)", "downstreamCount": 2, "downstreamMeasures": ["# Label County Coverage", "# Label Coverage"], "coverage": {"PY": false, "PM": false, "PD": false, "YoY": false, "Diff": false, "DiffPct": false, "Label": true}}, {"name": "# Count Customer", "tableName": "Measure", "displayFolder": "Customers", "formatString": "#,0", "expression": "\nvar cus_count = DISTINCTCOUNT(Sales[CustomerID])\nRETURN\nif(cus_count,cus_count,if([# Label Have Customer] = \"Có\",0,BLANK()))", "downstreamCount": 7, "downstreamMeasures": ["# Count County Have Customer", "# Count New Customer", "# Diff YoY Count Customers", "# Label County Coverage", "# Label Coverage", "# Label Diff YoY Count Customers", "# YoY Count Customers"], "coverage": {"PY": false, "PM": false, "PD": false, "YoY": true, "Diff": true, "DiffPct": false, "Label": true}}, {"name": "# Count New Customer", "tableName": "Measure", "displayFolder": "Count", "formatString": "0", "expression": "\nVAR _year =SELECTEDVALUE('Date'[Year])\nRETURN\nCALCULATE([# Count Customer], Customers[Year_Start] = _year)", "downstreamCount": 0, "downstreamMeasures": [], "coverage": {"PY": false, "PM": false, "PD": false, "YoY": false, "Diff": false, "DiffPct": false, "Label": false}}, {"name": "# Count New Customers (Ever-First-Time, Year)", "tableName": "Measure", "displayFolder": "Count", "formatString": "", "expression": "\nVAR StartDate = MIN ( 'Date'[Date] )\nVAR EndDate   = MAX ( 'Date'[Date] )\nVAR Cust_In   =\n    CALCULATETABLE (\n        DISTINCT ( 'Sales'[CustomerID] ),\n        ALL ( 'Date' ),\n        'Date'[Date] >= StartDate,\n        'Date'[Date] <= EndDate\n        -- , USERELATIONSHIP( 'Date'[Date], 'Sales'[OrderDate] )\n    )\nVAR Cust_Before =\n    CALCULATETABLE (\n        DISTINCT ( 'Sales'[CustomerID] ),\n        ALL ( 'Date' ),\n        'Date'[Date] < StartDate\n        -- , USERELATIONSHIP( 'Date'[Date], 'Sales'[OrderDate] )\n    )\nRETURN COUNTROWS ( EXCEPT ( Cust_In, Cust_Before ) )\n\n", "downstreamCount": 0, "downstreamMeasures": [], "coverage": {"PY": false, "PM": false, "PD": false, "YoY": false, "Diff": false, "DiffPct": false, "Label": false}}, {"name": "# Count Order", "tableName": "Measure", "displayFolder": "Count", "formatString": "#,0", "expression": "DISTINCTCOUNT(Sales[SaleOrderID])", "downstreamCount": 20, "downstreamMeasures": ["# Average Order Value", "# Average Order Value Diff % PD", "# Average Order Value Diff % PM", "# Average Order Value Diff % PY", "# Average Order Value Diff % YoY", "# Average Order Value Diff PD", "# Average Order Value Diff PM", "# Average Order Value Diff PY", "# Average Order Value Diff YoY", "# Average Order Value PD", "# Average Order Value PM", "# Average Order Value PY", "# Average Order Value YoY", "# Diff Count Orders", "# Label Average Order Value Diff % PD", "# Label Average Order Value Diff % PM", "# Label Average Order Value Diff % PY", "# Label Average Order Value Diff % YoY", "# Label Diff Count Orders", "# YoY Count Orders"], "coverage": {"PY": true, "PM": true, "PD": true, "YoY": true, "Diff": true, "DiffPct": true, "Label": true}}, {"name": "# Count Products", "tableName": "Measure", "displayFolder": "Count", "formatString": "0", "expression": "DISTINCTCOUNT(Sales[ProductID])", "downstreamCount": 0, "downstreamMeasures": [], "coverage": {"PY": false, "PM": false, "PD": false, "YoY": false, "Diff": false, "DiffPct": false, "Label": false}}, {"name": "# Count Province", "tableName": "Measure", "displayFolder": "Geography", "formatString": "", "expression": "CALCULATE(DISTINCTCOUNT(Provinces[Province]), FILTER(Provinces,Provinces[CountryID]<> \"khác\"))", "downstreamCount": 4, "downstreamMeasures": ["# Diff YoY Count Province", "# Label Diff YoY Count Province", "# Label Province Coverage", "# YoY Count Province"], "coverage": {"PY": false, "PM": false, "PD": false, "YoY": true, "Diff": true, "DiffPct": false, "Label": true}}, {"name": "# Count Province Have Customer", "tableName": "Measure", "displayFolder": "Geography", "formatString": "", "expression": "\nCALCULATE(DISTINCTCOUNTNOBLANK(Provinces[ProvinceID]), FILTER(Sales,Sales[Net_Revenue] > 0), Provinces[Province] <> \"khác\")", "downstreamCount": 1, "downstreamMeasures": ["# Label Province Coverage"], "coverage": {"PY": false, "PM": false, "PD": false, "YoY": false, "Diff": false, "DiffPct": false, "Label": true}}, {"name": "# Max Population", "tableName": "Measure", "displayFolder": "Geography", "formatString": "0", "expression": "MAX(Counties[Population])", "downstreamCount": 0, "downstreamMeasures": [], "coverage": {"PY": false, "PM": false, "PD": false, "YoY": false, "Diff": false, "DiffPct": false, "Label": false}}, {"name": "# Max Sum Revenue", "tableName": "Measure", "displayFolder": "Plan", "formatString": "0.00", "expression": "SUM(DataPlan[Doanh thu tăng trưởng])", "downstreamCount": 0, "downstreamMeasures": [], "coverage": {"PY": false, "PM": false, "PD": false, "YoY": false, "Diff": false, "DiffPct": false, "Label": false}}, {"name": "# Min Sum Revenue", "tableName": "Measure", "displayFolder": "Plan", "formatString": "", "expression": "SUM(DataPlan[Doanh thu bảo toàn])", "downstreamCount": 0, "downstreamMeasures": [], "coverage": {"PY": false, "PM": false, "PD": false, "YoY": false, "Diff": false, "DiffPct": false, "Label": false}}, {"name": "# Sum Discount", "tableName": "Measure", "displayFolder": "Sum", "formatString": "#,0.00", "expression": "SUM(Sales[Discount])", "downstreamCount": 14, "downstreamMeasures": ["# Diff PY Sum Discount", "# Diff PY Sum Less Deduction", "# Diff YoY Sum Less Deduction", "# Label Diff PY Sum Discount", "# Label Diff PY Sum Less Deduction", "# Label Diff YoY Sum Less Deduction", "# PY Sum Discount", "# PY Sum Less Deduction", "# Ratio Less Deduction", "# Ratio Sum Discount", "# Ratio Sum Rebate", "# Ratio Sum Value Return", "# Sum Less Deduction", "# YoY Sum Less Deduction"], "coverage": {"PY": true, "PM": false, "PD": false, "YoY": true, "Diff": true, "DiffPct": false, "Label": true}}, {"name": "# Sum Less Deduction", "tableName": "Measure", "displayFolder": "Sum", "formatString": "", "expression": "[# Sum Rebate] + [# Sum Discount] + [# Sum Value Return]", "downstreamCount": 10, "downstreamMeasures": ["# Diff PY Sum Less Deduction", "# Diff YoY Sum Less Deduction", "# Label Diff PY Sum Less Deduction", "# Label Diff YoY Sum Less Deduction", "# PY Sum Less Deduction", "# Ratio Less Deduction", "# Ratio Sum Discount", "# Ratio Sum Rebate", "# Ratio Sum Value Return", "# YoY Sum Less Deduction"], "coverage": {"PY": true, "PM": false, "PD": false, "YoY": true, "Diff": true, "DiffPct": false, "Label": true}}, {"name": "# Sum Net Revenue", "tableName": "Measure", "displayFolder": "Sum", "formatString": "#,0.00", "expression": "SUM(Sales[Net_Revenue])", "downstreamCount": 70, "downstreamMeasures": ["# Average Order Value", "# Average Order Value Diff % PD", "# Average Order Value Diff % PM", "# Average Order Value Diff % PY", "# Average Order Value Diff % YoY", "# Average Order Value Diff PD", "# Average Order Value Diff PM", "# Average Order Value Diff PY", "# Average Order Value Diff YoY", "# Average Order Value PD", "# Average Order Value PM", "# Average Order Value PY", "# Average Order Value YoY", "# Contribution in Sum Revenue of Traditional Channel", "# Diff PY Sum Net Revenue", "# Diff YoY Sum Net Revenue", "# Diff YoY Sum Net Revenue New Customer", "# Dynamic Max year value", "# DynamicMeasure", "# DynamicPareto", "# DynamicPareto_Brand", "# DynamicPareto_Customer", "# DynamicPareto_ProductName", "# DynamicPareto_Province", "# DynamicPercent", "# DynamicPercent_Brand", "# DynamicPercent_Customer", "# DynamicPercent_ProductName", "# DynamicPercent_Province", "# DynamicRank", "# DynamicRank_Brand", "# DynamicRank_Customer", "# DynamicRank_ProductName", "# DynamicRank_Province", "# Label Average Order Value Diff % PD", "# Label Average Order Value Diff % PM", "# Label Average Order Value Diff % PY", "# Label Average Order Value Diff % YoY", "# Label Diff PY Sum Net Revenue", "# Label Diff YoY Sum Net Revenue", "# Label Sum Lost Revenue (Churned) Diff % PD", "# Label Sum Lost Revenue (Churned) Diff % PM", "# Label Sum Lost Revenue (Churned) Diff % PY", "# Label Sum Lost Revenue (Churned) Diff % YoY", "# Max Revenue - Revenue", "# Max Revenue - Year Label", "# Next Target", "# PY Sum Net Revenue", "# Sum Net Revenue Last Month Traditional Channel", "# Sum Net Revenue New Customer", "# Sum net_revenue traditional channel", "# YoY Sum Net Revenue", "# YoY Sum Net Revenue New Customer", "# YoY Sum Net Revenue Traditional", "% planing label", "CAGR Formula", "Sum Lost Revenue (Churned)", "Sum Lost Revenue (Churned) Diff % PD", "Sum Lost Revenue (Churned) Diff % PM", "Sum Lost Revenue (Churned) Diff % PY", "Sum Lost Revenue (Churned) Diff % YoY", "Sum Lost Revenue (Churned) Diff PD", "Sum Lost Revenue (Churned) Diff PM", "Sum Lost Revenue (Churned) Diff PY", "Sum Lost Revenue (Churned) Diff YoY", "Sum Lost Revenue (Churned) PD", "Sum Lost Revenue (Churned) PM", "Sum Lost Revenue (Churned) PY", "Sum Lost Revenue (Churned) YoY", "Sum Net Revenue Planning vs Actual"], "coverage": {"PY": true, "PM": true, "PD": true, "YoY": true, "Diff": true, "DiffPct": true, "Label": true}}, {"name": "# Sum Net Revenue New Customer", "tableName": "Measure", "displayFolder": "Sum", "formatString": "", "expression": "\nvar _year = SELECTEDVALUE('Date'[Year])\nRETURN\nCALCULATE([# Sum Net Revenue],Customers[Year_Start] = _year)", "downstreamCount": 2, "downstreamMeasures": ["# Diff YoY Sum Net Revenue New Customer", "# YoY Sum Net Revenue New Customer"], "coverage": {"PY": false, "PM": false, "PD": false, "YoY": true, "Diff": true, "DiffPct": false, "Label": false}}, {"name": "# Sum Population Count", "tableName": "Measure", "displayFolder": "Geography", "formatString": "#,0", "expression": "SUM(Counties[Population])", "downstreamCount": 1, "downstreamMeasures": ["# Suml Emirates"], "coverage": {"PY": false, "PM": false, "PD": false, "YoY": false, "Diff": false, "DiffPct": false, "Label": false}}, {"name": "# Sum Rebate", "tableName": "Measure", "displayFolder": "Sum", "formatString": "0.00", "expression": "SUM(Sales[Rebates])", "downstreamCount": 17, "downstreamMeasures": ["# Diff PY Sum Less Deduction", "# Diff PY Sum Rebate", "# Diff YoY Sum Less Deduction", "# Diff YoY Sum Rebate", "# Label Diff PY Sum Less Deduction", "# Label Diff PY Sum Rebate", "# Label Diff YoY Sum Less Deduction", "# Label Diff YoY Sum Rebate", "# PY Sum Less Deduction", "# PY Sum Rebate", "# Ratio Less Deduction", "# Ratio Sum Discount", "# Ratio Sum Rebate", "# Ratio Sum Value Return", "# Sum Less Deduction", "# YoY Sum Less Deduction", "# YoY Sum Rebate"], "coverage": {"PY": true, "PM": false, "PD": false, "YoY": true, "Diff": true, "DiffPct": false, "Label": true}}, {"name": "# Sum Revenue", "tableName": "Measure", "displayFolder": "Sum", "formatString": "#,0.00", "expression": "SUM(Sales[TotalAmount])", "downstreamCount": 23, "downstreamMeasures": ["# Diff YoY Sum Revenue", "# Dynamic Max year value", "# DynamicMeasure", "# DynamicPareto", "# DynamicPareto_Brand", "# DynamicPareto_Customer", "# DynamicPareto_ProductName", "# DynamicPareto_Province", "# DynamicPercent", "# DynamicPercent_Brand", "# DynamicPercent_Customer", "# DynamicPercent_ProductName", "# DynamicPercent_Province", "# DynamicRank", "# DynamicRank_Brand", "# DynamicRank_Customer", "# DynamicRank_ProductName", "# DynamicRank_Province", "# Label Diff YoY Sum Revenue", "# Next Target", "# Ratio Less Deduction", "# YoY Sum Revenue", "CAGR Formula"], "coverage": {"PY": false, "PM": false, "PD": false, "YoY": true, "Diff": true, "DiffPct": false, "Label": true}}, {"name": "# Sum Value Return", "tableName": "Measure", "displayFolder": "Sum", "formatString": "#,0.00", "expression": "SUM(Sales[Value_Return])", "downstreamCount": 14, "downstreamMeasures": ["# Diff PY Sum Less Deduction", "# Diff PY Sum Value Return", "# Diff YoY Sum Less Deduction", "# Label Diff PY Sum Less Deduction", "# Label Diff PY Sum Value Return", "# Label Diff YoY Sum Less Deduction", "# PY Sum Less Deduction", "# PY Sum Value Return", "# Ratio Less Deduction", "# Ratio Sum Discount", "# Ratio Sum Rebate", "# Ratio Sum Value Return", "# Sum Less Deduction", "# YoY Sum Less Deduction"], "coverage": {"PY": true, "PM": false, "PD": false, "YoY": true, "Diff": true, "DiffPct": false, "Label": true}}, {"name": "# Suml Area", "tableName": "Measure", "displayFolder": "Geography", "formatString": "", "expression": "SUM(Counties[Area])", "downstreamCount": 1, "downstreamMeasures": ["# Suml Emirates"], "coverage": {"PY": false, "PM": false, "PD": false, "YoY": false, "Diff": false, "DiffPct": false, "Label": false}}, {"name": "Sum Lost Revenue (Churned)", "tableName": "Measure", "displayFolder": "Sum", "formatString": "", "expression": "\nVAR _Y = SELECTEDVALUE ( 'Date'[Year] )\nVAR _CustomersPrevYear =\n    CALCULATETABLE (\n        VALUES ( Sales[CustomerID] ),\n        ALL ( 'Date' ),\n        'Date'[Year] = _Y - 1\n    )\nVAR _CustomersCurrYear =\n    CALCULATETABLE (\n        VALUES ( Sales[CustomerID] ),\n        ALL ( 'Date' ),\n        'Date'[Year] = _Y\n    )\nVAR _ChurnedCustomers = EXCEPT ( _CustomersPrevYear, _CustomersCurrYear )\nRETURN\nCALCULATE (\n    [# Sum Net Revenue],                     -- tổng doanh thu của nhóm này\n    ALL ( 'Date' ),                -- cố định về năm trước\n    'Date'[Year] = _Y - 1,\n    KEEPFILTERS ( TREATAS ( _ChurnedCustomers, Sales[CustomerID] ) )\n)\n", "downstreamCount": 16, "downstreamMeasures": ["# Label Sum Lost Revenue (Churned) Diff % PD", "# Label Sum Lost Revenue (Churned) Diff % PM", "# Label Sum Lost Revenue (Churned) Diff % PY", "# Label Sum Lost Revenue (Churned) Diff % YoY", "Sum Lost Revenue (Churned) Diff % PD", "Sum Lost Revenue (Churned) Diff % PM", "Sum Lost Revenue (Churned) Diff % PY", "Sum Lost Revenue (Churned) Diff % YoY", "Sum Lost Revenue (Churned) Diff PD", "Sum Lost Revenue (Churned) Diff PM", "Sum Lost Revenue (Churned) Diff PY", "Sum Lost Revenue (Churned) Diff YoY", "Sum Lost Revenue (Churned) PD", "Sum Lost Revenue (Churned) PM", "Sum Lost Revenue (Churned) PY", "Sum Lost Revenue (Churned) YoY"], "coverage": {"PY": true, "PM": true, "PD": true, "YoY": true, "Diff": true, "DiffPct": true, "Label": true}}, {"name": "Sum Planing Net_Revenue", "tableName": "Measure", "displayFolder": "planing", "formatString": "#,0.00", "expression": "SUM(fact_planning[planinng_net_revenue])", "downstreamCount": 2, "downstreamMeasures": ["% planing label", "Sum Net Revenue Planning vs Actual"], "coverage": {"PY": false, "PM": false, "PD": false, "YoY": false, "Diff": false, "DiffPct": false, "Label": true}}]}, "nodes": [{"id": "column:Sales[SaleOrderID]", "label": "Sales[SaleOrderID]", "nodeType": "column", "role": "column", "tableName": "Sales", "columnName": "SaleOrderID", "status": "existing"}, {"id": "table:Date", "label": "Date", "nodeType": "table", "role": "date", "tableName": "Date", "columnCount": 10, "measureCount": 0, "isHidden": false, "status": "existing"}, {"id": "measure:# Average Order Value Diff % PM", "label": "# Average Order Value Diff % PM", "nodeType": "measure", "role": "diff_pct", "tableName": "Measure", "displayFolder": "Diff % PM", "formatString": "0.00%", "description": "Auto-generated diff_pct (PM) from [# Average Order Value].", "expression": "VAR this_value = [# Average Order Value]\nVAR vs_value   = [# Average Order Value PM]\nRETURN\nDIVIDE(this_value - vs_value, vs_value, 0)", "timeFunctions": [], "status": "new", "creationStep": 3, "layer": 3, "upstreamMeasureCount": 2, "downstreamMeasureCount": 1}, {"id": "measure:# Average Order Value Diff % YoY", "label": "# Average Order Value Diff % YoY", "nodeType": "measure", "role": "diff_pct", "tableName": "Measure", "displayFolder": "Diff % YoY", "formatString": "0.00%", "description": "Auto-generated diff_pct (YoY) from [# Average Order Value].", "expression": "VAR this_value = [# Average Order Value]\nVAR vs_value   = [# Average Order Value YoY]\nRETURN\nDIVIDE(this_value - vs_value, vs_value, 0)", "timeFunctions": [], "status": "new", "creationStep": 3, "layer": 3, "upstreamMeasureCount": 2, "downstreamMeasureCount": 1}, {"id": "measure:# Average Order Value PY", "label": "# Average Order Value PY", "nodeType": "measure", "role": "period_shift", "tableName": "Measure", "displayFolder": "PY", "formatString": "#,0.00", "description": "Auto-generated period (PY) from [# Average Order Value].", "expression": "CALCULATE([# Average Order Value], PREVIOUSYEAR('Date'[Date]))", "timeFunctions": ["PREVIOUSYEAR"], "status": "new", "creationStep": 1, "layer": 2, "upstreamMeasureCount": 1, "downstreamMeasureCount": 3}, {"id": "measure:# Average Order Value Diff % PD", "label": "# Average Order Value Diff % PD", "nodeType": "measure", "role": "diff_pct", "tableName": "Measure", "displayFolder": "Diff % PD", "formatString": "0.00%", "description": "Auto-generated diff_pct (PD) from [# Average Order Value].", "expression": "VAR this_value = [# Average Order Value]\nVAR vs_value   = [# Average Order Value PD]\nRETURN\nDIVIDE(this_value - vs_value, vs_value, 0)", "timeFunctions": [], "status": "new", "creationStep": 3, "layer": 3, "upstreamMeasureCount": 2, "downstreamMeasureCount": 1}, {"id": "measure:# Label Average Order Value Diff % PD", "label": "# Label Average Order Value Diff % PD", "nodeType": "measure", "role": "label", "tableName": "Measure", "displayFolder": "Label Diff %PD", "formatString": "Text", "description": "Auto-generated label (PD) from [# Average Order Value].", "expression": "VAR up_arrow     = UNICHAR(9650)\nVAR down_arrow   = UNICHAR(9660)\nVAR target       = [# Average Order Value PD]\nVAR diff         = [# Average Order Value Diff PD]\nVAR diff_percent = [# Average Order Value Diff % PD]\nVAR pct          = FORMAT(diff_percent, \"#,##0%\")\nRETURN\nIF(diff < 0, pct & \" \" & down_arrow, pct & \" \" & up_arrow)", "timeFunctions": [], "status": "new", "creationStep": 4, "layer": 4, "upstreamMeasureCount": 3, "downstreamMeasureCount": 0}, {"id": "measure:# Average Order Value Diff PY", "label": "# Average Order Value Diff PY", "nodeType": "measure", "role": "diff", "tableName": "Measure", "displayFolder": "DiffPY", "formatString": "#,0.00", "description": "Auto-generated diff (PY) from [# Average Order Value].", "expression": "VAR this_value = [# Average Order Value]\nVAR vs_value   = [# Average Order Value PY]\nRETURN\nIF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value))", "timeFunctions": [], "status": "new", "creationStep": 2, "layer": 3, "upstreamMeasureCount": 2, "downstreamMeasureCount": 1}, {"id": "measure:# Sum Net Revenue", "label": "# Sum Net Revenue", "nodeType": "measure", "role": "origin", "tableName": "Measure", "displayFolder": "Sum", "formatString": "#,0.00", "description": "", "expression": "SUM(Sales[Net_Revenue])", "timeFunctions": [], "status": "existing", "creationStep": null, "layer": 0, "upstreamMeasureCount": 0, "downstreamMeasureCount": 15}, {"id": "column:Date[Date]", "label": "Date[Date]", "nodeType": "column", "role": "date_column", "tableName": "Date", "columnName": "Date", "status": "existing"}, {"id": "table:Sales", "label": "Sales", "nodeType": "table", "role": "fact", "tableName": "Sales", "columnCount": 18, "measureCount": 0, "isHidden": false, "status": "existing"}, {"id": "measure:# Average Order Value Diff % PY", "label": "# Average Order Value Diff % PY", "nodeType": "measure", "role": "diff_pct", "tableName": "Measure", "displayFolder": "Diff % PY", "formatString": "0.00%", "description": "Auto-generated diff_pct (PY) from [# Average Order Value].", "expression": "VAR this_value = [# Average Order Value]\nVAR vs_value   = [# Average Order Value PY]\nRETURN\nDIVIDE(this_value - vs_value, vs_value, 0)", "timeFunctions": [], "status": "new", "creationStep": 3, "layer": 3, "upstreamMeasureCount": 2, "downstreamMeasureCount": 1}, {"id": "measure:# Average Order Value PM", "label": "# Average Order Value PM", "nodeType": "measure", "role": "period_shift", "tableName": "Measure", "displayFolder": "PM", "formatString": "#,0.00", "description": "Auto-generated period (PM) from [# Average Order Value].", "expression": "CALCULATE([# Average Order Value], PREVIOUSMONTH('Date'[Date]))", "timeFunctions": ["PREVIOUSMONTH"], "status": "new", "creationStep": 1, "layer": 2, "upstreamMeasureCount": 1, "downstreamMeasureCount": 3}, {"id": "measure:# Label Average Order Value Diff % PM", "label": "# Label Average Order Value Diff % PM", "nodeType": "measure", "role": "label", "tableName": "Measure", "displayFolder": "Label Diff %PM", "formatString": "Text", "description": "Auto-generated label (PM) from [# Average Order Value].", "expression": "VAR up_arrow     = UNICHAR(9650)\nVAR down_arrow   = UNICHAR(9660)\nVAR target       = [# Average Order Value PM]\nVAR diff         = [# Average Order Value Diff PM]\nVAR diff_percent = [# Average Order Value Diff % PM]\nVAR pct          = FORMAT(diff_percent, \"#,##0%\")\nRETURN\nIF(diff < 0, pct & \" \" & down_arrow, pct & \" \" & up_arrow)", "timeFunctions": [], "status": "new", "creationStep": 4, "layer": 4, "upstreamMeasureCount": 3, "downstreamMeasureCount": 0}, {"id": "measure:# Average Order Value Diff PD", "label": "# Average Order Value Diff PD", "nodeType": "measure", "role": "diff", "tableName": "Measure", "displayFolder": "DiffPD", "formatString": "#,0.00", "description": "Auto-generated diff (PD) from [# Average Order Value].", "expression": "VAR this_value = [# Average Order Value]\nVAR vs_value   = [# Average Order Value PD]\nRETURN\nIF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value))", "timeFunctions": [], "status": "new", "creationStep": 2, "layer": 3, "upstreamMeasureCount": 2, "downstreamMeasureCount": 1}, {"id": "measure:# Label Average Order Value Diff % YoY", "label": "# Label Average Order Value Diff % YoY", "nodeType": "measure", "role": "label", "tableName": "Measure", "displayFolder": "Label Diff %YoY", "formatString": "Text", "description": "Auto-generated label (YoY) from [# Average Order Value].", "expression": "VAR up_arrow     = UNICHAR(9650)\nVAR down_arrow   = UNICHAR(9660)\nVAR target       = [# Average Order Value YoY]\nVAR diff         = [# Average Order Value Diff YoY]\nVAR diff_percent = [# Average Order Value Diff % YoY]\nVAR pct          = FORMAT(diff_percent, \"#,##0%\")\nRETURN\nIF(diff < 0, pct & \" \" & down_arrow, pct & \" \" & up_arrow)", "timeFunctions": [], "status": "new", "creationStep": 4, "layer": 4, "upstreamMeasureCount": 3, "downstreamMeasureCount": 0}, {"id": "measure:# Average Order Value Diff YoY", "label": "# Average Order Value Diff YoY", "nodeType": "measure", "role": "diff", "tableName": "Measure", "displayFolder": "DiffYoY", "formatString": "#,0.00", "description": "Auto-generated diff (YoY) from [# Average Order Value].", "expression": "VAR this_value = [# Average Order Value]\nVAR vs_value   = [# Average Order Value YoY]\nRETURN\nIF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value))", "timeFunctions": [], "status": "new", "creationStep": 2, "layer": 3, "upstreamMeasureCount": 2, "downstreamMeasureCount": 1}, {"id": "measure:# Average Order Value PD", "label": "# Average Order Value PD", "nodeType": "measure", "role": "period_shift", "tableName": "Measure", "displayFolder": "PD", "formatString": "#,0.00", "description": "Auto-generated period (PD) from [# Average Order Value].", "expression": "CALCULATE([# Average Order Value], PREVIOUSDAY('Date'[Date]))", "timeFunctions": ["PREVIOUSDAY"], "status": "new", "creationStep": 1, "layer": 2, "upstreamMeasureCount": 1, "downstreamMeasureCount": 3}, {"id": "measure:# Average Order Value Diff PM", "label": "# Average Order Value Diff PM", "nodeType": "measure", "role": "diff", "tableName": "Measure", "displayFolder": "DiffPM", "formatString": "#,0.00", "description": "Auto-generated diff (PM) from [# Average Order Value].", "expression": "VAR this_value = [# Average Order Value]\nVAR vs_value   = [# Average Order Value PM]\nRETURN\nIF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value))", "timeFunctions": [], "status": "new", "creationStep": 2, "layer": 3, "upstreamMeasureCount": 2, "downstreamMeasureCount": 1}, {"id": "measure:# Count Order", "label": "# Count Order", "nodeType": "measure", "role": "origin", "tableName": "Measure", "displayFolder": "Count", "formatString": "#,0", "description": "", "expression": "DISTINCTCOUNT(Sales[SaleOrderID])", "timeFunctions": [], "status": "existing", "creationStep": null, "layer": 0, "upstreamMeasureCount": 0, "downstreamMeasureCount": 3}, {"id": "measure:# Average Order Value YoY", "label": "# Average Order Value YoY", "nodeType": "measure", "role": "period_shift", "tableName": "Measure", "displayFolder": "YoY", "formatString": "#,0.00", "description": "Auto-generated period (YoY) from [# Average Order Value].", "expression": "CALCULATE([# Average Order Value], SAMEPERIODLASTYEAR('Date'[Date]))", "timeFunctions": ["SAMEPERIODLASTYEAR"], "status": "new", "creationStep": 1, "layer": 2, "upstreamMeasureCount": 1, "downstreamMeasureCount": 3}, {"id": "column:Sales[Net_Revenue]", "label": "Sales[Net_Revenue]", "nodeType": "column", "role": "column", "tableName": "Sales", "columnName": "Net_Revenue", "status": "existing"}, {"id": "measure:# Label Average Order Value Diff % PY", "label": "# Label Average Order Value Diff % PY", "nodeType": "measure", "role": "label", "tableName": "Measure", "displayFolder": "Label Diff %PY", "formatString": "Text", "description": "Auto-generated label (PY) from [# Average Order Value].", "expression": "VAR up_arrow     = UNICHAR(9650)\nVAR down_arrow   = UNICHAR(9660)\nVAR target       = [# Average Order Value PY]\nVAR diff         = [# Average Order Value Diff PY]\nVAR diff_percent = [# Average Order Value Diff % PY]\nVAR pct          = FORMAT(diff_percent, \"#,##0%\")\nRETURN\nIF(diff < 0, pct & \" \" & down_arrow, pct & \" \" & up_arrow)", "timeFunctions": [], "status": "new", "creationStep": 4, "layer": 4, "upstreamMeasureCount": 3, "downstreamMeasureCount": 0}, {"id": "measure:# Average Order Value", "label": "# Average Order Value", "nodeType": "measure", "role": "origin", "tableName": "Measure", "displayFolder": "", "formatString": "", "description": "", "expression": "[# Sum Net Revenue] / [# Count Order]", "timeFunctions": [], "status": "existing", "creationStep": null, "layer": 1, "upstreamMeasureCount": 2, "downstreamMeasureCount": 12}], "edges": [{"edgeType": "uses_column", "source": "column:Sales[SaleOrderID]", "target": "measure:# Count Order"}, {"edgeType": "has_column", "source": "table:Date", "target": "column:Date[Date]"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value Diff % PM", "target": "measure:# Label Average Order Value Diff % PM"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value Diff % YoY", "target": "measure:# Label Average Order Value Diff % YoY"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value PY", "target": "measure:# Average Order Value Diff PY"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value PY", "target": "measure:# Average Order Value Diff % PY"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value PY", "target": "measure:# Label Average Order Value Diff % PY"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value Diff % PD", "target": "measure:# Label Average Order Value Diff % PD"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value Diff PY", "target": "measure:# Label Average Order Value Diff % PY"}, {"edgeType": "uses_measure", "source": "measure:# Sum Net Revenue", "target": "measure:# Average Order Value"}, {"edgeType": "uses_column", "source": "column:Date[Date]", "target": "measure:# Average Order Value PD"}, {"edgeType": "uses_column", "source": "column:Date[Date]", "target": "measure:# Average Order Value PM"}, {"edgeType": "uses_column", "source": "column:Date[Date]", "target": "measure:# Average Order Value PY"}, {"edgeType": "uses_column", "source": "column:Date[Date]", "target": "measure:# Average Order Value YoY"}, {"edgeType": "has_column", "source": "table:Sales", "target": "column:Sales[Net_Revenue]"}, {"edgeType": "has_column", "source": "table:Sales", "target": "column:Sales[SaleOrderID]"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value Diff % PY", "target": "measure:# Label Average Order Value Diff % PY"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value PM", "target": "measure:# Average Order Value Diff PM"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value PM", "target": "measure:# Average Order Value Diff % PM"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value PM", "target": "measure:# Label Average Order Value Diff % PM"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value Diff PD", "target": "measure:# Label Average Order Value Diff % PD"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value Diff YoY", "target": "measure:# Label Average Order Value Diff % YoY"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value PD", "target": "measure:# Average Order Value Diff PD"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value PD", "target": "measure:# Average Order Value Diff % PD"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value PD", "target": "measure:# Label Average Order Value Diff % PD"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value Diff PM", "target": "measure:# Label Average Order Value Diff % PM"}, {"edgeType": "uses_measure", "source": "measure:# Count Order", "target": "measure:# Average Order Value"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value YoY", "target": "measure:# Average Order Value Diff YoY"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value YoY", "target": "measure:# Average Order Value Diff % YoY"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value YoY", "target": "measure:# Label Average Order Value Diff % YoY"}, {"edgeType": "uses_column", "source": "column:Sales[Net_Revenue]", "target": "measure:# Sum Net Revenue"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value", "target": "measure:# Average Order Value PD"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value", "target": "measure:# Average Order Value PM"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value", "target": "measure:# Average Order Value PY"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value", "target": "measure:# Average Order Value YoY"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value", "target": "measure:# Average Order Value Diff PD"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value", "target": "measure:# Average Order Value Diff PM"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value", "target": "measure:# Average Order Value Diff PY"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value", "target": "measure:# Average Order Value Diff YoY"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value", "target": "measure:# Average Order Value Diff % PD"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value", "target": "measure:# Average Order Value Diff % PM"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value", "target": "measure:# Average Order Value Diff % PY"}, {"edgeType": "uses_measure", "source": "measure:# Average Order Value", "target": "measure:# Average Order Value Diff % YoY"}]};
+const INITIAL_ORIGIN = "# Average Order Value";
+
+const ROLE_COLORS = {
+  table:        { fill: '#1e293b', stroke: '#64748b', text: '#f8fafc' },
+  column:       { fill: '#115e59', stroke: '#2dd4bf', text: '#f0fdfa' },
+  date_column:  { fill: '#155e75', stroke: '#38bdf8', text: '#ecfeff' },
+  origin:       { fill: '#1d4ed8', stroke: '#60a5fa', text: '#eff6ff' },
+  period_shift: { fill: '#6d28d9', stroke: '#c4b5fd', text: '#f5f3ff' },
+  diff:         { fill: '#b45309', stroke: '#fcd34d', text: '#fffbeb' },
+  diff_pct:     { fill: '#be185d', stroke: '#f9a8d4', text: '#fdf2f8' },
+  ratio:        { fill: '#be185d', stroke: '#f9a8d4', text: '#fdf2f8' },
+  label:        { fill: '#047857', stroke: '#6ee7b7', text: '#ecfdf5' },
+  dynamic:      { fill: '#0e7490', stroke: '#67e8f9', text: '#ecfeff' },
+  helper:       { fill: '#374151', stroke: '#9ca3af', text: '#f3f4f6' },
+  derived:      { fill: '#4338ca', stroke: '#a5b4fc', text: '#eef2ff' },
+  placeholder:  { fill: '#3f3f46', stroke: '#71717a', text: '#d4d4d8' },
+};
+
+const nodeMap = new Map(GRAPH.nodes.map(n => [n.id, n]));
+const outAdj = new Map();
+const inAdj = new Map();
+for (const n of GRAPH.nodes) { outAdj.set(n.id, []); inAdj.set(n.id, []); }
+for (const e of GRAPH.edges) {
+  if (e.edgeType === 'relationship') continue;
+  if (outAdj.has(e.source) && inAdj.has(e.target)) {
+    outAdj.get(e.source).push(e);
+    inAdj.get(e.target).push(e);
+  }
+}
+
+// Populate dropdowns
+const originSelect = document.getElementById('originSelect');
+const tableSelect = document.getElementById('tableSelect');
+const originNodes = GRAPH.nodes.filter(n => n.nodeType === 'measure' && n.role === 'origin').sort((a,b) => a.label.localeCompare(b.label));
+for (const n of originNodes) {
+  const opt = document.createElement('option');
+  opt.value = n.id;
+  opt.textContent = `${n.label} (${n.tableName})`;
+  originSelect.appendChild(opt);
+}
+const tables = [...new Set(GRAPH.nodes.map(n => n.tableName).filter(Boolean))].sort();
+for (const t of tables) {
+  const opt = document.createElement('option');
+  opt.value = t;
+  opt.textContent = t;
+  tableSelect.appendChild(opt);
+}
+
+// Stats
+const A = GRAPH.analysis || {};
+const newCount = GRAPH.nodes.filter(n => n.status === 'new').length;
+document.getElementById('statsBadge').textContent =
+  `${A.totalTables || 0} Tables · ${A.totalMeasures || 0} Measures · ${A.totalMeasureEdges || 0} Dependencies` + (newCount ? ` · ${newCount} NEW` : '');
+document.getElementById('statsGrid').innerHTML = `
+  <div class="stat-card"><div class="num">${A.totalMeasures || 0}</div><div class="lbl">Measures</div></div>
+  <div class="stat-card"><div class="num">${A.totalMeasureEdges || 0}</div><div class="lbl">Measure Links</div></div>
+  <div class="stat-card"><div class="num">${A.maxMeasureDepth ?? 0}</div><div class="lbl">Max Lineage Depth</div></div>
+  <div class="stat-card"><div class="num" style="color:${newCount ? '#34d399' : '#38bdf8'}">${newCount || A.totalRelationships || 0}</div><div class="lbl">${newCount ? 'Planned New Measures' : 'Table Relationships'}</div></div>
+`;
+
+function collectReachable(startId, adj) {
+  const visited = new Set([startId]);
+  const q = [startId];
+  while (q.length) {
+    const cur = q.shift();
+    for (const e of (adj.get(cur) || [])) {
+      const nxt = e.source === cur ? e.target : e.source;
+      if (!visited.has(nxt)) { visited.add(nxt); q.push(nxt); }
+    }
+  }
+  return visited;
+}
+
+let selectedId = null;
+let panX = 40, panY = 40, scale = 1;
+let lastBounds = { width: 1000, height: 600 };
+
+function getFilteredGraph() {
+  const originVal = originSelect.value;
+  const tableVal = tableSelect.value;
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  const showTables = document.getElementById('showTablesChk').checked;
+
+  let keep = new Set(GRAPH.nodes.map(n => n.id));
+  if (!showTables) {
+    keep = new Set(GRAPH.nodes.filter(n => n.nodeType === 'measure').map(n => n.id));
+  }
+
+  if (originVal) {
+    const up = collectReachable(originVal, inAdj);
+    const down = collectReachable(originVal, outAdj);
+    const family = new Set([...up, ...down]);
+    // Include date columns/tables used by descendants
+    for (const id of [...down]) {
+      for (const e of (inAdj.get(id) || [])) {
+        family.add(e.source);
+        for (const pe of (inAdj.get(e.source) || [])) {
+          if (nodeMap.get(pe.source)?.nodeType === 'table') family.add(pe.source);
+        }
+      }
+    }
+    keep = new Set([...keep].filter(id => family.has(id)));
+  }
+
+  if (tableVal) {
+    const matching = new Set(GRAPH.nodes.filter(n => n.tableName === tableVal).map(n => n.id));
+    // keep connected neighbors too
+    const ext = new Set(matching);
+    for (const id of matching) {
+      for (const e of (inAdj.get(id) || [])) ext.add(e.source);
+      for (const e of (outAdj.get(id) || [])) ext.add(e.target);
+    }
+    keep = new Set([...keep].filter(id => ext.has(id)));
+  }
+
+  if (q) {
+    const matched = GRAPH.nodes.filter(n =>
+      (n.label || '').toLowerCase().includes(q) ||
+      (n.displayFolder || '').toLowerCase().includes(q) ||
+      (n.expression || '').toLowerCase().includes(q)
+    ).map(n => n.id);
+    const ext = new Set(matched);
+    for (const id of matched) {
+      for (const e of (inAdj.get(id) || [])) ext.add(e.source);
+      for (const e of (outAdj.get(id) || [])) ext.add(e.target);
+    }
+    keep = new Set([...keep].filter(id => ext.has(id)));
+  }
+
+  // Drop isolated tables when filtering
+  const edges = GRAPH.edges.filter(e => e.edgeType !== 'relationship' && keep.has(e.source) && keep.has(e.target));
+  const usedInEdges = new Set();
+  for (const e of edges) { usedInEdges.add(e.source); usedInEdges.add(e.target); }
+  const nodes = GRAPH.nodes.filter(n => keep.has(n.id) && (n.nodeType === 'measure' || usedInEdges.has(n.id)));
+  return { nodes, edges };
+}
+
+function computeLayout(nodes, edges) {
+  // Assign columns (x-rank): 0=table, 1=column, 2+layer=measure
+  const cols = new Map();
+  for (const n of nodes) {
+    let rank = 2;
+    if (n.nodeType === 'table') rank = 0;
+    else if (n.nodeType === 'column') rank = 1;
+    else rank = 2 + (n.layer ?? 0);
+    if (!cols.has(rank)) cols.set(rank, []);
+    cols.get(rank).push(n);
+  }
+  const ranks = [...cols.keys()].sort((a,b) => a - b);
+  const pos = new Map();
+  const colW = 285;
+  const rowH = 54;
+  const boxW = 225;
+  const boxH = 38;
+
+  // Sort nodes within each rank to reduce edge crossings (barycenter heuristic)
+  for (let ri = 0; ri < ranks.length; ri++) {
+    const rank = ranks[ri];
+    const list = cols.get(rank);
+    if (ri === 0) {
+      list.sort((a,b) => a.label.localeCompare(b.label));
+    } else {
+      list.sort((a,b) => {
+        const avgY = (node) => {
+          const preds = (inAdj.get(node.id) || []).map(e => pos.get(e.source)?.y).filter(v => v !== undefined);
+          if (!preds.length) return 1e9;
+          return preds.reduce((s,v) => s+v, 0) / preds.length;
+        };
+        const dy = avgY(a) - avgY(b);
+        if (Math.abs(dy) > 1) return dy;
+        return (a.role || '').localeCompare(b.role || '') || a.label.localeCompare(b.label);
+      });
+    }
+    list.forEach((n, idx) => {
+      pos.set(n.id, { x: ri * colW + 30, y: idx * rowH + 45, w: boxW, h: boxH, rank });
+    });
+  }
+  const maxX = ranks.length * colW + 60;
+  const maxY = Math.max(400, ...[...cols.values()].map(l => l.length * rowH + 90));
+  return { pos, ranks, maxX, maxY };
+}
+
+function render() {
+  const { nodes, edges } = getFilteredGraph();
+  const { pos, ranks, maxX, maxY } = computeLayout(nodes, edges);
+  lastBounds = { width: maxX, height: maxY };
+
+  const vp = document.getElementById('viewport');
+  vp.innerHTML = '';
+
+  // Column headers
+  const headers = ['Tables', 'Columns', 'Layer 0: Origin / Base', 'Layer 1: Period / Derived', 'Layer 2: Diff / Composite', 'Layer 3: Diff % / Label', 'Layer 4: Label / Final', 'Layer 5+'];
+  ranks.forEach((r, ri) => {
+    const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    txt.setAttribute('x', ri * 285 + 30);
+    txt.setAttribute('y', 22);
+    txt.setAttribute('fill', '#64748b');
+    txt.setAttribute('font-size', '11');
+    txt.setAttribute('font-weight', '600');
+    txt.textContent = headers[r] || `Layer ${r - 2}`;
+    vp.appendChild(txt);
+  });
+
+  // Highlight set
+  let hiNodes = null;
+  if (selectedId && pos.has(selectedId)) {
+    const up = collectReachable(selectedId, inAdj);
+    const down = collectReachable(selectedId, outAdj);
+    hiNodes = new Set([...up, ...down]);
+  }
+
+  // Draw edges
+  const edgeGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  for (const e of edges) {
+    const p1 = pos.get(e.source);
+    const p2 = pos.get(e.target);
+    if (!p1 || !p2) continue;
+    const x1 = p1.x + p1.w;
+    const y1 = p1.y + p1.h / 2;
+    const x2 = p2.x;
+    const y2 = p2.y + p2.h / 2;
+    const dx = Math.max(40, (x2 - x1) * 0.5);
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', `M ${x1} ${y1} C ${x1+dx} ${y1}, ${x2-dx} ${y2}, ${x2} ${y2}`);
+    const tgt = nodeMap.get(e.target);
+    const isNew = tgt?.status === 'new' || tgt?.status === 'update';
+    const isHi = hiNodes && hiNodes.has(e.source) && hiNodes.has(e.target);
+    path.setAttribute('class', 'edge-path' + (hiNodes ? (isHi ? ' highlighted' : ' dimmed') : ''));
+    path.setAttribute('stroke', isHi ? '#38bdf8' : (isNew ? '#34d399' : '#475569'));
+    path.setAttribute('stroke-width', isNew ? '2' : '1.3');
+    path.setAttribute('stroke-opacity', isNew ? '0.9' : '0.65');
+    if (e.edgeType === 'has_column') path.setAttribute('stroke-dasharray', '4 3');
+    path.setAttribute('marker-end', isHi ? 'url(#arrowHi)' : (isNew ? 'url(#arrowNew)' : 'url(#arrow)'));
+    edgeGroup.appendChild(path);
+  }
+  vp.appendChild(edgeGroup);
+
+  // Draw nodes
+  const nodeGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  for (const n of nodes) {
+    const p = pos.get(n.id);
+    if (!p) continue;
+    const isNew = n.status === 'new' || n.status === 'update';
+    const style = isNew
+      ? { fill: '#064e3b', stroke: '#34d399', text: '#ecfdf5' }
+      : (ROLE_COLORS[n.role] || ROLE_COLORS[n.nodeType] || ROLE_COLORS.derived);
+    const isDim = hiNodes && !hiNodes.has(n.id);
+    const isSel = selectedId === n.id;
+
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('class', 'node-box' + (isDim ? ' dimmed' : ''));
+    g.setAttribute('transform', `translate(${p.x}, ${p.y})`);
+
+    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    rect.setAttribute('width', p.w);
+    rect.setAttribute('height', p.h);
+    rect.setAttribute('rx', n.nodeType === 'table' ? '4' : '8');
+    rect.setAttribute('fill', style.fill);
+    rect.setAttribute('stroke', isSel ? '#38bdf8' : style.stroke);
+    rect.setAttribute('stroke-width', isSel ? '3' : (isNew ? '2.2' : '1.3'));
+    if (isNew) rect.setAttribute('stroke-dasharray', '5 3');
+    g.appendChild(rect);
+
+    const titleTxt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    titleTxt.setAttribute('x', 10);
+    titleTxt.setAttribute('y', 16);
+    titleTxt.setAttribute('fill', style.text);
+    titleTxt.setAttribute('font-size', '11.5');
+    titleTxt.setAttribute('font-weight', '600');
+    const lbl = n.label.length > 30 ? n.label.slice(0, 29) + '…' : n.label;
+    titleTxt.textContent = lbl;
+    g.appendChild(titleTxt);
+
+    const subTxt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    subTxt.setAttribute('x', 10);
+    subTxt.setAttribute('y', 30);
+    subTxt.setAttribute('fill', 'rgba(241,245,249,0.72)');
+    subTxt.setAttribute('font-size', '9.8');
+    const stepTag = n.creationStep ? `Step ${n.creationStep} · ` : '';
+    const statusTag = isNew ? `[${n.status.toUpperCase()}] ` : '';
+    subTxt.textContent = `${statusTag}${stepTag}${n.role || n.nodeType}` + (n.displayFolder ? ` · ${n.displayFolder}` : (n.tableName && n.nodeType === 'measure' ? ` · ${n.tableName}` : ''));
+    g.appendChild(subTxt);
+
+    g.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      selectedId = n.id;
+      showInspector(n);
+      render();
+    });
+    nodeGroup.appendChild(g);
+  }
+  vp.appendChild(nodeGroup);
+  applyTransform();
+}
+
+function showInspector(n) {
+  const ins = document.getElementById('inspector');
+  const ups = (inAdj.get(n.id) || []).map(e => nodeMap.get(e.source)).filter(Boolean);
+  const downs = (outAdj.get(n.id) || []).map(e => nodeMap.get(e.target)).filter(Boolean);
+  const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const statusColor = n.status === 'new' ? '#10b981' : (n.status === 'update' ? '#f59e0b' : '#3b82f6');
+
+  ins.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <span class="pill" style="background:${statusColor}22;color:${statusColor};border:1px solid ${statusColor}">${esc((n.status || 'existing').toUpperCase())}</span>
+      <span class="pill" style="background:#334155;color:#e2e8f0">${esc(n.role || n.nodeType)}</span>
+      ${n.creationStep ? `<span class="pill" style="background:#065f46;color:#6ee7b7">Create Step ${n.creationStep}</span>` : ''}
+    </div>
+    <h2 style="font-size:15px;margin:8px 0 4px;">${esc(n.label)}</h2>
+    <div class="kv">
+      <div class="k">Table</div><div class="v">${esc(n.tableName || '-')}</div>
+      <div class="k">Display Folder</div><div class="v">${esc(n.displayFolder || '-')}</div>
+      <div class="k">Format String</div><div class="v"><code>${esc(n.formatString || '(default)')}</code></div>
+      <div class="k">Layer Depth</div><div class="v">${n.layer !== undefined ? n.layer : '-'}</div>
+    </div>
+    ${n.expression ? `<div class="sec-title">DAX Expression</div><pre class="dax">${esc(n.expression)}</pre>` : ''}
+    <div class="sec-title">Upstream Dependencies (${ups.length})</div>
+    ${ups.length ? ups.map(u => `<div class="list-item" data-id="${esc(u.id)}"><span>${esc(u.label)}</span><span style="color:var(--muted);font-size:10px">${esc(u.role || u.nodeType)}</span></div>`).join('') : '<div style="color:var(--muted);font-size:12px">None (Root)</div>'}
+    <div class="sec-title">Downstream Dependents (${downs.length})</div>
+    ${downs.length ? downs.map(d => `<div class="list-item" data-id="${esc(d.id)}"><span>${esc(d.label)}</span><span style="color:var(--muted);font-size:10px">${esc(d.role || d.nodeType)}</span></div>`).join('') : '<div style="color:var(--muted);font-size:12px">None (Leaf)</div>'}
+  `;
+  ins.querySelectorAll('.list-item').forEach(el => {
+    el.addEventListener('click', () => {
+      const target = nodeMap.get(el.getAttribute('data-id'));
+      if (target) { selectedId = target.id; showInspector(target); render(); }
+    });
+  });
+}
+
+function applyTransform() {
+  document.getElementById('viewport').setAttribute('transform', `translate(${panX}, ${panY}) scale(${scale})`);
+}
+
+function fitView() {
+  const svg = document.getElementById('svg');
+  const rect = svg.getBoundingClientRect();
+  const sx = (rect.width - 60) / Math.max(1, lastBounds.width);
+  const sy = (rect.height - 60) / Math.max(1, lastBounds.height);
+  scale = Math.max(0.2, Math.min(1.25, Math.min(sx, sy)));
+  panX = 25;
+  panY = 25;
+  applyTransform();
+}
+
+// Pan & Zoom
+const svg = document.getElementById('svg');
+let dragging = false, sx = 0, sy = 0;
+svg.addEventListener('mousedown', e => { dragging = true; sx = e.clientX - panX; sy = e.clientY - panY; });
+window.addEventListener('mousemove', e => { if (!dragging) return; panX = e.clientX - sx; panY = e.clientY - sy; applyTransform(); });
+window.addEventListener('mouseup', () => dragging = false);
+svg.addEventListener('click', () => { selectedId = null; render(); });
+svg.addEventListener('wheel', e => {
+  e.preventDefault();
+  const factor = e.deltaY < 0 ? 1.12 : 0.89;
+  const rect = svg.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const newScale = Math.max(0.12, Math.min(3.0, scale * factor));
+  panX = mx - (mx - panX) * (newScale / scale);
+  panY = my - (my - panY) * (newScale / scale);
+  scale = newScale;
+  applyTransform();
+}, { passive: false });
+
+originSelect.addEventListener('change', () => { selectedId = originSelect.value || null; if (selectedId) showInspector(nodeMap.get(selectedId)); render(); fitView(); });
+tableSelect.addEventListener('change', () => { render(); fitView(); });
+document.getElementById('searchInput').addEventListener('input', () => render());
+document.getElementById('showTablesChk').addEventListener('change', () => { render(); fitView(); });
+document.getElementById('fitBtn').addEventListener('click', fitView);
+document.getElementById('clearBtn').addEventListener('click', () => {
+  originSelect.value = ''; tableSelect.value = ''; document.getElementById('searchInput').value = ''; selectedId = null; render(); fitView();
+});
+
+if (INITIAL_ORIGIN) {
+  const matchId = 'measure:' + INITIAL_ORIGIN;
+  if (nodeMap.has(matchId)) {
+    originSelect.value = matchId;
+    selectedId = matchId;
+    showInspector(nodeMap.get(matchId));
+  }
+}
+render();
+fitView();
+</script>
+</body>
+</html>

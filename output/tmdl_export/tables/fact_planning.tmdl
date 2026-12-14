@@ -1,0 +1,63 @@
+table fact_planning
+	lineageTag: 927a4e31-fbca-4003-b4e6-b2ff34d55146
+
+	column customer_group_report_id
+		dataType: string
+		lineageTag: fa2c8b55-9e54-4abf-883e-f5c54d1edbf6
+		summarizeBy: none
+		sourceColumn: customer_group_report_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column customer_group_name
+		dataType: string
+		lineageTag: ebfb6faf-1889-4e69-b38d-bfa2bd3672ca
+		summarizeBy: none
+		sourceColumn: customer_group_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 48b9af16-6f26-4834-905b-200b6fb9b80a
+		summarizeBy: none
+		sourceColumn: date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column planinng_net_revenue
+		dataType: int64
+		lineageTag: 48cd3e5f-8379-4090-95f8-c64453a9d6cb
+		summarizeBy: sum
+		sourceColumn: planinng_net_revenue
+
+		changedProperty = DataType
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition fact_planning = m
+		mode: import
+		source =
+				let
+				    Source = GoogleBigQuery.Database(),
+				    #"kienthanhtin-452523" = Source{[Name="kienthanhtin-452523"]}[Data],
+				    processed_data_Schema = #"kienthanhtin-452523"{[Name="processed_data",Kind="Schema"]}[Data],
+				    fact_planning_Table = processed_data_Schema{[Name="fact_planning",Kind="Table"]}[Data],
+				    #"Unpivoted Columns" = Table.UnpivotOtherColumns(fact_planning_Table, {"customer_group_report_id", "customer_group_name"}, "Attribute", "Value"),
+				    #"Renamed Columns" = Table.RenameColumns(#"Unpivoted Columns",{{"Attribute", "date"}, {"Value", "planinng_net_revenue"}}),
+				    #"Replaced Value" = Table.ReplaceValue(#"Renamed Columns","d","",Replacer.ReplaceText,{"date"}),
+				    #"Replaced Value1" = Table.ReplaceValue(#"Replaced Value","_","-",Replacer.ReplaceText,{"date"}),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Replaced Value1",{{"date", type date}}),
+				    #"Multiplied Column" = Table.TransformColumns(#"Changed Type", {{"planinng_net_revenue", each _ * 1000000, type number}})
+				in
+				    #"Multiplied Column"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,72 @@
+table Products
+	lineageTag: 564e955a-53e6-4332-9710-e108fac62798
+
+	column ProductID
+		dataType: string
+		lineageTag: a196e3cc-476c-4a5c-8a3d-a90d4fbbba3c
+		summarizeBy: none
+		sourceColumn: ProductID
+
+		annotation SummarizationSetBy = Automatic
+
+	column ProductName
+		dataType: string
+		lineageTag: 1446ec69-725e-497a-87b7-c889d43d53c7
+		summarizeBy: none
+		sourceColumn: ProductName
+
+		annotation SummarizationSetBy = Automatic
+
+	column Unit
+		dataType: string
+		lineageTag: aa7764ad-f67e-493e-ba03-28a6f7fc1b90
+		summarizeBy: none
+		sourceColumn: Unit
+
+		annotation SummarizationSetBy = Automatic
+
+	column Brand
+		dataType: string
+		lineageTag: d6ba0a28-e442-4f35-a610-2ad03a333d45
+		summarizeBy: none
+		sourceColumn: Brand
+
+		annotation SummarizationSetBy = Automatic
+
+	column Type
+		dataType: string
+		lineageTag: 5b5e9746-21cd-4d53-83e3-a64e0627bae8
+		summarizeBy: none
+		sourceColumn: Type
+
+		annotation SummarizationSetBy = Automatic
+
+	column ProductGroup
+		dataType: string
+		lineageTag: db621896-f665-42ae-8658-413eadbc711e
+		summarizeBy: none
+		sourceColumn: ProductGroup
+
+		annotation SummarizationSetBy = Automatic
+
+	column check
+		dataType: string
+		lineageTag: db6e4a2b-7d1b-44ba-a172-bf74908b4b30
+		summarizeBy: none
+		sourceColumn: check
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Products = m
+		mode: import
+		source =
+				let
+				    Source = dim_products,
+				    #"Renamed Columns" = Table.RenameColumns(Source,{{"product_id", "ProductID"}, {"product_name", "ProductName"}, {"unit", "Unit"}, {"brand", "Brand"}, {"type", "Type"}, {"product_group", "ProductGroup"}})
+				in
+				    #"Renamed Columns"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

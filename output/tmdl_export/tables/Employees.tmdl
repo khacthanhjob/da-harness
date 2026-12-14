@@ -1,0 +1,33 @@
+table Employees
+	lineageTag: c3498828-ebd3-4f2e-b2e5-7dfc7272951a
+
+	column EmployeeID
+		dataType: string
+		lineageTag: 28e211ed-a1af-4cf6-b232-61724b150073
+		summarizeBy: none
+		sourceColumn: EmployeeID
+
+		annotation SummarizationSetBy = Automatic
+
+	column EmployeeName
+		dataType: string
+		lineageTag: 1afed027-b5cb-4eff-8290-9b84be3080d3
+		summarizeBy: none
+		sourceColumn: EmployeeName
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Employees = m
+		mode: import
+		source =
+				let
+				    Source = dim_employees,
+				    #"Removed Columns" = Table.RemoveColumns(Source,{"job_title", "department", "hired_Date", "employee_status"}),
+				    #"Renamed Columns" = Table.RenameColumns(#"Removed Columns",{{"employee_id", "EmployeeID"}, {"employee_name", "EmployeeName"}})
+				in
+				    #"Renamed Columns"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

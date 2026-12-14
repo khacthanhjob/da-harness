@@ -1,0 +1,71 @@
+table 'Group Unit'
+	lineageTag: 23bf8ad8-fd2b-4440-b357-44e23e4c9165
+
+	calculationGroup
+
+		calculationItem Đồng = SELECTEDMEASURE()
+
+		calculationItem 'Nghìn đồng' = ```
+				
+				IF(
+				    NOT (
+				        CONTAINSSTRING(SELECTEDMEASURENAME(), "Margin") ||
+				        CONTAINSSTRING(SELECTEDMEASURENAME(), "Ratio") ||
+				        CONTAINSSTRING(SELECTEDMEASURENAME(), "Label") ||
+				        CONTAINSSTRING(SELECTEDMEASURENAME(), "Suml") ||
+				        CONTAINSSTRING(SELECTEDMEASURENAME(), "Formula") ||
+				        CONTAINSSTRING(SELECTEDMEASURENAME(), " Count") 
+				    ),
+				    DIVIDE(SELECTEDMEASURE(), 10^3, 0),
+				    SELECTEDMEASURE()
+				)
+				```
+
+		calculationItem 'Triệu đồng' = ```
+				IF(
+				    NOT (
+				        CONTAINSSTRING(SELECTEDMEASURENAME(), "Margin") ||
+				        CONTAINSSTRING(SELECTEDMEASURENAME(), "Ratio") ||
+				        CONTAINSSTRING(SELECTEDMEASURENAME(), "Label") ||
+				        CONTAINSSTRING(SELECTEDMEASURENAME(), "Suml") ||
+				        CONTAINSSTRING(SELECTEDMEASURENAME(), "Formula") ||
+				        CONTAINSSTRING(SELECTEDMEASURENAME(), " Count") 
+				    ),
+				    DIVIDE(SELECTEDMEASURE(), 10^6, 0),
+				    SELECTEDMEASURE()
+				)
+				```
+
+		calculationItem 'Tỷ đồng' = ```
+				IF(
+				    NOT (
+				        CONTAINSSTRING(SELECTEDMEASURENAME(), "Margin") ||
+				        CONTAINSSTRING(SELECTEDMEASURENAME(), "Ratio") ||
+				        CONTAINSSTRING(SELECTEDMEASURENAME(), "Label") ||
+				        CONTAINSSTRING(SELECTEDMEASURENAME(), "Suml") ||
+				        CONTAINSSTRING(SELECTEDMEASURENAME(), "Formula") ||
+				        CONTAINSSTRING(SELECTEDMEASURENAME(), " Count") 
+				    ),
+				    DIVIDE(SELECTEDMEASURE(), 10^9, 0),
+				    SELECTEDMEASURE()
+				)
+				```
+
+	column Unit
+		dataType: string
+		lineageTag: df533fc4-ca23-49fc-af86-ed69c2b76166
+		summarizeBy: none
+		sourceColumn: Name
+		sortByColumn: Ordinal
+
+		annotation SummarizationSetBy = Automatic
+
+	column Ordinal
+		dataType: int64
+		formatString: 0
+		lineageTag: a972289c-1bca-4e9d-99d5-c862aa43cccd
+		summarizeBy: sum
+		sourceColumn: Ordinal
+
+		annotation SummarizationSetBy = Automatic
+

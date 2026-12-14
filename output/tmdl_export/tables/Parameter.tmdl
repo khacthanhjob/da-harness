@@ -1,0 +1,318 @@
+table Parameter
+	lineageTag: 96ba0d3a-8e05-4a21-a169-9bce75ef77b6
+
+	measure '# Measure Title' = SELECTEDVALUE('Parameter Measure'[Chosen Name])
+		displayFolder: Revenue
+		lineageTag: 741bdc39-67b5-480b-8e97-bda403b4c642
+
+	measure '# Chosen Object' = SELECTEDVALUE('Parameter Objects'[Objects Parameter Fields])
+		displayFolder: Dynanamic
+		lineageTag: 0e64bfac-817f-4742-bbfa-cd2869fb805b
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# DynamicMeasure' =
+			
+			VAR SelectedMeas = [# Measure Title]
+			VAR Result =
+			SWITCH( SelectedMeas
+			    , "Doanh thu", [# Sum Revenue]
+			    , "Doanh thu thuần", [# Sum Net Revenue]
+			)
+			RETURN
+			Result
+		displayFolder: Dynanamic
+		lineageTag: 16f80e0b-c731-439b-99de-ee13f73e9c0c
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# DynamicPareto' =
+			
+			VAR SelectedDim = SELECTEDVALUE( 'Parameter Objects'[Objects Parameter Fields] )
+			VAR Result =
+			SWITCH( SelectedDim
+			    , "'Customers'[CustomerName]" , [# DynamicPareto_Customer]
+			    , "'Products'[Brand]" , [# DynamicPareto_Brand]
+			    , "'Products'[ProductName]" , [# DynamicPareto_ProductName]
+			    , "'Provinces'[Province]" , [# DynamicPareto_Province]
+			// ... add the other measures that can be on a pareto chart
+			)
+			RETURN
+			Result
+		formatString: 0.00%;-0.00%;0.00%
+		displayFolder: Dynanamic
+		lineageTag: deb11593-5414-42e1-9017-69545a219c41
+
+	measure '# DynamicPareto_Brand' =
+			
+			VAR Outer = ADDCOLUMNS( VALUES( Products[Brand] ), "OuterValue" , [# DynamicMeasure] )
+			VAR Inner = ADDCOLUMNS( ALL( Products[Brand] ), "InnerValue" , [# DynamicMeasure] )
+			VAR Result =
+			SUMX(
+			    CALCULATETABLE(
+			        ADDCOLUMNS(
+			            Outer
+			            , "Running%"
+			            , DIVIDE(
+			                SUMX( FILTER( Inner , [InnerValue] >= [OuterValue] ) , [InnerValue] )
+			                , CALCULATE( [# DynamicMeasure], VALUES( Products[Brand] ) ) )
+			        )
+			    , ALL( Products[Brand] )
+			    )
+			, [Running%]
+			)
+			RETURN
+			Result
+		displayFolder: Dynanamic
+		lineageTag: f5e68552-9b7f-441d-883c-a4dd4da62e2b
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# DynamicPareto_Customer' =
+			
+			VAR Outer = ADDCOLUMNS( VALUES( Customers[CustomerName] ), "OuterValue" , [# DynamicMeasure] )
+			VAR Inner = ADDCOLUMNS( ALL( Customers[CustomerName] ), "InnerValue" , [# DynamicMeasure] )
+			VAR Result =
+			SUMX(
+			    CALCULATETABLE(
+			        ADDCOLUMNS(
+			            Outer
+			            , "Running%"
+			            , DIVIDE(
+			                SUMX( FILTER( Inner , [InnerValue] >= [OuterValue] ) , [InnerValue] )
+			                , CALCULATE( [# DynamicMeasure], VALUES( Customers[CustomerName] ) ) )
+			        )
+			    , ALL( Customers[CustomerName] )
+			    )
+			, [Running%]
+			)
+			RETURN
+			Result
+		displayFolder: Dynanamic
+		lineageTag: 0425dd7c-cfff-4dad-855d-e67255fd045d
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# DynamicPareto_ProductName' =
+			
+			VAR Outer = ADDCOLUMNS( VALUES( Products[ProductName] ), "OuterValue" , [# DynamicMeasure] )
+			VAR Inner = ADDCOLUMNS( ALL( Products[ProductName] ), "InnerValue" , [# DynamicMeasure] )
+			VAR Result =
+			SUMX(
+			    CALCULATETABLE(
+			        ADDCOLUMNS(
+			            Outer
+			            , "Running%"
+			            , DIVIDE(
+			                SUMX( FILTER( Inner , [InnerValue] >= [OuterValue] ) , [InnerValue] )
+			                , CALCULATE( [# DynamicMeasure], VALUES( Products[ProductName] ) ) )
+			        )
+			    , ALL( Products[ProductName] )
+			    )
+			, [Running%]
+			)
+			RETURN
+			Result
+		displayFolder: Dynanamic
+		lineageTag: 7de2693d-6e6c-4cde-9a48-292ad9a08370
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# DynamicPareto_Province' =
+			
+			VAR Outer = ADDCOLUMNS( VALUES( Provinces[Province] ), "OuterValue" , [# DynamicMeasure] )
+			VAR Inner = ADDCOLUMNS( ALL( Provinces[Province] ), "InnerValue" , [# DynamicMeasure] )
+			VAR Result =
+			SUMX(
+			    CALCULATETABLE(
+			        ADDCOLUMNS(
+			            Outer
+			            , "Running%"
+			            , DIVIDE(
+			                SUMX( FILTER( Inner , [InnerValue] >= [OuterValue] ) , [InnerValue] )
+			                , CALCULATE( [# DynamicMeasure], VALUES( Provinces[Province] ) ) )
+			        )
+			    , ALL( Provinces[Province] )
+			    )
+			, [Running%]
+			)
+			RETURN
+			Result
+		formatString: 0.00%;-0.00%;0.00%
+		displayFolder: Dynanamic
+		lineageTag: 89741dec-0e19-4666-858b-3cc85e2d308d
+
+	measure '# DynamicPercent' =
+			
+			VAR SelectedDim = SELECTEDVALUE( 'Parameter Objects'[Objects Parameter Fields] )
+			VAR Result =
+			SWITCH( SelectedDim
+			    , "'Customers'[CustomerName]" , [# DynamicPercent_Customer]
+			    , "'Products'[Brand]" , [# DynamicPercent_Brand]
+			    , "'Products'[ProductName]" , [# DynamicPercent_ProductName]
+			    , "'Provinces'[Province]" , [# DynamicPercent_Province]
+			// ... add the other measures that can be on a pareto chart
+			)
+			RETURN
+			Result
+		formatString: 0.00%;-0.00%;0.00%
+		displayFolder: Dynanamic
+		lineageTag: 1aecffb7-e00a-40c1-8c6d-209915030ac5
+
+	measure '# DynamicPercent_Brand' =
+			
+			VAR Outer = ADDCOLUMNS( VALUES( Products[ProductName] ), "OuterValue" , [# DynamicMeasure] )
+			VAR Inner = ADDCOLUMNS( ALL( Products[ProductName] ), "InnerValue" , [# DynamicMeasure] )
+			VAR Result =
+			DIVIDE([# DynamicMeasure],CALCULATE(
+			    [# DynamicMeasure],
+			    ALLSELECTED(Products[Brand])
+			))
+			RETURN
+			Result
+		displayFolder: Dynanamic
+		lineageTag: 43928d7b-dcb6-486c-b69d-59b175df3a96
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# DynamicPercent_Customer' =
+			
+			VAR Outer = ADDCOLUMNS( VALUES( Products[ProductName] ), "OuterValue" , [# DynamicMeasure] )
+			VAR Inner = ADDCOLUMNS( ALL( Products[ProductName] ), "InnerValue" , [# DynamicMeasure] )
+			VAR Result =
+			DIVIDE([# DynamicMeasure],CALCULATE(
+			    [# DynamicMeasure],
+			    ALLSELECTED(Customers[CustomerName])
+			))
+			RETURN
+			Result
+		displayFolder: Dynanamic
+		lineageTag: d5893bb0-48cc-4783-a2a1-a536566efd00
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# DynamicPercent_ProductName' =
+			
+			VAR Outer = ADDCOLUMNS( VALUES( Products[ProductName] ), "OuterValue" , [# DynamicMeasure] )
+			VAR Inner = ADDCOLUMNS( ALL( Products[ProductName] ), "InnerValue" , [# DynamicMeasure] )
+			VAR Result =
+			DIVIDE([# DynamicMeasure],CALCULATE(
+			    [# DynamicMeasure],
+			    ALLSELECTED(Products[ProductName])
+			))
+			RETURN
+			Result
+		displayFolder: Dynanamic
+		lineageTag: a0a47ad9-6f6d-4cf7-8070-a92947824200
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# DynamicPercent_Province' =
+			
+			VAR Outer = ADDCOLUMNS( VALUES( Products[ProductName] ), "OuterValue" , [# DynamicMeasure] )
+			VAR Inner = ADDCOLUMNS( ALL( Products[ProductName] ), "InnerValue" , [# DynamicMeasure] )
+			VAR Result =
+			DIVIDE([# DynamicMeasure],CALCULATE(
+			    [# DynamicMeasure],
+			    ALLSELECTED(Provinces[Province])
+			))
+			RETURN
+			Result
+		displayFolder: Dynanamic
+		lineageTag: 4a4d67e8-2c1a-4cce-811a-fe13feeaaeb6
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# DynamicRank' =
+			
+			VAR SelectedDim = SELECTEDVALUE( 'Parameter Objects'[Objects Parameter Fields] )
+			VAR Result =
+			SWITCH( SelectedDim
+			    , "'Customers'[CustomerName]" , [# DynamicRank_Customer]
+			    , "'Products'[Brand]" , [# DynamicRank_Brand]
+			    , "'Products'[ProductName]" , [# DynamicRank_ProductName]
+			    , "'Provinces'[Province]" , [# DynamicRank_Province]
+			// ... add the other measures that can be on a pareto chart
+			)
+			RETURN
+			Result
+		formatString: 0
+		displayFolder: Dynanamic
+		lineageTag: fec01ad7-4ed1-4563-9fe3-54f8b8ea8b75
+
+	measure '# DynamicRank_Brand' =
+			
+			VAR Result =
+			IF(
+			ISINSCOPE(Products[Brand]),
+			RANKX(
+			ALLSELECTED(Products[Brand]),
+			[# DynamicMeasure]))
+			RETURN
+			Result
+		displayFolder: Dynanamic
+		lineageTag: 937456f3-8556-4bec-9d29-b1b843bfee8c
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# DynamicRank_Customer' =
+			
+			VAR Outer = ADDCOLUMNS( VALUES( Customers[CustomerName] ), "OuterValue" , [# DynamicMeasure] )
+			VAR Inner = ADDCOLUMNS( ALL( Customers[CustomerName] ), "InnerValue" , [# DynamicMeasure] )
+			VAR Result =
+			IF(
+			ISINSCOPE(Customers[CustomerName]),
+			RANKX(
+			ALLSELECTED(Customers[CustomerName]),
+			[# DynamicMeasure]))
+			RETURN
+			Result
+		displayFolder: Dynanamic
+		lineageTag: aebe7c79-960c-43b8-8e4e-3c86ddde1c94
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# DynamicRank_ProductName' =
+			
+			VAR Result =
+			IF(
+			ISINSCOPE(Products[ProductName]),
+			RANKX(
+			ALLSELECTED(Products[ProductName]),
+			[# DynamicMeasure]))
+			RETURN
+			Result
+		displayFolder: Dynanamic
+		lineageTag: 177fad87-e07c-40ff-914c-d4f881c31d05
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# DynamicRank_Province' =
+			
+			VAR Result =
+			IF(
+			ISINSCOPE(Provinces[Province]),
+			RANKX(
+			ALLSELECTED(Provinces[Province]),
+			[# DynamicMeasure]))
+			RETURN
+			Result
+		displayFolder: Dynanamic
+		lineageTag: 17cc91c5-cd85-4aa7-856e-7207329a1f7c
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition Parameter = m
+		mode: import
+		source =
+				let
+				    Source = Table.FromRows(Json.Document(Binary.Decompress(Binary.FromText("i44FAA==", BinaryEncoding.Base64), Compression.Deflate)), let _t = ((type nullable text) meta [Serialized.Text = true]) in type table [Column1 = _t]),
+				    #"Changed Type" = Table.TransformColumnTypes(Source,{{"Column1", type text}}),
+				    #"Removed Columns" = Table.RemoveColumns(#"Changed Type",{"Column1"})
+				in
+				    #"Removed Columns"
+
+	annotation PBI_ResultType = Table
+
+	annotation PBI_NavigationStepName = Navigation
+

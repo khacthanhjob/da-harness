@@ -1,0 +1,149 @@
+table Date
+	lineageTag: 0ec0079f-7782-4e6e-be8f-bef7c4fd50e9
+	dataCategory: Time
+
+	column Date
+		dataType: dateTime
+		isKey
+		formatString: Long Date
+		lineageTag: 9bcb3901-ca4b-4a82-8ba3-d77d7b35a5d6
+		summarizeBy: none
+		sourceColumn: Date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Year
+		dataType: int64
+		formatString: 0
+		lineageTag: 94888a52-ae74-43a3-b4e9-c7859e2d1ab6
+		summarizeBy: sum
+		sourceColumn: Year
+
+		annotation SummarizationSetBy = Automatic
+
+	column Quarter
+		dataType: int64
+		formatString: 0
+		lineageTag: 2c1f87f1-d72c-4634-9769-60d3e363bd01
+		summarizeBy: sum
+		sourceColumn: Quarter
+
+		annotation SummarizationSetBy = Automatic
+
+	column Month
+		dataType: int64
+		formatString: 0
+		lineageTag: 205f29a3-060f-46ac-a65b-9df2fb99bfb9
+		summarizeBy: sum
+		sourceColumn: Month
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Day Name'
+		dataType: string
+		lineageTag: 40302852-b183-4986-8b92-572a6d96bb64
+		summarizeBy: none
+		sourceColumn: Day Name
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Start of Month'
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 84161efd-1b13-4b73-87f2-29e93d5c7956
+		summarizeBy: none
+		sourceColumn: Start of Month
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Week of Year'
+		dataType: int64
+		formatString: 0
+		lineageTag: 8869ce9a-c005-4f82-81d3-bb703d865599
+		summarizeBy: sum
+		sourceColumn: Week of Year
+
+		annotation SummarizationSetBy = Automatic
+
+	column Day
+		dataType: int64
+		formatString: 0
+		lineageTag: efd84b95-3591-416b-9b0c-17b361eb4cfb
+		summarizeBy: sum
+		sourceColumn: Day
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Week of Month'
+		dataType: int64
+		formatString: 0
+		lineageTag: a54273e6-c613-4108-8e19-b3318672beee
+		summarizeBy: sum
+		sourceColumn: Week of Month
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'is valid upto latest' = ```
+			
+			var max_date = MAX(Sales[Date]) 
+			RETURN
+			if([Date] > max_date,"Cả năm","Hiện tại")
+			```
+		lineageTag: 2c779fca-f56a-465c-acac-b441531dfcc4
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	hierarchy 'Time Hierarchy'
+		lineageTag: c0fc0a12-dfd9-4d19-aca2-0bd391a69f08
+
+		level Year
+			lineageTag: 5a061966-c59e-4c8c-9f3b-d8e8725829d9
+			column: Year
+
+		level Quarter
+			lineageTag: 8f46b97f-4216-40be-b354-61b7b33f546d
+			column: Quarter
+
+		level Month
+			lineageTag: 910ce38e-b6b8-499d-98bb-8a9e11e59137
+			column: Month
+
+		level Day
+			lineageTag: 3b8e9833-2d68-430f-b889-0073ea9a0aaa
+			column: Day
+
+	partition Date = m
+		mode: import
+		source =
+				let
+				    Source = #date(2020, 1, 1),
+				    Custom1 = List.Dates(
+				    Source,
+				    Number.From(#date(2025, 12, 31)) - Number.From(Source) + 1,
+				    #duration(1, 0, 0, 0)
+				),
+				    #"Converted to Table" = Table.FromList(Custom1, Splitter.SplitByNothing(), null, null, ExtraValues.Error),
+				    #"Renamed Columns" = Table.RenameColumns(#"Converted to Table",{{"Column1", "Date"}}),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Renamed Columns",{{"Date", type date}}),
+				    #"Inserted Year" = Table.AddColumn(#"Changed Type", "Year", each Date.Year([Date]), Int64.Type),
+				    #"Inserted Month" = Table.AddColumn(#"Inserted Year", "Month", each Date.Month([Date]), Int64.Type),
+				    #"Inserted Quarter" = Table.AddColumn(#"Inserted Month", "Quarter", each Date.QuarterOfYear([Date]), Int64.Type),
+				    #"Reordered Columns" = Table.ReorderColumns(#"Inserted Quarter",{"Date", "Year", "Quarter", "Month"}),
+				    #"Inserted Day Name" = Table.AddColumn(#"Reordered Columns", "Day Name", each Date.DayOfWeekName([Date]), type text),
+				    #"Inserted Start of Month" = Table.AddColumn(#"Inserted Day Name", "Start of Month", each Date.StartOfMonth([Date]), type date),
+				    #"Changed Type with Locale" = Table.TransformColumnTypes(#"Inserted Start of Month", {{"Date", type date}}, "vi-VN"),
+				    #"Inserted Week of Year" = Table.AddColumn(#"Changed Type with Locale", "Week of Year", each Date.WeekOfYear([Date]), Int64.Type),
+				    #"Inserted Day" = Table.AddColumn(#"Inserted Week of Year", "Day", each Date.Day([Date]), Int64.Type),
+				    #"Inserted Week of Month" = Table.AddColumn(#"Inserted Day", "Week of Month", each Date.WeekOfMonth([Date]), Int64.Type)
+				in
+				    #"Inserted Week of Month"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

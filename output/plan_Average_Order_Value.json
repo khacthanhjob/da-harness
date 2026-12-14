@@ -1,0 +1,316 @@
+{
+  "originMeasure": "# Average Order Value",
+  "targetTable": "Measure",
+  "dateColumn": "'Date'[Date]",
+  "style": "modern",
+  "periods": [
+    "PY",
+    "PM",
+    "PD",
+    "YoY"
+  ],
+  "layers": [
+    "period",
+    "diff",
+    "diff_pct",
+    "label"
+  ],
+  "pctMode": "growth",
+  "yoyMode": "standard",
+  "summary": {
+    "totalPlanned": 16,
+    "toCreate": 16,
+    "toUpdate": 0,
+    "toSkipExisting": 0
+  },
+  "measures": [
+    {
+      "tableName": "Measure",
+      "name": "# Average Order Value PD",
+      "expression": "CALCULATE([# Average Order Value], PREVIOUSDAY('Date'[Date]))",
+      "displayFolder": "PD",
+      "formatString": "#,0.00",
+      "description": "Auto-generated period (PD) from [# Average Order Value].",
+      "role": "period_shift",
+      "period": "PD",
+      "layerKey": "period",
+      "creationStep": 1,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Average Order Value"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Average Order Value PM",
+      "expression": "CALCULATE([# Average Order Value], PREVIOUSMONTH('Date'[Date]))",
+      "displayFolder": "PM",
+      "formatString": "#,0.00",
+      "description": "Auto-generated period (PM) from [# Average Order Value].",
+      "role": "period_shift",
+      "period": "PM",
+      "layerKey": "period",
+      "creationStep": 1,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Average Order Value"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Average Order Value PY",
+      "expression": "CALCULATE([# Average Order Value], PREVIOUSYEAR('Date'[Date]))",
+      "displayFolder": "PY",
+      "formatString": "#,0.00",
+      "description": "Auto-generated period (PY) from [# Average Order Value].",
+      "role": "period_shift",
+      "period": "PY",
+      "layerKey": "period",
+      "creationStep": 1,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Average Order Value"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Average Order Value YoY",
+      "expression": "CALCULATE([# Average Order Value], SAMEPERIODLASTYEAR('Date'[Date]))",
+      "displayFolder": "YoY",
+      "formatString": "#,0.00",
+      "description": "Auto-generated period (YoY) from [# Average Order Value].",
+      "role": "period_shift",
+      "period": "YoY",
+      "layerKey": "period",
+      "creationStep": 1,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Average Order Value"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Average Order Value Diff PD",
+      "expression": "VAR this_value = [# Average Order Value]\nVAR vs_value   = [# Average Order Value PD]\nRETURN\nIF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value))",
+      "displayFolder": "DiffPD",
+      "formatString": "#,0.00",
+      "description": "Auto-generated diff (PD) from [# Average Order Value].",
+      "role": "diff",
+      "period": "PD",
+      "layerKey": "diff",
+      "creationStep": 2,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Average Order Value",
+        "# Average Order Value PD"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Average Order Value Diff PM",
+      "expression": "VAR this_value = [# Average Order Value]\nVAR vs_value   = [# Average Order Value PM]\nRETURN\nIF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value))",
+      "displayFolder": "DiffPM",
+      "formatString": "#,0.00",
+      "description": "Auto-generated diff (PM) from [# Average Order Value].",
+      "role": "diff",
+      "period": "PM",
+      "layerKey": "diff",
+      "creationStep": 2,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Average Order Value",
+        "# Average Order Value PM"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Average Order Value Diff PY",
+      "expression": "VAR this_value = [# Average Order Value]\nVAR vs_value   = [# Average Order Value PY]\nRETURN\nIF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value))",
+      "displayFolder": "DiffPY",
+      "formatString": "#,0.00",
+      "description": "Auto-generated diff (PY) from [# Average Order Value].",
+      "role": "diff",
+      "period": "PY",
+      "layerKey": "diff",
+      "creationStep": 2,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Average Order Value",
+        "# Average Order Value PY"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Average Order Value Diff YoY",
+      "expression": "VAR this_value = [# Average Order Value]\nVAR vs_value   = [# Average Order Value YoY]\nRETURN\nIF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value))",
+      "displayFolder": "DiffYoY",
+      "formatString": "#,0.00",
+      "description": "Auto-generated diff (YoY) from [# Average Order Value].",
+      "role": "diff",
+      "period": "YoY",
+      "layerKey": "diff",
+      "creationStep": 2,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Average Order Value",
+        "# Average Order Value YoY"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Average Order Value Diff % PD",
+      "expression": "VAR this_value = [# Average Order Value]\nVAR vs_value   = [# Average Order Value PD]\nRETURN\nDIVIDE(this_value - vs_value, vs_value, 0)",
+      "displayFolder": "Diff % PD",
+      "formatString": "0.00%",
+      "description": "Auto-generated diff_pct (PD) from [# Average Order Value].",
+      "role": "diff_pct",
+      "period": "PD",
+      "layerKey": "diff_pct",
+      "creationStep": 3,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Average Order Value",
+        "# Average Order Value PD"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Average Order Value Diff % PM",
+      "expression": "VAR this_value = [# Average Order Value]\nVAR vs_value   = [# Average Order Value PM]\nRETURN\nDIVIDE(this_value - vs_value, vs_value, 0)",
+      "displayFolder": "Diff % PM",
+      "formatString": "0.00%",
+      "description": "Auto-generated diff_pct (PM) from [# Average Order Value].",
+      "role": "diff_pct",
+      "period": "PM",
+      "layerKey": "diff_pct",
+      "creationStep": 3,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Average Order Value",
+        "# Average Order Value PM"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Average Order Value Diff % PY",
+      "expression": "VAR this_value = [# Average Order Value]\nVAR vs_value   = [# Average Order Value PY]\nRETURN\nDIVIDE(this_value - vs_value, vs_value, 0)",
+      "displayFolder": "Diff % PY",
+      "formatString": "0.00%",
+      "description": "Auto-generated diff_pct (PY) from [# Average Order Value].",
+      "role": "diff_pct",
+      "period": "PY",
+      "layerKey": "diff_pct",
+      "creationStep": 3,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Average Order Value",
+        "# Average Order Value PY"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Average Order Value Diff % YoY",
+      "expression": "VAR this_value = [# Average Order Value]\nVAR vs_value   = [# Average Order Value YoY]\nRETURN\nDIVIDE(this_value - vs_value, vs_value, 0)",
+      "displayFolder": "Diff % YoY",
+      "formatString": "0.00%",
+      "description": "Auto-generated diff_pct (YoY) from [# Average Order Value].",
+      "role": "diff_pct",
+      "period": "YoY",
+      "layerKey": "diff_pct",
+      "creationStep": 3,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Average Order Value",
+        "# Average Order Value YoY"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Label Average Order Value Diff % PD",
+      "expression": "VAR up_arrow     = UNICHAR(9650)\nVAR down_arrow   = UNICHAR(9660)\nVAR target       = [# Average Order Value PD]\nVAR diff         = [# Average Order Value Diff PD]\nVAR diff_percent = [# Average Order Value Diff % PD]\nVAR pct          = FORMAT(diff_percent, \"#,##0%\")\nRETURN\nIF(diff < 0, pct & \" \" & down_arrow, pct & \" \" & up_arrow)",
+      "displayFolder": "Label Diff %PD",
+      "formatString": "Text",
+      "description": "Auto-generated label (PD) from [# Average Order Value].",
+      "role": "label",
+      "period": "PD",
+      "layerKey": "label",
+      "creationStep": 4,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Average Order Value PD",
+        "# Average Order Value Diff PD",
+        "# Average Order Value Diff % PD"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Label Average Order Value Diff % PM",
+      "expression": "VAR up_arrow     = UNICHAR(9650)\nVAR down_arrow   = UNICHAR(9660)\nVAR target       = [# Average Order Value PM]\nVAR diff         = [# Average Order Value Diff PM]\nVAR diff_percent = [# Average Order Value Diff % PM]\nVAR pct          = FORMAT(diff_percent, \"#,##0%\")\nRETURN\nIF(diff < 0, pct & \" \" & down_arrow, pct & \" \" & up_arrow)",
+      "displayFolder": "Label Diff %PM",
+      "formatString": "Text",
+      "description": "Auto-generated label (PM) from [# Average Order Value].",
+      "role": "label",
+      "period": "PM",
+      "layerKey": "label",
+      "creationStep": 4,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Average Order Value PM",
+        "# Average Order Value Diff PM",
+        "# Average Order Value Diff % PM"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Label Average Order Value Diff % PY",
+      "expression": "VAR up_arrow     = UNICHAR(9650)\nVAR down_arrow   = UNICHAR(9660)\nVAR target       = [# Average Order Value PY]\nVAR diff         = [# Average Order Value Diff PY]\nVAR diff_percent = [# Average Order Value Diff % PY]\nVAR pct          = FORMAT(diff_percent, \"#,##0%\")\nRETURN\nIF(diff < 0, pct & \" \" & down_arrow, pct & \" \" & up_arrow)",
+      "displayFolder": "Label Diff %PY",
+      "formatString": "Text",
+      "description": "Auto-generated label (PY) from [# Average Order Value].",
+      "role": "label",
+      "period": "PY",
+      "layerKey": "label",
+      "creationStep": 4,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Average Order Value PY",
+        "# Average Order Value Diff PY",
+        "# Average Order Value Diff % PY"
+      ]
+    },
+    {
+      "tableName": "Measure",
+      "name": "# Label Average Order Value Diff % YoY",
+      "expression": "VAR up_arrow     = UNICHAR(9650)\nVAR down_arrow   = UNICHAR(9660)\nVAR target       = [# Average Order Value YoY]\nVAR diff         = [# Average Order Value Diff YoY]\nVAR diff_percent = [# Average Order Value Diff % YoY]\nVAR pct          = FORMAT(diff_percent, \"#,##0%\")\nRETURN\nIF(diff < 0, pct & \" \" & down_arrow, pct & \" \" & up_arrow)",
+      "displayFolder": "Label Diff %YoY",
+      "formatString": "Text",
+      "description": "Auto-generated label (YoY) from [# Average Order Value].",
+      "role": "label",
+      "period": "YoY",
+      "layerKey": "label",
+      "creationStep": 4,
+      "status": "new",
+      "action": "create",
+      "dependsOnMeasures": [
+        "# Average Order Value YoY",
+        "# Average Order Value Diff YoY",
+        "# Average Order Value Diff % YoY"
+      ]
+    }
+  ]
+}

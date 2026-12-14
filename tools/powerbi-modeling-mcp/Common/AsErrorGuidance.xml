@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AsErrorGuidance.xml — Maps Analysis Services error codes to LLM-actionable guidance.
+
+  Error codes come from the AS engine (XmlaError.ErrorCode in OperationException.Results[].Messages[]).
+  The 'code' attribute uses AnalysisServicesErrorCode enum member names — the loader resolves
+  them to integer values at runtime, ensuring codes stay in sync with the enum.
+
+  Guidance and DoNotDo text are manually authored per error code. They are NOT pulled from the
+  AS engine — they are hand-written instructions telling the LLM how to respond to specific
+  errors (e.g., what to report to the user, what NOT to auto-fix).
+
+  Adding new entries: add an <Error> element with code set to a valid AnalysisServicesErrorCode name.
+  Write Guidance/DoNotDo text specific to how an LLM agent should handle that error.
+-->
+<AsErrorGuidance version="2.0">
+
+  <!-- ==================== ERROR CODE ENTRIES ==================== -->
+
+  <!-- === SortByColumn Errors === -->
+  <Error code="PFE_TM_COLUMN_SORTED_BY_INVALID">
+    <Category>SortByColumnError</Category>
+    <Guidance>Cannot set SortByColumn because the target column has IsAvailableInMDX = false (no attribute hierarchy). Skipping SortByColumn. Report this warning to the user and let them decide how to proceed.</Guidance>
+    <DoNotDo>Do NOT attempt to automatically fix this. Do NOT set IsAvailableInMDX = true without explicit user approval.</DoNotDo>
+  </Error>
+
+</AsErrorGuidance>

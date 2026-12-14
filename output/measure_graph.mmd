@@ -1,0 +1,568 @@
+flowchart LR
+    classDef tableNode fill:#1e293b,stroke:#64748b,color:#f8fafc,stroke-width:1.5px
+    classDef colNode fill:#0f766e,stroke:#2dd4bf,color:#f0fdfa,stroke-width:1.5px
+    classDef originNode fill:#1d4ed8,stroke:#60a5fa,color:#eff6ff,stroke-width:2.5px
+    classDef periodNode fill:#7c3aed,stroke:#c4b5fd,color:#f5f3ff,stroke-width:1.5px
+    classDef diffNode fill:#b45309,stroke:#fcd34d,color:#fffbeb,stroke-width:1.5px
+    classDef pctNode fill:#be185d,stroke:#f9a8d4,color:#fdf2f8,stroke-width:1.5px
+    classDef labelNode fill:#047857,stroke:#6ee7b7,color:#ecfdf5,stroke-width:1.5px
+    classDef newNode fill:#065f46,stroke:#34d399,color:#ecfdf5,stroke-width:3px,stroke-dasharray: 5 3
+    N_column_Counties_Area_["Counties[Area]"]:::colNode
+    N_column_Counties_CountyID_["Counties[CountyID]"]:::colNode
+    N_column_Counties_CountyName_["Counties[CountyName]"]:::colNode
+    N_column_Counties_Population_["Counties[Population]"]:::colNode
+    N_column_CustomerGroups_CustomerGroupID_["CustomerGroups[CustomerGroupID]"]:::colNode
+    N_column_CustomerGroups_CustomerGroupName_["CustomerGroups[CustomerGroupName]"]:::colNode
+    N_column_CustomerGroups_level1_["CustomerGroups[level1]"]:::colNode
+    N_column_Customers_County_ID_["Customers[County ID]"]:::colNode
+    N_column_Customers_CustomerName_["Customers[CustomerName]"]:::colNode
+    N_column_Customers_Year_Start_["Customers[Year_Start]"]:::colNode
+    N_column_DataPlan_Doanh_thu_b_o_to_n_["DataPlan[Doanh thu bảo toàn]"]:::colNode
+    N_column_DataPlan_Doanh_thu_t_ng_tr__ng_["DataPlan[Doanh thu tăng trưởng]"]:::colNode
+    N_column_Date_Date_["Date[Date]"]:::colNode
+    N_column_Date_Year_["Date[Year]"]:::colNode
+    N_column_Parameter_Measure_Chosen_Name_["Parameter Measure[Chosen Name]"]:::colNode
+    N_column_Parameter_Measure_Parameter_Fields_["Parameter Measure[Parameter Fields]"]:::colNode
+    N_column_Parameter_Objects_Objects_Parameter_Fields_["Parameter Objects[Objects Parameter Fields]"]:::colNode
+    N_column_Products_Brand_["Products[Brand]"]:::colNode
+    N_column_Products_ProductID_["Products[ProductID]"]:::colNode
+    N_column_Products_ProductName_["Products[ProductName]"]:::colNode
+    N_column_Provinces_CountryID_["Provinces[CountryID]"]:::colNode
+    N_column_Provinces_ProvinceFullName_["Provinces[ProvinceFullName]"]:::colNode
+    N_column_Provinces_ProvinceID_["Provinces[ProvinceID]"]:::colNode
+    N_column_Provinces_Province_["Provinces[Province]"]:::colNode
+    N_column_Sales_CostPrice_["Sales[CostPrice]"]:::colNode
+    N_column_Sales_CustomerID_["Sales[CustomerID]"]:::colNode
+    N_column_Sales_Date_["Sales[Date]"]:::colNode
+    N_column_Sales_Discount_["Sales[Discount]"]:::colNode
+    N_column_Sales_Gross_Profit_["Sales[Gross_Profit]"]:::colNode
+    N_column_Sales_Net_Revenue_["Sales[Net_Revenue]"]:::colNode
+    N_column_Sales_ProductID_["Sales[ProductID]"]:::colNode
+    N_column_Sales_Rebates_["Sales[Rebates]"]:::colNode
+    N_column_Sales_SaleOrderID_["Sales[SaleOrderID]"]:::colNode
+    N_column_Sales_TotalAmount_["Sales[TotalAmount]"]:::colNode
+    N_column_Sales_Value_Return_["Sales[Value_Return]"]:::colNode
+    N_column_dim_receivables_detail_Menu_["dim_receivables_detail[Menu]"]:::colNode
+    N_column_dim_receivables_detail_Menu_Sort_["dim_receivables_detail[Menu_Sort]"]:::colNode
+    N_column_dim_receivables_detail_remaining_receivable_["dim_receivables_detail[remaining_receivable]"]:::colNode
+    N_column_fact_planning_planinng_net_revenue_["fact_planning[planinng_net_revenue]"]:::colNode
+    N_measure___Chosen_Object["# Chosen Object"]:::periodNode
+    N_measure___Count_Churned_Customers["# Count Churned Customers"]:::originNode
+    N_measure___Count_County["# Count County"]:::originNode
+    N_measure___Count_New_Customers__Ever_First_Time__Year_["# Count New Customers (Ever-First-Time, Year)"]:::originNode
+    N_measure___Count_Order["# Count Order"]:::originNode
+    N_measure___Count_Products["# Count Products"]:::originNode
+    N_measure___Count_Province["# Count Province"]:::originNode
+    N_measure___Count_Province_Have_Customer["# Count Province Have Customer"]:::originNode
+    N_measure___Label_Have_Customer["# Label Have Customer"]:::labelNode
+    N_measure___Label_PY_Year["# Label PY Year"]:::labelNode
+    N_measure___Label_Update_data["# Label Update data"]:::labelNode
+    N_measure___Label_Year["# Label Year"]:::labelNode
+    N_measure___Label_YoY_Year["# Label YoY Year"]:::labelNode
+    N_measure___Max_Population["# Max Population"]:::originNode
+    N_measure___Max_Sum_Revenue["# Max Sum Revenue"]:::originNode
+    N_measure___Max_Year["# Max Year"]:::periodNode
+    N_measure___MaxDate["# MaxDate"]:::periodNode
+    N_measure___Measure_Title["# Measure Title"]:::periodNode
+    N_measure___Min_Sum_Revenue["# Min Sum Revenue"]:::originNode
+    N_measure___Min_Year["# Min Year"]:::periodNode
+    N_measure___Sum_Cost["# Sum Cost"]:::originNode
+    N_measure___Sum_Discount["# Sum Discount"]:::originNode
+    N_measure___Sum_Net_Revenue["# Sum Net Revenue"]:::originNode
+    N_measure___Sum_Population_Count["# Sum Population Count"]:::originNode
+    N_measure___Sum_Profit["# Sum Profit"]:::originNode
+    N_measure___Sum_Rebate["# Sum Rebate"]:::originNode
+    N_measure___Sum_Remaining_Receivable["# Sum Remaining Receivable"]:::originNode
+    N_measure___Sum_Revenue["# Sum Revenue"]:::originNode
+    N_measure___Sum_Value_Return["# Sum Value Return"]:::originNode
+    N_measure___Suml_Area["# Suml Area"]:::originNode
+    N_measure_IsNewCustomer["IsNewCustomer"]:::periodNode
+    N_measure_Label_first_county["Label first county"]:::labelNode
+    N_measure_Label_first_province["Label first_province"]:::labelNode
+    N_measure_Label_selected_tooltip["Label selected tooltip"]:::labelNode
+    N_measure_Measure["Measure"]:::periodNode
+    N_measure_Sum_Planing_Net_Revenue["Sum Planing Net_Revenue"]:::originNode
+    N_measure_Zero["Zero"]:::periodNode
+    N_measure__Menu_Sort_Value["_Menu Sort Value"]:::periodNode
+    N_measure_min_sales_date["min sales date"]:::periodNode
+    N_measure___Average_Order_Value["# Average Order Value"]:::originNode
+    N_measure___Count_Customer["# Count Customer"]:::originNode
+    N_measure___Dynamic_Max_year_value["# Dynamic Max year value"]:::periodNode
+    N_measure___DynamicMeasure["# DynamicMeasure"]:::periodNode
+    N_measure___Label_Province_Coverage["# Label Province Coverage"]:::labelNode
+    N_measure___Max_Revenue___Revenue["# Max Revenue - Revenue"]:::periodNode
+    N_measure___Max_Revenue___Year_Label["# Max Revenue - Year Label"]:::labelNode
+    N_measure___Min_year_value["# Min year value"]:::periodNode
+    N_measure___PY_Sum_Cost["# PY Sum Cost"]:::periodNode
+    N_measure___PY_Sum_Discount["# PY Sum Discount"]:::periodNode
+    N_measure___PY_Sum_Net_Revenue["# PY Sum Net Revenue"]:::periodNode
+    N_measure___PY_Sum_Profit["# PY Sum Profit"]:::periodNode
+    N_measure___PY_Sum_Rebate["# PY Sum Rebate"]:::periodNode
+    N_measure___PY_Sum_Value_Return["# PY Sum Value Return"]:::periodNode
+    N_measure___Pareto_Measure_Rank["# Pareto Measure Rank"]:::periodNode
+    N_measure___Sum_Less_Deduction["# Sum Less Deduction"]:::originNode
+    N_measure___Sum_Net_Revenue_New_Customer["# Sum Net Revenue New Customer"]:::originNode
+    N_measure___Sum_net_revenue_traditional_channel["# Sum net_revenue traditional channel"]:::originNode
+    N_measure___Suml_Emirates["# Suml Emirates"]:::periodNode
+    N_measure___YoY_Count_Orders["# YoY Count Orders"]:::periodNode
+    N_measure___YoY_Count_Province["# YoY Count Province"]:::periodNode
+    N_measure___YoY_Sum_Cost["# YoY Sum Cost"]:::periodNode
+    N_measure___YoY_Sum_Net_Revenue["# YoY Sum Net Revenue"]:::periodNode
+    N_measure___YoY_Sum_Profit["# YoY Sum Profit"]:::periodNode
+    N_measure___YoY_Sum_Rebate["# YoY Sum Rebate"]:::periodNode
+    N_measure___YoY_Sum_Revenue["# YoY Sum Revenue"]:::periodNode
+    N_measure___Menu_Ratio["% Menu Ratio"]:::pctNode
+    N_measure___planing_label["% planing label"]:::labelNode
+    N_measure_Denominator_Check["Denominator Check"]:::periodNode
+    N_measure_Sum_Lost_Revenue__Churned_["Sum Lost Revenue (Churned)"]:::originNode
+    N_measure_Sum_Net_Revenue_Planning_vs_Actual["Sum Net Revenue Planning vs Actual"]:::diffNode
+    N_measure___Contribution_in_Sum_Revenue_of_Traditional_Channel["# Contribution in Sum Revenue of Traditional Channel"]:::pctNode
+    N_measure___Count_County_Have_Customer["# Count County Have Customer"]:::originNode
+    N_measure___Count_New_Customer["# Count New Customer"]:::originNode
+    N_measure___Diff_Count_Orders["# Diff Count Orders"]:::diffNode
+    N_measure___Diff_PY_Sum_Cost["# Diff PY Sum Cost"]:::diffNode
+    N_measure___Diff_PY_Sum_Discount["# Diff PY Sum Discount"]:::diffNode
+    N_measure___Diff_PY_Sum_Net_Revenue["# Diff PY Sum Net Revenue"]:::diffNode
+    N_measure___Diff_PY_Sum_Profit["# Diff PY Sum Profit"]:::diffNode
+    N_measure___Diff_PY_Sum_Rebate["# Diff PY Sum Rebate"]:::diffNode
+    N_measure___Diff_PY_Sum_Value_Return["# Diff PY Sum Value Return"]:::diffNode
+    N_measure___Diff_YoY_Count_Province["# Diff YoY Count Province"]:::diffNode
+    N_measure___Diff_YoY_Sum_Cost["# Diff YoY Sum Cost"]:::diffNode
+    N_measure___Diff_YoY_Sum_Net_Revenue["# Diff YoY Sum Net Revenue"]:::diffNode
+    N_measure___Diff_YoY_Sum_Profit["# Diff YoY Sum Profit"]:::diffNode
+    N_measure___Diff_YoY_Sum_Rebate["# Diff YoY Sum Rebate"]:::diffNode
+    N_measure___Diff_YoY_Sum_Revenue["# Diff YoY Sum Revenue"]:::diffNode
+    N_measure___DynamicPareto_Brand["# DynamicPareto_Brand"]:::periodNode
+    N_measure___DynamicPareto_Customer["# DynamicPareto_Customer"]:::periodNode
+    N_measure___DynamicPareto_ProductName["# DynamicPareto_ProductName"]:::periodNode
+    N_measure___DynamicPareto_Province["# DynamicPareto_Province"]:::periodNode
+    N_measure___DynamicPercent_Brand["# DynamicPercent_Brand"]:::periodNode
+    N_measure___DynamicPercent_Customer["# DynamicPercent_Customer"]:::periodNode
+    N_measure___DynamicPercent_ProductName["# DynamicPercent_ProductName"]:::periodNode
+    N_measure___DynamicPercent_Province["# DynamicPercent_Province"]:::periodNode
+    N_measure___DynamicRank_Brand["# DynamicRank_Brand"]:::periodNode
+    N_measure___DynamicRank_Customer["# DynamicRank_Customer"]:::periodNode
+    N_measure___DynamicRank_ProductName["# DynamicRank_ProductName"]:::periodNode
+    N_measure___DynamicRank_Province["# DynamicRank_Province"]:::periodNode
+    N_measure___PY_Sum_Less_Deduction["# PY Sum Less Deduction"]:::periodNode
+    N_measure___Ratio_Less_Deduction["# Ratio Less Deduction"]:::pctNode
+    N_measure___Ratio_Sum_Discount["# Ratio Sum Discount"]:::pctNode
+    N_measure___Ratio_Sum_Rebate["# Ratio Sum Rebate"]:::pctNode
+    N_measure___Ratio_Sum_Value_Return["# Ratio Sum Value Return"]:::pctNode
+    N_measure___Sum_Net_Revenue_Last_Month_Traditional_Channel["# Sum Net Revenue Last Month Traditional Channel"]:::periodNode
+    N_measure___YoY_Count_Customers["# YoY Count Customers"]:::periodNode
+    N_measure___YoY_Sum_Less_Deduction["# YoY Sum Less Deduction"]:::periodNode
+    N_measure___YoY_Sum_Net_Revenue_New_Customer["# YoY Sum Net Revenue New Customer"]:::periodNode
+    N_measure___YoY_Sum_Net_Revenue_Traditional["# YoY Sum Net Revenue Traditional"]:::periodNode
+    N_measure_CAGR_Formula["CAGR Formula"]:::periodNode
+    N_measure_Sum_Lost_Revenue__Churned__PD["Sum Lost Revenue (Churned) PD"]:::periodNode
+    N_measure_Sum_Lost_Revenue__Churned__PM["Sum Lost Revenue (Churned) PM"]:::periodNode
+    N_measure_Sum_Lost_Revenue__Churned__PY["Sum Lost Revenue (Churned) PY"]:::periodNode
+    N_measure_Sum_Lost_Revenue__Churned__YoY["Sum Lost Revenue (Churned) YoY"]:::periodNode
+    N_measure___Diff_PY_Sum_Less_Deduction["# Diff PY Sum Less Deduction"]:::diffNode
+    N_measure___Diff_YoY_Count_Customers["# Diff YoY Count Customers"]:::diffNode
+    N_measure___Diff_YoY_Sum_Less_Deduction["# Diff YoY Sum Less Deduction"]:::diffNode
+    N_measure___Diff_YoY_Sum_Net_Revenue_New_Customer["# Diff YoY Sum Net Revenue New Customer"]:::diffNode
+    N_measure___DynamicPareto["# DynamicPareto"]:::periodNode
+    N_measure___DynamicPercent["# DynamicPercent"]:::periodNode
+    N_measure___DynamicRank["# DynamicRank"]:::periodNode
+    N_measure___Label_Coverage["# Label Coverage"]:::labelNode
+    N_measure___Label_Diff_Count_Orders["# Label Diff Count Orders"]:::labelNode
+    N_measure___Label_Diff_PY_Sum_Cost["# Label Diff PY Sum Cost"]:::labelNode
+    N_measure___Label_Diff_PY_Sum_Discount["# Label Diff PY Sum Discount"]:::labelNode
+    N_measure___Label_Diff_PY_Sum_Net_Revenue["# Label Diff PY Sum Net Revenue"]:::labelNode
+    N_measure___Label_Diff_PY_Sum_Profit["# Label Diff PY Sum Profit"]:::labelNode
+    N_measure___Label_Diff_PY_Sum_Rebate["# Label Diff PY Sum Rebate"]:::labelNode
+    N_measure___Label_Diff_PY_Sum_Value_Return["# Label Diff PY Sum Value Return"]:::labelNode
+    N_measure___Label_Diff_YoY_Count_Province["# Label Diff YoY Count Province"]:::labelNode
+    N_measure___Label_Diff_YoY_Sum_Cost["# Label Diff YoY Sum Cost"]:::labelNode
+    N_measure___Label_Diff_YoY_Sum_Net_Revenue["# Label Diff YoY Sum Net Revenue"]:::labelNode
+    N_measure___Label_Diff_YoY_Sum_Profit["# Label Diff YoY Sum Profit"]:::labelNode
+    N_measure___Label_Diff_YoY_Sum_Rebate["# Label Diff YoY Sum Rebate"]:::labelNode
+    N_measure___Label_Diff_YoY_Sum_Revenue["# Label Diff YoY Sum Revenue"]:::labelNode
+    N_measure___Next_Target["# Next Target"]:::periodNode
+    N_measure_Sum_Lost_Revenue__Churned__Diff___PD["Sum Lost Revenue (Churned) Diff % PD"]:::pctNode
+    N_measure_Sum_Lost_Revenue__Churned__Diff___PM["Sum Lost Revenue (Churned) Diff % PM"]:::pctNode
+    N_measure_Sum_Lost_Revenue__Churned__Diff___PY["Sum Lost Revenue (Churned) Diff % PY"]:::pctNode
+    N_measure_Sum_Lost_Revenue__Churned__Diff___YoY["Sum Lost Revenue (Churned) Diff % YoY"]:::pctNode
+    N_measure_Sum_Lost_Revenue__Churned__Diff_PD["Sum Lost Revenue (Churned) Diff PD"]:::diffNode
+    N_measure_Sum_Lost_Revenue__Churned__Diff_PM["Sum Lost Revenue (Churned) Diff PM"]:::diffNode
+    N_measure_Sum_Lost_Revenue__Churned__Diff_PY["Sum Lost Revenue (Churned) Diff PY"]:::diffNode
+    N_measure_Sum_Lost_Revenue__Churned__Diff_YoY["Sum Lost Revenue (Churned) Diff YoY"]:::diffNode
+    N_measure___Label_County_Coverage["# Label County Coverage"]:::labelNode
+    N_measure___Label_Diff_PY_Sum_Less_Deduction["# Label Diff PY Sum Less Deduction"]:::labelNode
+    N_measure___Label_Diff_YoY_Count_Customers["# Label Diff YoY Count Customers"]:::labelNode
+    N_measure___Label_Diff_YoY_Sum_Less_Deduction["# Label Diff YoY Sum Less Deduction"]:::labelNode
+    N_measure___Label_Sum_Lost_Revenue__Churned__Diff___PD["# Label Sum Lost Revenue (Churned) Diff % PD"]:::labelNode
+    N_measure___Label_Sum_Lost_Revenue__Churned__Diff___PM["# Label Sum Lost Revenue (Churned) Diff % PM"]:::labelNode
+    N_measure___Label_Sum_Lost_Revenue__Churned__Diff___PY["# Label Sum Lost Revenue (Churned) Diff % PY"]:::labelNode
+    N_measure___Label_Sum_Lost_Revenue__Churned__Diff___YoY["# Label Sum Lost Revenue (Churned) Diff % YoY"]:::labelNode
+    N_table_BOD_Measure[("BOD Measure")]:::tableNode
+    N_table_Counties[("Counties")]:::tableNode
+    N_table_Countries[("Countries")]:::tableNode
+    N_table_CustomerGroups[("CustomerGroups")]:::tableNode
+    N_table_Customers[("Customers")]:::tableNode
+    N_table_Dashboard_BOD[("Dashboard BOD")]:::tableNode
+    N_table_DataPlan[("DataPlan")]:::tableNode
+    N_table_Date[("Date")]:::tableNode
+    N_table_Employees[("Employees")]:::tableNode
+    N_table_Group_Unit[("Group Unit")]:::tableNode
+    N_table_Label[("Label")]:::tableNode
+    N_table_MaterialGroups[("MaterialGroups")]:::tableNode
+    N_table_Measure[("Measure")]:::tableNode
+    N_table_Parameter[("Parameter")]:::tableNode
+    N_table_Parameter_Measure[("Parameter Measure")]:::tableNode
+    N_table_Parameter_Objects[("Parameter Objects")]:::tableNode
+    N_table_Parameter_Objects_CustomerTypes[("Parameter Objects CustomerTypes")]:::tableNode
+    N_table_Parameter_Previous_Year[("Parameter Previous Year")]:::tableNode
+    N_table_Products[("Products")]:::tableNode
+    N_table_Provinces[("Provinces")]:::tableNode
+    N_table_Sales[("Sales")]:::tableNode
+    N_table_dim_receivables_detail[("dim_receivables_detail")]:::tableNode
+    N_table_fact_planning[("fact_planning")]:::tableNode
+    N_table_Sales -.-> N_column_Sales_TotalAmount_
+    N_table_Sales -.-> N_column_Sales_Net_Revenue_
+    N_table_Sales -.-> N_column_Sales_SaleOrderID_
+    N_table_Sales -.-> N_column_Sales_CustomerID_
+    N_table_Sales -.-> N_column_Sales_Rebates_
+    N_table_Sales -.-> N_column_Sales_ProductID_
+    N_table_Sales -.-> N_column_Sales_Discount_
+    N_table_Sales -.-> N_column_Sales_Value_Return_
+    N_table_Sales -.-> N_column_Sales_Date_
+    N_table_Sales -.-> N_column_Sales_Gross_Profit_
+    N_table_Sales -.-> N_column_Sales_CostPrice_
+    N_table_Products -.-> N_column_Products_ProductID_
+    N_table_Products -.-> N_column_Products_ProductName_
+    N_table_Products -.-> N_column_Products_Brand_
+    N_table_Customers -.-> N_column_Customers_County_ID_
+    N_table_Customers -.-> N_column_Customers_Year_Start_
+    N_table_Customers -.-> N_column_Customers_CustomerName_
+    N_table_CustomerGroups -.-> N_column_CustomerGroups_CustomerGroupID_
+    N_table_CustomerGroups -.-> N_column_CustomerGroups_CustomerGroupName_
+    N_table_CustomerGroups -.-> N_column_CustomerGroups_level1_
+    N_table_Date -.-> N_column_Date_Date_
+    N_table_Date -.-> N_column_Date_Year_
+    N_table_Parameter_Measure -.-> N_column_Parameter_Measure_Chosen_Name_
+    N_table_Parameter_Measure -.-> N_column_Parameter_Measure_Parameter_Fields_
+    N_table_Provinces -.-> N_column_Provinces_CountryID_
+    N_table_Provinces -.-> N_column_Provinces_Province_
+    N_table_Provinces -.-> N_column_Provinces_ProvinceID_
+    N_table_Provinces -.-> N_column_Provinces_ProvinceFullName_
+    N_table_Parameter_Objects -.-> N_column_Parameter_Objects_Objects_Parameter_Fields_
+    N_table_DataPlan -.-> N_column_DataPlan_Doanh_thu_b_o_to_n_
+    N_table_DataPlan -.-> N_column_DataPlan_Doanh_thu_t_ng_tr__ng_
+    N_table_Counties -.-> N_column_Counties_CountyID_
+    N_table_Counties -.-> N_column_Counties_Population_
+    N_table_Counties -.-> N_column_Counties_Area_
+    N_table_Counties -.-> N_column_Counties_CountyName_
+    N_table_dim_receivables_detail -.-> N_column_dim_receivables_detail_remaining_receivable_
+    N_table_dim_receivables_detail -.-> N_column_dim_receivables_detail_Menu_Sort_
+    N_table_dim_receivables_detail -.-> N_column_dim_receivables_detail_Menu_
+    N_table_fact_planning -.-> N_column_fact_planning_planinng_net_revenue_
+    N_measure___Sum_Revenue --> N_measure___YoY_Sum_Revenue
+    N_measure___Sum_Revenue --> N_measure___Diff_YoY_Sum_Revenue
+    N_measure___Sum_Revenue --> N_measure___Ratio_Less_Deduction
+    N_measure___Sum_Revenue --> N_measure___DynamicMeasure
+    N_measure___Sum_Revenue --> N_measure___Dynamic_Max_year_value
+    N_measure___Sum_Net_Revenue --> N_measure___Diff_YoY_Sum_Net_Revenue
+    N_measure___Sum_Net_Revenue --> N_measure___Max_Revenue___Year_Label
+    N_measure___Sum_Net_Revenue --> N_measure___Max_Revenue___Revenue
+    N_measure___Sum_Net_Revenue --> N_measure___YoY_Sum_Net_Revenue
+    N_measure___Sum_Net_Revenue --> N_measure___Average_Order_Value
+    N_measure___Sum_Net_Revenue --> N_measure___PY_Sum_Net_Revenue
+    N_measure___Sum_Net_Revenue --> N_measure___Diff_PY_Sum_Net_Revenue
+    N_measure___Sum_Net_Revenue --> N_measure___Sum_Net_Revenue_New_Customer
+    N_measure___Sum_Net_Revenue --> N_measure_Sum_Lost_Revenue__Churned_
+    N_measure___Sum_Net_Revenue --> N_measure_Sum_Net_Revenue_Planning_vs_Actual
+    N_measure___Sum_Net_Revenue --> N_measure___planing_label
+    N_measure___Sum_Net_Revenue --> N_measure___DynamicMeasure
+    N_measure___Sum_Net_Revenue --> N_measure___Dynamic_Max_year_value
+    N_measure___Sum_Net_Revenue --> N_measure___Sum_net_revenue_traditional_channel
+    N_measure___Sum_Net_Revenue --> N_measure___Contribution_in_Sum_Revenue_of_Traditional_Channel
+    N_measure___Count_Order --> N_measure___YoY_Count_Orders
+    N_measure___Count_Order --> N_measure___Diff_Count_Orders
+    N_measure___Count_Order --> N_measure___Average_Order_Value
+    N_measure___Count_Customer --> N_measure___YoY_Count_Customers
+    N_measure___Count_Customer --> N_measure___Diff_YoY_Count_Customers
+    N_measure___Count_Customer --> N_measure___Count_County_Have_Customer
+    N_measure___Count_Customer --> N_measure___Count_New_Customer
+    N_measure___Sum_Rebate --> N_measure___YoY_Sum_Rebate
+    N_measure___Sum_Rebate --> N_measure___Diff_YoY_Sum_Rebate
+    N_measure___Sum_Rebate --> N_measure___Sum_Less_Deduction
+    N_measure___Sum_Rebate --> N_measure___PY_Sum_Rebate
+    N_measure___Sum_Rebate --> N_measure___Diff_PY_Sum_Rebate
+    N_measure___YoY_Sum_Revenue --> N_measure___Diff_YoY_Sum_Revenue
+    N_measure___YoY_Sum_Revenue --> N_measure___Label_Diff_YoY_Sum_Revenue
+    N_measure___Diff_YoY_Sum_Revenue --> N_measure___Label_Diff_YoY_Sum_Revenue
+    N_measure___Diff_YoY_Sum_Net_Revenue --> N_measure___Label_Diff_YoY_Sum_Net_Revenue
+    N_measure___YoY_Sum_Rebate --> N_measure___Diff_YoY_Sum_Rebate
+    N_measure___YoY_Sum_Rebate --> N_measure___Label_Diff_YoY_Sum_Rebate
+    N_measure___Diff_YoY_Sum_Rebate --> N_measure___Label_Diff_YoY_Sum_Rebate
+    N_measure___YoY_Count_Customers --> N_measure___Diff_YoY_Count_Customers
+    N_measure___YoY_Count_Customers --> N_measure___Label_Diff_YoY_Count_Customers
+    N_measure___Diff_YoY_Count_Customers --> N_measure___Label_Diff_YoY_Count_Customers
+    N_measure___YoY_Count_Orders --> N_measure___Diff_Count_Orders
+    N_measure___YoY_Count_Orders --> N_measure___Label_Diff_Count_Orders
+    N_measure___Diff_Count_Orders --> N_measure___Label_Diff_Count_Orders
+    N_measure___YoY_Sum_Net_Revenue --> N_measure___Diff_YoY_Sum_Net_Revenue
+    N_measure___YoY_Sum_Net_Revenue --> N_measure___Label_Diff_YoY_Sum_Net_Revenue
+    N_measure___Count_Province --> N_measure___YoY_Count_Province
+    N_measure___Count_Province --> N_measure___Diff_YoY_Count_Province
+    N_measure___Count_Province --> N_measure___Label_Province_Coverage
+    N_measure___YoY_Count_Province --> N_measure___Diff_YoY_Count_Province
+    N_measure___YoY_Count_Province --> N_measure___Label_Diff_YoY_Count_Province
+    N_measure___Diff_YoY_Count_Province --> N_measure___Label_Diff_YoY_Count_Province
+    N_measure___Count_County --> N_measure___Label_Coverage
+    N_measure___Count_County_Have_Customer --> N_measure___Label_Coverage
+    N_measure___Sum_Population_Count --> N_measure___Suml_Emirates
+    N_measure___Count_Province_Have_Customer --> N_measure___Label_Province_Coverage
+    N_measure___Suml_Area --> N_measure___Suml_Emirates
+    N_measure___Sum_Discount --> N_measure___Sum_Less_Deduction
+    N_measure___Sum_Discount --> N_measure___PY_Sum_Discount
+    N_measure___Sum_Discount --> N_measure___Diff_PY_Sum_Discount
+    N_measure___Sum_Value_Return --> N_measure___Sum_Less_Deduction
+    N_measure___Sum_Value_Return --> N_measure___PY_Sum_Value_Return
+    N_measure___Sum_Value_Return --> N_measure___Diff_PY_Sum_Value_Return
+    N_measure___Sum_Less_Deduction --> N_measure___Ratio_Sum_Discount
+    N_measure___Sum_Less_Deduction --> N_measure___Ratio_Less_Deduction
+    N_measure___Sum_Less_Deduction --> N_measure___Ratio_Sum_Rebate
+    N_measure___Sum_Less_Deduction --> N_measure___Ratio_Sum_Value_Return
+    N_measure___Sum_Less_Deduction --> N_measure___YoY_Sum_Less_Deduction
+    N_measure___Sum_Less_Deduction --> N_measure___Diff_YoY_Sum_Less_Deduction
+    N_measure___Sum_Less_Deduction --> N_measure___PY_Sum_Less_Deduction
+    N_measure___Sum_Less_Deduction --> N_measure___Diff_PY_Sum_Less_Deduction
+    N_measure___YoY_Sum_Less_Deduction --> N_measure___Diff_YoY_Sum_Less_Deduction
+    N_measure___YoY_Sum_Less_Deduction --> N_measure___Label_Diff_YoY_Sum_Less_Deduction
+    N_measure___Diff_YoY_Sum_Less_Deduction --> N_measure___Label_Diff_YoY_Sum_Less_Deduction
+    N_measure___MaxDate --> N_measure___YoY_Sum_Revenue
+    N_measure___MaxDate --> N_measure___YoY_Sum_Rebate
+    N_measure___MaxDate --> N_measure___YoY_Count_Customers
+    N_measure___MaxDate --> N_measure___YoY_Count_Orders
+    N_measure___MaxDate --> N_measure___YoY_Sum_Net_Revenue
+    N_measure___MaxDate --> N_measure___YoY_Count_Province
+    N_measure___MaxDate --> N_measure___YoY_Sum_Less_Deduction
+    N_measure___MaxDate --> N_measure___YoY_Sum_Profit
+    N_measure___MaxDate --> N_measure___YoY_Sum_Cost
+    N_measure___PY_Sum_Net_Revenue --> N_measure___Diff_PY_Sum_Net_Revenue
+    N_measure___PY_Sum_Net_Revenue --> N_measure___Label_Diff_PY_Sum_Net_Revenue
+    N_measure___Diff_PY_Sum_Net_Revenue --> N_measure___Label_Diff_PY_Sum_Net_Revenue
+    N_measure___PY_Sum_Rebate --> N_measure___Diff_PY_Sum_Rebate
+    N_measure___PY_Sum_Rebate --> N_measure___Label_Diff_PY_Sum_Rebate
+    N_measure___Diff_PY_Sum_Rebate --> N_measure___Label_Diff_PY_Sum_Rebate
+    N_measure___PY_Sum_Discount --> N_measure___Diff_PY_Sum_Discount
+    N_measure___PY_Sum_Discount --> N_measure___Label_Diff_PY_Sum_Discount
+    N_measure___Diff_PY_Sum_Discount --> N_measure___Label_Diff_PY_Sum_Discount
+    N_measure___PY_Sum_Value_Return --> N_measure___Diff_PY_Sum_Value_Return
+    N_measure___PY_Sum_Value_Return --> N_measure___Label_Diff_PY_Sum_Value_Return
+    N_measure___Diff_PY_Sum_Value_Return --> N_measure___Label_Diff_PY_Sum_Value_Return
+    N_measure___PY_Sum_Less_Deduction --> N_measure___Diff_PY_Sum_Less_Deduction
+    N_measure___PY_Sum_Less_Deduction --> N_measure___Label_Diff_PY_Sum_Less_Deduction
+    N_measure___Diff_PY_Sum_Less_Deduction --> N_measure___Label_Diff_PY_Sum_Less_Deduction
+    N_measure___Sum_Net_Revenue_New_Customer --> N_measure___YoY_Sum_Net_Revenue_New_Customer
+    N_measure___Sum_Net_Revenue_New_Customer --> N_measure___Diff_YoY_Sum_Net_Revenue_New_Customer
+    N_measure___YoY_Sum_Net_Revenue_New_Customer --> N_measure___Diff_YoY_Sum_Net_Revenue_New_Customer
+    N_measure_Sum_Lost_Revenue__Churned_ --> N_measure_Sum_Lost_Revenue__Churned__PY
+    N_measure_Sum_Lost_Revenue__Churned_ --> N_measure_Sum_Lost_Revenue__Churned__Diff_PY
+    N_measure_Sum_Lost_Revenue__Churned_ --> N_measure_Sum_Lost_Revenue__Churned__Diff___PY
+    N_measure_Sum_Lost_Revenue__Churned_ --> N_measure_Sum_Lost_Revenue__Churned__PM
+    N_measure_Sum_Lost_Revenue__Churned_ --> N_measure_Sum_Lost_Revenue__Churned__Diff_PM
+    N_measure_Sum_Lost_Revenue__Churned_ --> N_measure_Sum_Lost_Revenue__Churned__Diff___PM
+    N_measure_Sum_Lost_Revenue__Churned_ --> N_measure_Sum_Lost_Revenue__Churned__PD
+    N_measure_Sum_Lost_Revenue__Churned_ --> N_measure_Sum_Lost_Revenue__Churned__Diff_PD
+    N_measure_Sum_Lost_Revenue__Churned_ --> N_measure_Sum_Lost_Revenue__Churned__Diff___PD
+    N_measure_Sum_Lost_Revenue__Churned_ --> N_measure_Sum_Lost_Revenue__Churned__YoY
+    N_measure_Sum_Lost_Revenue__Churned_ --> N_measure_Sum_Lost_Revenue__Churned__Diff_YoY
+    N_measure_Sum_Lost_Revenue__Churned_ --> N_measure_Sum_Lost_Revenue__Churned__Diff___YoY
+    N_measure_Sum_Lost_Revenue__Churned__PY --> N_measure_Sum_Lost_Revenue__Churned__Diff_PY
+    N_measure_Sum_Lost_Revenue__Churned__PY --> N_measure_Sum_Lost_Revenue__Churned__Diff___PY
+    N_measure_Sum_Lost_Revenue__Churned__PY --> N_measure___Label_Sum_Lost_Revenue__Churned__Diff___PY
+    N_measure_Sum_Lost_Revenue__Churned__Diff_PY --> N_measure___Label_Sum_Lost_Revenue__Churned__Diff___PY
+    N_measure_Sum_Lost_Revenue__Churned__Diff___PY --> N_measure___Label_Sum_Lost_Revenue__Churned__Diff___PY
+    N_measure_Sum_Lost_Revenue__Churned__PM --> N_measure_Sum_Lost_Revenue__Churned__Diff_PM
+    N_measure_Sum_Lost_Revenue__Churned__PM --> N_measure_Sum_Lost_Revenue__Churned__Diff___PM
+    N_measure_Sum_Lost_Revenue__Churned__PM --> N_measure___Label_Sum_Lost_Revenue__Churned__Diff___PM
+    N_measure_Sum_Lost_Revenue__Churned__Diff_PM --> N_measure___Label_Sum_Lost_Revenue__Churned__Diff___PM
+    N_measure_Sum_Lost_Revenue__Churned__Diff___PM --> N_measure___Label_Sum_Lost_Revenue__Churned__Diff___PM
+    N_measure_Sum_Lost_Revenue__Churned__PD --> N_measure_Sum_Lost_Revenue__Churned__Diff_PD
+    N_measure_Sum_Lost_Revenue__Churned__PD --> N_measure_Sum_Lost_Revenue__Churned__Diff___PD
+    N_measure_Sum_Lost_Revenue__Churned__PD --> N_measure___Label_Sum_Lost_Revenue__Churned__Diff___PD
+    N_measure_Sum_Lost_Revenue__Churned__Diff_PD --> N_measure___Label_Sum_Lost_Revenue__Churned__Diff___PD
+    N_measure_Sum_Lost_Revenue__Churned__Diff___PD --> N_measure___Label_Sum_Lost_Revenue__Churned__Diff___PD
+    N_measure_Sum_Lost_Revenue__Churned__YoY --> N_measure_Sum_Lost_Revenue__Churned__Diff_YoY
+    N_measure_Sum_Lost_Revenue__Churned__YoY --> N_measure_Sum_Lost_Revenue__Churned__Diff___YoY
+    N_measure_Sum_Lost_Revenue__Churned__YoY --> N_measure___Label_Sum_Lost_Revenue__Churned__Diff___YoY
+    N_measure_Sum_Lost_Revenue__Churned__Diff_YoY --> N_measure___Label_Sum_Lost_Revenue__Churned__Diff___YoY
+    N_measure_Sum_Lost_Revenue__Churned__Diff___YoY --> N_measure___Label_Sum_Lost_Revenue__Churned__Diff___YoY
+    N_measure_Sum_Planing_Net_Revenue --> N_measure_Sum_Net_Revenue_Planning_vs_Actual
+    N_measure_Sum_Planing_Net_Revenue --> N_measure___planing_label
+    N_measure___Label_Have_Customer --> N_measure___Count_Customer
+    N_measure___Label_Coverage --> N_measure___Label_County_Coverage
+    N_measure___Measure_Title --> N_measure___DynamicMeasure
+    N_measure___Chosen_Object --> N_measure___Pareto_Measure_Rank
+    N_measure___DynamicMeasure --> N_measure___DynamicPareto_Brand
+    N_measure___DynamicMeasure --> N_measure___DynamicPareto_Customer
+    N_measure___DynamicMeasure --> N_measure___DynamicPareto_ProductName
+    N_measure___DynamicMeasure --> N_measure___DynamicPareto_Province
+    N_measure___DynamicMeasure --> N_measure___DynamicPercent_Brand
+    N_measure___DynamicMeasure --> N_measure___DynamicPercent_Customer
+    N_measure___DynamicMeasure --> N_measure___DynamicPercent_ProductName
+    N_measure___DynamicMeasure --> N_measure___DynamicPercent_Province
+    N_measure___DynamicMeasure --> N_measure___DynamicRank_Brand
+    N_measure___DynamicMeasure --> N_measure___DynamicRank_Customer
+    N_measure___DynamicMeasure --> N_measure___DynamicRank_ProductName
+    N_measure___DynamicMeasure --> N_measure___DynamicRank_Province
+    N_measure___DynamicPareto_Brand --> N_measure___DynamicPareto
+    N_measure___DynamicPareto_Customer --> N_measure___DynamicPareto
+    N_measure___DynamicPareto_ProductName --> N_measure___DynamicPareto
+    N_measure___DynamicPareto_Province --> N_measure___DynamicPareto
+    N_measure___DynamicPercent_Brand --> N_measure___DynamicPercent
+    N_measure___DynamicPercent_Customer --> N_measure___DynamicPercent
+    N_measure___DynamicPercent_ProductName --> N_measure___DynamicPercent
+    N_measure___DynamicPercent_Province --> N_measure___DynamicPercent
+    N_measure___DynamicRank_Brand --> N_measure___DynamicRank
+    N_measure___DynamicRank_Customer --> N_measure___DynamicRank
+    N_measure___DynamicRank_ProductName --> N_measure___DynamicRank
+    N_measure___DynamicRank_Province --> N_measure___DynamicRank
+    N_measure___Dynamic_Max_year_value --> N_measure_CAGR_Formula
+    N_measure___Dynamic_Max_year_value --> N_measure___Next_Target
+    N_measure___Min_year_value --> N_measure_CAGR_Formula
+    N_measure___Max_Year --> N_measure_CAGR_Formula
+    N_measure___Min_Year --> N_measure___Min_year_value
+    N_measure___Min_Year --> N_measure_CAGR_Formula
+    N_measure___Sum_Profit --> N_measure___Dynamic_Max_year_value
+    N_measure___Sum_Profit --> N_measure___Min_year_value
+    N_measure___Sum_Profit --> N_measure___YoY_Sum_Profit
+    N_measure___Sum_Profit --> N_measure___Diff_YoY_Sum_Profit
+    N_measure___Sum_Profit --> N_measure___PY_Sum_Profit
+    N_measure___Sum_Profit --> N_measure___Diff_PY_Sum_Profit
+    N_measure_CAGR_Formula --> N_measure___Next_Target
+    N_measure___YoY_Sum_Profit --> N_measure___Label_Diff_YoY_Sum_Profit
+    N_measure___YoY_Sum_Profit --> N_measure___Diff_YoY_Sum_Profit
+    N_measure___Diff_YoY_Sum_Profit --> N_measure___Label_Diff_YoY_Sum_Profit
+    N_measure___Sum_Cost --> N_measure___YoY_Sum_Cost
+    N_measure___Sum_Cost --> N_measure___Diff_YoY_Sum_Cost
+    N_measure___Sum_Cost --> N_measure___PY_Sum_Cost
+    N_measure___Sum_Cost --> N_measure___Diff_PY_Sum_Cost
+    N_measure___YoY_Sum_Cost --> N_measure___Label_Diff_YoY_Sum_Cost
+    N_measure___YoY_Sum_Cost --> N_measure___Diff_YoY_Sum_Cost
+    N_measure___Diff_YoY_Sum_Cost --> N_measure___Label_Diff_YoY_Sum_Cost
+    N_measure___PY_Sum_Profit --> N_measure___Diff_PY_Sum_Profit
+    N_measure___PY_Sum_Profit --> N_measure___Label_Diff_PY_Sum_Profit
+    N_measure___Diff_PY_Sum_Profit --> N_measure___Label_Diff_PY_Sum_Profit
+    N_measure___PY_Sum_Cost --> N_measure___Diff_PY_Sum_Cost
+    N_measure___PY_Sum_Cost --> N_measure___Label_Diff_PY_Sum_Cost
+    N_measure___Diff_PY_Sum_Cost --> N_measure___Label_Diff_PY_Sum_Cost
+    N_measure___Sum_Remaining_Receivable --> N_measure___Menu_Ratio
+    N_measure___Sum_Remaining_Receivable --> N_measure_Denominator_Check
+    N_measure___Sum_net_revenue_traditional_channel --> N_measure___YoY_Sum_Net_Revenue_Traditional
+    N_measure___Sum_net_revenue_traditional_channel --> N_measure___Sum_Net_Revenue_Last_Month_Traditional_Channel
+    N_measure___Sum_net_revenue_traditional_channel --> N_measure___Contribution_in_Sum_Revenue_of_Traditional_Channel
+    N_column_Sales_TotalAmount_ --> N_measure___Sum_Revenue
+    N_column_Sales_Net_Revenue_ --> N_measure___Sum_Net_Revenue
+    N_column_Sales_Net_Revenue_ --> N_measure___Count_Province_Have_Customer
+    N_column_Sales_SaleOrderID_ --> N_measure___Count_Order
+    N_column_Sales_CustomerID_ --> N_measure___Count_Customer
+    N_column_Sales_CustomerID_ --> N_measure___Count_New_Customers__Ever_First_Time__Year_
+    N_column_Sales_CustomerID_ --> N_measure_IsNewCustomer
+    N_column_Sales_CustomerID_ --> N_measure___Count_Churned_Customers
+    N_column_Sales_CustomerID_ --> N_measure_Sum_Lost_Revenue__Churned_
+    N_column_Sales_Rebates_ --> N_measure___Sum_Rebate
+    N_column_Sales_Rebates_ --> N_measure___Ratio_Sum_Rebate
+    N_column_Date_Date_ --> N_measure___YoY_Sum_Revenue
+    N_column_Date_Date_ --> N_measure___YoY_Sum_Rebate
+    N_column_Date_Date_ --> N_measure___YoY_Count_Customers
+    N_column_Date_Date_ --> N_measure___YoY_Count_Orders
+    N_column_Date_Date_ --> N_measure___YoY_Sum_Net_Revenue
+    N_column_Date_Date_ --> N_measure___YoY_Count_Province
+    N_column_Date_Date_ --> N_measure___YoY_Sum_Less_Deduction
+    N_column_Date_Date_ --> N_measure___PY_Sum_Net_Revenue
+    N_column_Date_Date_ --> N_measure___PY_Sum_Rebate
+    N_column_Date_Date_ --> N_measure___PY_Sum_Discount
+    N_column_Date_Date_ --> N_measure___PY_Sum_Value_Return
+    N_column_Date_Date_ --> N_measure___PY_Sum_Less_Deduction
+    N_column_Date_Date_ --> N_measure___Count_New_Customers__Ever_First_Time__Year_
+    N_column_Date_Date_ --> N_measure___YoY_Sum_Net_Revenue_New_Customer
+    N_column_Date_Date_ --> N_measure_Sum_Lost_Revenue__Churned__PY
+    N_column_Date_Date_ --> N_measure_Sum_Lost_Revenue__Churned__PM
+    N_column_Date_Date_ --> N_measure_Sum_Lost_Revenue__Churned__PD
+    N_column_Date_Date_ --> N_measure_Sum_Lost_Revenue__Churned__YoY
+    N_column_Date_Date_ --> N_measure___Label_Year
+    N_column_Date_Date_ --> N_measure___YoY_Sum_Profit
+    N_column_Date_Date_ --> N_measure___YoY_Sum_Cost
+    N_column_Date_Date_ --> N_measure___PY_Sum_Profit
+    N_column_Date_Date_ --> N_measure___PY_Sum_Cost
+    N_column_Date_Date_ --> N_measure___YoY_Sum_Net_Revenue_Traditional
+    N_column_Date_Date_ --> N_measure___Sum_Net_Revenue_Last_Month_Traditional_Channel
+    N_column_Sales_ProductID_ --> N_measure___Count_Products
+    N_column_Date_Year_ --> N_measure___Max_Revenue___Year_Label
+    N_column_Date_Year_ --> N_measure___Max_Revenue___Revenue
+    N_column_Date_Year_ --> N_measure___Count_New_Customer
+    N_column_Date_Year_ --> N_measure_IsNewCustomer
+    N_column_Date_Year_ --> N_measure___Sum_Net_Revenue_New_Customer
+    N_column_Date_Year_ --> N_measure___YoY_Sum_Net_Revenue_New_Customer
+    N_column_Date_Year_ --> N_measure___Count_Churned_Customers
+    N_column_Date_Year_ --> N_measure_Sum_Lost_Revenue__Churned_
+    N_column_Date_Year_ --> N_measure___Min_year_value
+    N_column_Date_Year_ --> N_measure___Max_Year
+    N_column_Date_Year_ --> N_measure___Min_Year
+    N_column_Date_Year_ --> N_measure___Label_PY_Year
+    N_column_DataPlan_Doanh_thu_b_o_to_n_ --> N_measure___Min_Sum_Revenue
+    N_column_DataPlan_Doanh_thu_t_ng_tr__ng_ --> N_measure___Max_Sum_Revenue
+    N_column_Provinces_CountryID_ --> N_measure___Count_Province
+    N_column_Provinces_Province_ --> N_measure___Count_Province
+    N_column_Provinces_Province_ --> N_measure___Count_Province_Have_Customer
+    N_column_Provinces_Province_ --> N_measure___Label_County_Coverage
+    N_column_Provinces_Province_ --> N_measure_Label_first_province
+    N_column_Provinces_Province_ --> N_measure___DynamicPareto_Province
+    N_column_Provinces_Province_ --> N_measure___DynamicPercent_Province
+    N_column_Provinces_Province_ --> N_measure___DynamicRank_Province
+    N_column_Counties_CountyID_ --> N_measure___Count_County
+    N_column_Customers_County_ID_ --> N_measure___Count_County_Have_Customer
+    N_column_Counties_Population_ --> N_measure___Max_Population
+    N_column_Counties_Population_ --> N_measure___Sum_Population_Count
+    N_column_Provinces_ProvinceID_ --> N_measure___Count_Province_Have_Customer
+    N_column_Counties_Area_ --> N_measure___Suml_Area
+    N_column_Sales_Discount_ --> N_measure___Sum_Discount
+    N_column_Sales_Discount_ --> N_measure___Ratio_Sum_Discount
+    N_column_Sales_Value_Return_ --> N_measure___Sum_Value_Return
+    N_column_Sales_Value_Return_ --> N_measure___Ratio_Sum_Value_Return
+    N_column_Sales_Date_ --> N_measure___MaxDate
+    N_column_Sales_Date_ --> N_measure_min_sales_date
+    N_column_Sales_Date_ --> N_measure_IsNewCustomer
+    N_column_Sales_Date_ --> N_measure___Label_Update_data
+    N_column_Customers_Year_Start_ --> N_measure___Count_New_Customer
+    N_column_Customers_Year_Start_ --> N_measure___Sum_Net_Revenue_New_Customer
+    N_column_fact_planning_planinng_net_revenue_ --> N_measure_Sum_Planing_Net_Revenue
+    N_column_Counties_CountyName_ --> N_measure_Label_selected_tooltip
+    N_column_Counties_CountyName_ --> N_measure___Label_Have_Customer
+    N_column_Counties_CountyName_ --> N_measure_Label_first_county
+    N_column_CustomerGroups_CustomerGroupID_ --> N_measure_Label_selected_tooltip
+    N_column_CustomerGroups_CustomerGroupName_ --> N_measure_Label_selected_tooltip
+    N_column_Customers_CustomerName_ --> N_measure_Label_selected_tooltip
+    N_column_Customers_CustomerName_ --> N_measure___DynamicPareto_Customer
+    N_column_Customers_CustomerName_ --> N_measure___DynamicPercent_Customer
+    N_column_Customers_CustomerName_ --> N_measure___DynamicRank_Customer
+    N_column_Products_ProductID_ --> N_measure_Label_selected_tooltip
+    N_column_Products_ProductName_ --> N_measure_Label_selected_tooltip
+    N_column_Products_ProductName_ --> N_measure___DynamicPareto_ProductName
+    N_column_Products_ProductName_ --> N_measure___DynamicPercent_Brand
+    N_column_Products_ProductName_ --> N_measure___DynamicPercent_Customer
+    N_column_Products_ProductName_ --> N_measure___DynamicPercent_ProductName
+    N_column_Products_ProductName_ --> N_measure___DynamicPercent_Province
+    N_column_Products_ProductName_ --> N_measure___DynamicRank_ProductName
+    N_column_Provinces_ProvinceFullName_ --> N_measure_Label_selected_tooltip
+    N_column_Parameter_Measure_Chosen_Name_ --> N_measure___Measure_Title
+    N_column_Parameter_Objects_Objects_Parameter_Fields_ --> N_measure___Chosen_Object
+    N_column_Parameter_Objects_Objects_Parameter_Fields_ --> N_measure___DynamicPareto
+    N_column_Parameter_Objects_Objects_Parameter_Fields_ --> N_measure___DynamicPercent
+    N_column_Parameter_Objects_Objects_Parameter_Fields_ --> N_measure___DynamicRank
+    N_column_Products_Brand_ --> N_measure___DynamicPareto_Brand
+    N_column_Products_Brand_ --> N_measure___DynamicPercent_Brand
+    N_column_Products_Brand_ --> N_measure___DynamicRank_Brand
+    N_column_Parameter_Measure_Parameter_Fields_ --> N_measure___Dynamic_Max_year_value
+    N_column_Sales_Gross_Profit_ --> N_measure___Sum_Profit
+    N_column_Sales_CostPrice_ --> N_measure___Sum_Cost
+    N_column_dim_receivables_detail_remaining_receivable_ --> N_measure___Sum_Remaining_Receivable
+    N_column_dim_receivables_detail_Menu_Sort_ --> N_measure__Menu_Sort_Value
+    N_column_dim_receivables_detail_Menu_ --> N_measure_Denominator_Check
+    N_column_CustomerGroups_level1_ --> N_measure___Sum_net_revenue_traditional_channel

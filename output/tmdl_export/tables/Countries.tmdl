@@ -1,0 +1,34 @@
+table Countries
+	lineageTag: 3293ea98-94c2-47b1-a0d2-85223ab725b9
+
+	column CountryID
+		dataType: string
+		lineageTag: 69cad00d-cfea-444b-85ae-95ac692101d4
+		summarizeBy: none
+		sourceColumn: CountryID
+
+		changedProperty = DataType
+
+		annotation SummarizationSetBy = Automatic
+
+	column Country
+		dataType: string
+		lineageTag: 1da62916-6d24-4672-bc5f-90f185cdfc11
+		summarizeBy: none
+		sourceColumn: Country
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Countries = m
+		mode: import
+		source =
+				let
+				    Source = dim_countries,
+				    #"Renamed Columns" = Table.RenameColumns(Source,{{"country_id", "CountryID"}, {"country_name", "Country"}})
+				in
+				    #"Renamed Columns"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

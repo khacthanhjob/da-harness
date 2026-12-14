@@ -1,0 +1,238 @@
+table dim_receivables_detail
+	lineageTag: 55091005-c6d1-4fa6-b8ca-3c3f8f8824cc
+
+	column customer_id
+		dataType: string
+		lineageTag: 8d5f4b32-c47e-4459-b648-b1b98548211d
+		summarizeBy: none
+		sourceColumn: customer_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column customer_name
+		dataType: string
+		lineageTag: 29b618ee-31a9-4ada-9c0d-488d412c914a
+		summarizeBy: none
+		sourceColumn: customer_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column posting_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 713a9160-1e7f-4cfe-bb09-35ab6eea0168
+		summarizeBy: none
+		sourceColumn: posting_date
+
+		variation Variation
+			isDefault
+			relationship: 51827b75-7a29-4f69-b937-120898893cf6
+			defaultHierarchy: LocalDateTable_1e6d8f62-ef76-45b3-b579-c2cc7aa92f5b.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column transaction_number
+		dataType: string
+		lineageTag: 5027c92e-104c-4235-8e6f-a59192ad7a4c
+		summarizeBy: none
+		sourceColumn: transaction_number
+
+		annotation SummarizationSetBy = Automatic
+
+	column invoice_number
+		dataType: string
+		lineageTag: 3e09a15e-6edd-487c-9e10-91dfea9608e8
+		summarizeBy: none
+		sourceColumn: invoice_number
+
+		annotation SummarizationSetBy = Automatic
+
+	column description
+		dataType: string
+		lineageTag: 35ca9d51-da1c-4c63-a265-abc3ab1ff87f
+		summarizeBy: none
+		sourceColumn: description
+
+		annotation SummarizationSetBy = Automatic
+
+	column payment_due_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: e5319d6e-a368-497b-9a21-a84ffba1f829
+		summarizeBy: none
+		sourceColumn: payment_due_date
+
+		variation Variation
+			isDefault
+			relationship: d66dffa4-ece8-459c-b111-4921778410d1
+			defaultHierarchy: LocalDateTable_5dfd767b-60f4-45dd-8547-1bddc1441e9b.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column beginning_receivable_balance
+		dataType: string
+		lineageTag: b5777189-c495-4f05-9f6a-43a5625fbd06
+		summarizeBy: none
+		sourceColumn: beginning_receivable_balance
+
+		annotation SummarizationSetBy = Automatic
+
+	column invoice_value
+		dataType: int64
+		formatString: 0
+		lineageTag: b25c4ab9-8c77-4127-8150-1354514e3ffe
+		summarizeBy: sum
+		sourceColumn: invoice_value
+
+		annotation SummarizationSetBy = Automatic
+
+	column forex_revaluation_difference
+		dataType: int64
+		formatString: 0
+		lineageTag: adaf36c9-5610-444f-b996-ae7a6f591ff5
+		summarizeBy: sum
+		sourceColumn: forex_revaluation_difference
+
+		annotation SummarizationSetBy = Automatic
+
+	column return_discount
+		dataType: int64
+		formatString: 0
+		lineageTag: de10dc9c-c434-46d0-858c-5745cdd2a1af
+		summarizeBy: sum
+		sourceColumn: return_discount
+
+		annotation SummarizationSetBy = Automatic
+
+	column payment_discount_other_deduction
+		dataType: int64
+		formatString: 0
+		lineageTag: f639fdb7-05c2-427f-92c2-5a8f073fd0c6
+		summarizeBy: sum
+		sourceColumn: payment_discount_other_deduction
+
+		annotation SummarizationSetBy = Automatic
+
+	column amount_recievable
+		dataType: int64
+		formatString: 0
+		lineageTag: 01153b76-2643-478f-bb88-4a5644660141
+		summarizeBy: sum
+		sourceColumn: amount_recievable
+
+		annotation SummarizationSetBy = Automatic
+
+	column remaining_receivable
+		dataType: int64
+		formatString: 0
+		lineageTag: 55fe875c-abd2-4727-aeae-acec9fca532f
+		summarizeBy: sum
+		sourceColumn: remaining_receivable
+
+		annotation SummarizationSetBy = Automatic
+
+	column remaining_days_due
+		dataType: int64
+		formatString: 0
+		lineageTag: 7134ed0d-9e25-4dfd-a89a-abae10fde86c
+		summarizeBy: sum
+		sourceColumn: remaining_days_due
+
+		annotation SummarizationSetBy = Automatic
+
+	column overdue_days
+		dataType: double
+		lineageTag: 0972e09a-6e06-4d1a-9fc9-147964466162
+		summarizeBy: sum
+		sourceColumn: overdue_days
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column overdue_group
+		dataType: string
+		lineageTag: ed0bb88a-3346-48ed-888c-77af3183ce00
+		summarizeBy: none
+		sourceColumn: overdue_group
+
+		annotation SummarizationSetBy = Automatic
+
+	column not_due_group
+		dataType: string
+		lineageTag: 86f01b14-2417-460e-b30a-9a58ee9bb1a3
+		summarizeBy: none
+		sourceColumn: not_due_group
+
+		annotation SummarizationSetBy = Automatic
+
+	column Menu
+		dataType: string
+		lineageTag: 8fd5a0f9-3c17-438d-8f26-cee17a6a7d50
+		summarizeBy: none
+		sourceColumn: Menu
+		sortByColumn: Menu_Sort
+
+		changedProperty = SortByColumn
+
+		annotation SummarizationSetBy = Automatic
+
+	column Menu_Sort
+		dataType: string
+		lineageTag: 73eda613-7d6f-42c1-b249-39bdda79742d
+		summarizeBy: none
+		sourceColumn: Menu_Sort
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_receivables_detail = m
+		mode: import
+		source = ```
+				let
+				    Source = GoogleBigQuery.Database(),
+				    #"kienthanhtin-452523" = Source{[Name="kienthanhtin-452523"]}[Data],
+				    processed_data_finance_Schema = #"kienthanhtin-452523"{[Name="processed_data_finance",Kind="Schema"]}[Data],
+				    dim_receivables_detail_Table = processed_data_finance_Schema{[Name="dim_receivables_detail",Kind="Table"]}[Data],
+				    #"Added Custom" = Table.AddColumn(dim_receivables_detail_Table, "Custom", each let
+				    Source = Table.FromRows(
+				        {
+				            {"Không có hạn nợ", "0"},
+				            {"Trước hạn 0-30 ngày", "1"},
+				            {"Quá hạn 0-30 ngày", "2"},
+				            {"Quá hạn 31-60 ngày", "3"},
+				            {"Quá hạn 61-90 ngày", "4"},
+				            {"Quá hạn 91-120 ngày", "5"},
+				            {"Quá hạn trên 120 ngày", "6"}
+				        },
+				        {"Menu", "Menu Sort"}
+				    ),
+				    // Đổi kiểu cột Menu Sort thành số nguyên
+				    ChangedType = Table.TransformColumnTypes(Source, {{"Menu Sort", Int64.Type}})
+				in
+				    ChangedType),
+				    #"Removed Columns" = Table.RemoveColumns(#"Added Custom",{"Custom"}),
+				    #"Added Custom1" = Table.AddColumn(#"Removed Columns", "Menu_Sort", each let 
+				    menuValue = Text.Lower(Text.Trim([Menu])),
+				    sortValue =
+				        if menuValue = "không có hạn nợ" then 0
+				        else if menuValue = "trước hạn 0-30 ngày" then 1
+				        else if menuValue = "quá hạn 0-30 ngày" then 2
+				        else if menuValue = "quá hạn 31-60 ngày" then 3
+				        else if menuValue = "quá hạn 61-90 ngày" then 4
+				        else if menuValue = "quá hạn 91-120 ngày" then 5
+				        else if menuValue = "quá hạn trên 120 ngày" then 6
+				        else null
+				in 
+				    sortValue)
+				in
+				    #"Added Custom1"
+				```
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,71 @@
+table CustomerGroups
+	lineageTag: 8018fef1-647b-4542-98ea-5ade04765fb0
+
+	column CustomerGroupID
+		dataType: string
+		lineageTag: 81833289-f120-42ff-bad7-a0f90b124610
+		summarizeBy: none
+		sourceColumn: CustomerGroupID
+
+		annotation SummarizationSetBy = Automatic
+
+	column CustomerGroupName
+		dataType: string
+		lineageTag: fca143eb-16b8-4a25-8896-61749699a706
+		summarizeBy: none
+		sourceColumn: CustomerGroupName
+
+		annotation SummarizationSetBy = Automatic
+
+	column level2
+		dataType: int64
+		formatString: 0
+		lineageTag: 75002180-b1ac-4c15-a6cc-c1587eee3d19
+		summarizeBy: sum
+		sourceColumn: level2
+
+		annotation SummarizationSetBy = Automatic
+
+	column employee
+		dataType: string
+		lineageTag: c4549d5e-b65e-4520-a3d4-bc3f3e3c80fd
+		summarizeBy: none
+		sourceColumn: employee
+
+		annotation SummarizationSetBy = Automatic
+
+	column level1
+		dataType: string
+		lineageTag: c89754de-863c-4670-9b9b-0c180248e35f
+		summarizeBy: none
+		sourceColumn: level1
+
+		annotation SummarizationSetBy = Automatic
+
+	column Customer_group_report_id
+		dataType: string
+		lineageTag: 614d4861-9c30-459e-8c23-97008844b761
+		summarizeBy: none
+		sourceColumn: Customer_group_report_id
+
+		annotation SummarizationSetBy = Automatic
+
+	partition CustomerGroups = m
+		mode: import
+		source =
+				let
+				    Source = dim_customer_groups,
+				    #"Renamed Columns" = Table.RenameColumns(Source,{{"customer_group_ID", "CustomerGroupID"}, {"customer_group_name", "CustomerGroupName"}}),
+				    #"Added Custom" = Table.AddColumn(#"Renamed Columns", "Customer_group_report_id", each if List.Contains({"DL","Cam"}, [CustomerGroupID]) then "DCK"
+				else if List.Contains({"N1"}, [CustomerGroupID]) then "N"
+				else if List.Contains({"MK"}, [CustomerGroupID]) then "MK1"
+				else if List.Contains({"DL Vĩnh Tín"}, [CustomerGroupID]) then "DAILYVINHTIN"
+				else if List.Contains({"N2"}, [CustomerGroupID]) then "OL"
+				else [CustomerGroupID])
+				in
+				    #"Added Custom"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

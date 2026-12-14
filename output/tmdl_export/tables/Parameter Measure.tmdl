@@ -1,0 +1,51 @@
+table 'Parameter Measure'
+	lineageTag: 1f291504-e19c-4fe1-a527-154672f9b980
+
+	column Parameter
+		lineageTag: 3e68c4aa-0f7c-4e5d-813b-5f249a6355e3
+		summarizeBy: none
+		sourceColumn: [Value1]
+		sortByColumn: 'Parameter Order'
+
+		relatedColumnDetails
+			groupByColumn: 'Parameter Fields'
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Parameter Fields'
+		isHidden
+		lineageTag: a468aba1-6ddd-492f-bc15-5f4daad78bbf
+		summarizeBy: none
+		sourceColumn: [Value2]
+		sortByColumn: 'Parameter Order'
+
+		extendedProperty ParameterMetadata = {"version":3,"kind":2}
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Parameter Order'
+		isHidden
+		formatString: 0
+		lineageTag: 127253a2-cae9-4b37-80d2-53138a69d647
+		summarizeBy: sum
+		sourceColumn: [Value3]
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Chosen Name' = 'Parameter Measure'[Parameter]
+		lineageTag: 1d4c85d1-5e9c-4a00-9b01-78baff1152d1
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Parameter Measure' = calculated
+		mode: import
+		source =
+				{
+				    ("Doanh thu", NAMEOF('Measure'[# Sum Revenue]), 0),
+				    ("Doanh thu thuần", NAMEOF('Measure'[# Sum Net Revenue]), 1),
+				    ("Lợi nhuận", NAMEOF('BOD Measure'[# Sum Profit]), 2)
+				}
+
+	annotation PBI_Id = 01fcf9c841e749e8b5ea77f04666872b
+

@@ -1,0 +1,32 @@
+table MaterialGroups
+	lineageTag: 59f900ff-5510-45eb-a169-fe0604438778
+
+	column ProductGroup
+		dataType: string
+		lineageTag: 730a843f-2e02-488d-86d6-b4ac25a6148f
+		summarizeBy: none
+		sourceColumn: ProductGroup
+
+		annotation SummarizationSetBy = Automatic
+
+	column product_group_name
+		dataType: string
+		lineageTag: 3b69871e-f05a-44a0-819d-d3a69ad2bb33
+		summarizeBy: none
+		sourceColumn: product_group_name
+
+		annotation SummarizationSetBy = Automatic
+
+	partition MaterialGroups = m
+		mode: import
+		source =
+				let
+				    Source = dim_product_groups,
+				    #"Renamed Columns" = Table.RenameColumns(Source,{{"product_group", "ProductGroup"}})
+				in
+				    #"Renamed Columns"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

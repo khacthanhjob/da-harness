@@ -1,0 +1,76 @@
+flowchart LR
+    classDef tableNode fill:#1e293b,stroke:#64748b,color:#f8fafc,stroke-width:1.5px
+    classDef colNode fill:#0f766e,stroke:#2dd4bf,color:#f0fdfa,stroke-width:1.5px
+    classDef originNode fill:#1d4ed8,stroke:#60a5fa,color:#eff6ff,stroke-width:2.5px
+    classDef periodNode fill:#7c3aed,stroke:#c4b5fd,color:#f5f3ff,stroke-width:1.5px
+    classDef diffNode fill:#b45309,stroke:#fcd34d,color:#fffbeb,stroke-width:1.5px
+    classDef pctNode fill:#be185d,stroke:#f9a8d4,color:#fdf2f8,stroke-width:1.5px
+    classDef labelNode fill:#047857,stroke:#6ee7b7,color:#ecfdf5,stroke-width:1.5px
+    classDef newNode fill:#065f46,stroke:#34d399,color:#ecfdf5,stroke-width:3px,stroke-dasharray: 5 3
+    N_column_Date_Date_["Date[Date]"]:::colNode
+    N_column_Sales_Net_Revenue_["Sales[Net_Revenue]"]:::colNode
+    N_column_Sales_SaleOrderID_["Sales[SaleOrderID]"]:::colNode
+    N_measure___Count_Order["# Count Order"]:::originNode
+    N_measure___Sum_Net_Revenue["# Sum Net Revenue"]:::originNode
+    N_measure___Average_Order_Value["# Average Order Value"]:::originNode
+    N_measure___Average_Order_Value_PD["[NEW Step 1] # Average Order Value PD"]:::newNode
+    N_measure___Average_Order_Value_PM["[NEW Step 1] # Average Order Value PM"]:::newNode
+    N_measure___Average_Order_Value_PY["[NEW Step 1] # Average Order Value PY"]:::newNode
+    N_measure___Average_Order_Value_YoY["[NEW Step 1] # Average Order Value YoY"]:::newNode
+    N_measure___Average_Order_Value_Diff___PD["[NEW Step 3] # Average Order Value Diff % PD"]:::newNode
+    N_measure___Average_Order_Value_Diff___PM["[NEW Step 3] # Average Order Value Diff % PM"]:::newNode
+    N_measure___Average_Order_Value_Diff___PY["[NEW Step 3] # Average Order Value Diff % PY"]:::newNode
+    N_measure___Average_Order_Value_Diff___YoY["[NEW Step 3] # Average Order Value Diff % YoY"]:::newNode
+    N_measure___Average_Order_Value_Diff_PD["[NEW Step 2] # Average Order Value Diff PD"]:::newNode
+    N_measure___Average_Order_Value_Diff_PM["[NEW Step 2] # Average Order Value Diff PM"]:::newNode
+    N_measure___Average_Order_Value_Diff_PY["[NEW Step 2] # Average Order Value Diff PY"]:::newNode
+    N_measure___Average_Order_Value_Diff_YoY["[NEW Step 2] # Average Order Value Diff YoY"]:::newNode
+    N_measure___Label_Average_Order_Value_Diff___PD["[NEW Step 4] # Label Average Order Value Diff % PD"]:::newNode
+    N_measure___Label_Average_Order_Value_Diff___PM["[NEW Step 4] # Label Average Order Value Diff % PM"]:::newNode
+    N_measure___Label_Average_Order_Value_Diff___PY["[NEW Step 4] # Label Average Order Value Diff % PY"]:::newNode
+    N_measure___Label_Average_Order_Value_Diff___YoY["[NEW Step 4] # Label Average Order Value Diff % YoY"]:::newNode
+    N_table_Date[("Date")]:::tableNode
+    N_table_Sales[("Sales")]:::tableNode
+    N_column_Sales_SaleOrderID_ --> N_measure___Count_Order
+    N_table_Date -.-> N_column_Date_Date_
+    N_measure___Average_Order_Value_Diff___PM ==> N_measure___Label_Average_Order_Value_Diff___PM
+    N_measure___Average_Order_Value_Diff___YoY ==> N_measure___Label_Average_Order_Value_Diff___YoY
+    N_measure___Average_Order_Value_PY ==> N_measure___Average_Order_Value_Diff_PY
+    N_measure___Average_Order_Value_PY ==> N_measure___Average_Order_Value_Diff___PY
+    N_measure___Average_Order_Value_PY ==> N_measure___Label_Average_Order_Value_Diff___PY
+    N_measure___Average_Order_Value_Diff___PD ==> N_measure___Label_Average_Order_Value_Diff___PD
+    N_measure___Average_Order_Value_Diff_PY ==> N_measure___Label_Average_Order_Value_Diff___PY
+    N_measure___Sum_Net_Revenue --> N_measure___Average_Order_Value
+    N_column_Date_Date_ --> N_measure___Average_Order_Value_PD
+    N_column_Date_Date_ --> N_measure___Average_Order_Value_PM
+    N_column_Date_Date_ --> N_measure___Average_Order_Value_PY
+    N_column_Date_Date_ --> N_measure___Average_Order_Value_YoY
+    N_table_Sales -.-> N_column_Sales_Net_Revenue_
+    N_table_Sales -.-> N_column_Sales_SaleOrderID_
+    N_measure___Average_Order_Value_Diff___PY ==> N_measure___Label_Average_Order_Value_Diff___PY
+    N_measure___Average_Order_Value_PM ==> N_measure___Average_Order_Value_Diff_PM
+    N_measure___Average_Order_Value_PM ==> N_measure___Average_Order_Value_Diff___PM
+    N_measure___Average_Order_Value_PM ==> N_measure___Label_Average_Order_Value_Diff___PM
+    N_measure___Average_Order_Value_Diff_PD ==> N_measure___Label_Average_Order_Value_Diff___PD
+    N_measure___Average_Order_Value_Diff_YoY ==> N_measure___Label_Average_Order_Value_Diff___YoY
+    N_measure___Average_Order_Value_PD ==> N_measure___Average_Order_Value_Diff_PD
+    N_measure___Average_Order_Value_PD ==> N_measure___Average_Order_Value_Diff___PD
+    N_measure___Average_Order_Value_PD ==> N_measure___Label_Average_Order_Value_Diff___PD
+    N_measure___Average_Order_Value_Diff_PM ==> N_measure___Label_Average_Order_Value_Diff___PM
+    N_measure___Count_Order --> N_measure___Average_Order_Value
+    N_measure___Average_Order_Value_YoY ==> N_measure___Average_Order_Value_Diff_YoY
+    N_measure___Average_Order_Value_YoY ==> N_measure___Average_Order_Value_Diff___YoY
+    N_measure___Average_Order_Value_YoY ==> N_measure___Label_Average_Order_Value_Diff___YoY
+    N_column_Sales_Net_Revenue_ --> N_measure___Sum_Net_Revenue
+    N_measure___Average_Order_Value ==> N_measure___Average_Order_Value_PD
+    N_measure___Average_Order_Value ==> N_measure___Average_Order_Value_PM
+    N_measure___Average_Order_Value ==> N_measure___Average_Order_Value_PY
+    N_measure___Average_Order_Value ==> N_measure___Average_Order_Value_YoY
+    N_measure___Average_Order_Value ==> N_measure___Average_Order_Value_Diff_PD
+    N_measure___Average_Order_Value ==> N_measure___Average_Order_Value_Diff_PM
+    N_measure___Average_Order_Value ==> N_measure___Average_Order_Value_Diff_PY
+    N_measure___Average_Order_Value ==> N_measure___Average_Order_Value_Diff_YoY
+    N_measure___Average_Order_Value ==> N_measure___Average_Order_Value_Diff___PD
+    N_measure___Average_Order_Value ==> N_measure___Average_Order_Value_Diff___PM
+    N_measure___Average_Order_Value ==> N_measure___Average_Order_Value_Diff___PY
+    N_measure___Average_Order_Value ==> N_measure___Average_Order_Value_Diff___YoY

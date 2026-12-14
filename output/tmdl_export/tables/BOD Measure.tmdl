@@ -1,0 +1,217 @@
+table 'BOD Measure'
+	lineageTag: 4979147b-e959-49af-9053-30bb4de04c9c
+
+	measure '# Dynamic Max year value' =
+			
+			VAR SelectedDim = SELECTEDVALUE( 'Parameter Measure'[Parameter Fields])
+			VAR Result =
+			SWITCH( SelectedDim
+			    , "'Measure'[# Revenue]", [# Sum Revenue]
+			    , "'Measure'[# Net Revenue]" , [# Sum Net Revenue]
+			    , "'BOD Measure'[# Sum Profit]" , [# Sum Profit]
+			// ... add the other measures that can be on a pareto chart
+			)
+			RETURN
+			Result
+		displayFolder: CAGR
+		lineageTag: 3e40694f-a48c-47e1-9dfe-2587e2142382
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Min year value' =
+			
+			var a = 1
+			return
+			CALCULATE([# Sum Profit], filter('Date',min('Date'[Year]) = [# Min Year]))
+		displayFolder: CAGR
+		lineageTag: 68d0d1c9-7e75-4235-811d-e9625e1ef913
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Max Year' = MAX('Date'[Year])
+		formatString: 0
+		lineageTag: 386d619b-a19c-4fc4-93c7-60b8ff48dd1d
+
+	measure '# Min Year' = MIN('Date'[Year])
+		formatString: 0
+		lineageTag: 7aaf4b38-5206-4cbf-8658-c0be864e0a01
+
+	measure '# Sum Profit' = SUM(Sales[Gross_Profit])
+		formatString: 0.00
+		displayFolder: Sum
+		lineageTag: 791a127a-2dae-4b4c-a929-4c2258263d9b
+
+	measure 'CAGR Formula' = DIVIDE([# Dynamic Max year value],[# Min year value])^(1/([# Max year]-[# Min year] + 1)) - 1
+		formatString: 0.00%;-0.00%;0.00%
+		lineageTag: 732e6d89-9123-4e37-a079-1691dfde15a9
+
+	measure '# Next Target' = [# Dynamic Max year value] * [CAGR Formula]
+		lineageTag: f2ef0112-5226-4897-917b-6bd7e36365fb
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# YoY Sum Profit' = ```
+			
+			var YoY_Maxdate = [# MaxDate]-365 
+			RETURN
+			CALCULATE([# Sum Profit], 
+			    SAMEPERIODLASTYEAR('Date'[Date])
+			    
+			)
+			```
+		formatString: #,0.00
+		displayFolder: YoY
+		lineageTag: 45531a60-cefe-4b90-bc99-f2c9f40df659
+
+	measure '# Diff YoY Sum Profit' = [# Sum Profit] - [# YoY Sum Profit]
+		formatString: 0.00
+		displayFolder: Diff YoY
+		lineageTag: 4a37bf50-0279-4cb2-bfbd-1456e98c2fc0
+
+	measure '# Sum Cost' = SUM(Sales[CostPrice])
+		formatString: 0.00
+		displayFolder: Sum
+		lineageTag: 5a5f6c3c-7699-429c-b995-e1cddf404545
+
+	measure '# YoY Sum Cost' = ```
+			
+			var YoY_Maxdate = [# MaxDate]-365 
+			RETURN
+			CALCULATE([# Sum Cost], 
+			
+			        SAMEPERIODLASTYEAR('Date'[Date])
+			)
+			```
+		formatString: #,0.00
+		displayFolder: YoY
+		lineageTag: 3833ae9b-a881-48ad-bdab-438ee562c4d6
+
+	measure '# Diff YoY Sum Cost' = [# Sum Cost] - [# YoY Sum Cost]
+		formatString: 0.00
+		displayFolder: Diff YoY
+		lineageTag: 1b9292db-6a8d-43f1-a469-6823572e3259
+
+	measure '# Label PY Year' = "Năm " & SELECTEDVALUE('Date'[Year]) - 1 & ":"
+		lineageTag: 8a956ad0-0647-4365-97cb-a5d9861e3bb8
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# PY Sum Profit' = CALCULATE([# Sum Profit], PREVIOUSYEAR('Date'[Date]))
+		formatString: 0.00
+		displayFolder: PY
+		lineageTag: 3f4c3aed-0d5c-44d6-8df8-88f68be73652
+
+	measure '# Diff PY Sum Profit' = [# Sum Profit] - [# PY Sum Profit]
+		formatString: 0.00
+		displayFolder: PY Diff
+		lineageTag: 2fd21572-4abb-418d-9c33-cb1a8e59993e
+
+	measure '# Label Diff PY Sum Profit' = ```
+			
+			        VAR up_arrow = UNICHAR(9650)
+			        VAR down_arrow = UNICHAR(9660)
+			        VAR target = [# PY Sum Profit]
+			        VAR targetdiffamount = [# Diff PY Sum Profit]
+			        VAR targetpercent = FORMAT(DIVIDE(targetdiffamount, target, 0), "#,##0%")
+			        RETURN
+			        IF(
+			            targetdiffamount < 0, 
+			            targetpercent & " " & down_arrow,
+			            targetpercent & " " & up_arrow
+			        )
+			```
+		formatString: Text
+		displayFolder: PY Label
+		lineageTag: 6797b86e-b389-41ce-9d30-197630d21c5a
+
+	measure '# PY Sum Cost' = CALCULATE([# Sum Cost], PREVIOUSYEAR('Date'[Date]))
+		formatString: 0.00
+		displayFolder: PY
+		lineageTag: 58b03781-1765-4d8b-a6ae-31e2ce10210b
+
+	measure '# Diff PY Sum Cost' = [# Sum Cost] - [# PY Sum Cost]
+		formatString: 0.00
+		displayFolder: PY Diff
+		lineageTag: 11024e1d-c30f-46db-8575-94cc33d1a93a
+
+	measure '# Label Diff PY Sum Cost' = ```
+			
+			        VAR up_arrow = UNICHAR(9650)
+			        VAR down_arrow = UNICHAR(9660)
+			        VAR target = [# PY Sum Cost]
+			        VAR targetdiffamount = [# Diff PY Sum Cost]
+			        VAR targetpercent = FORMAT(DIVIDE(targetdiffamount, target, 0), "#,##0%")
+			        RETURN
+			        IF(
+			            targetdiffamount < 0, 
+			            targetpercent & " " & down_arrow,
+			            targetpercent & " " & up_arrow
+			        )
+			```
+		formatString: Text
+		displayFolder: PY Label
+		lineageTag: ec0d554c-aa42-4bbc-bf6c-634054173625
+
+	measure '# YoY Sum Net Revenue Traditional' = ```
+			
+			
+			CALCULATE([# Sum net_revenue traditional channel], 
+			    SAMEPERIODLASTYEAR('Date'[Date])
+			)
+			```
+		lineageTag: 678b5485-6ed8-4266-a8f2-682030e0b524
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Sum Remaining Receivable' = ```
+			
+			CALCULATE (
+			    SUM ( dim_receivables_detail[remaining_receivable] ),
+			    dim_receivables_detail[remaining_receivable] <> 0
+			)
+			
+			```
+		formatString: #,0.00
+		lineageTag: 310878bf-f037-47f7-a87e-31b8c478791d
+
+	measure Measure
+		lineageTag: 94cf0d6e-d35c-45a7-a7f7-0b86335df361
+
+		annotation 436ba87b-9c83-4389-a31b-ebd06a36be98 = {"Expression":null}
+
+		annotation 277cc1b9-af89-4597-8e15-cacc25c0886b = To use special characters in a measure name, enclose the entire name in brackets ( [] ) and add a ] to any closing brackets in the name.
+
+	measure '_Menu Sort Value' = MAX(dim_receivables_detail[menu_sort])
+		lineageTag: 725bf383-aa9f-4999-bd62-529118ae63a4
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '% Menu Ratio' =
+			
+			DIVIDE(
+			[# Sum Remaining Receivable],
+			CALCULATE([# Sum Remaining Receivable],ALLSELECTED(dim_receivables_detail)))
+		formatString: 0.00%;-0.00%;0.00%
+		lineageTag: f542798f-2d91-41fa-88ad-115887016dec
+
+	measure 'Denominator Check' =
+			
+			CALCULATE([# Sum Remaining Receivable],ALLSELECTED(dim_receivables_detail[Menu]))
+		lineageTag: 2813cec5-20d6-48c0-88f1-7b090a27afe9
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition 'BOD Measure' = m
+		mode: import
+		source =
+				let
+				    Source = Table.FromRows(Json.Document(Binary.Decompress(Binary.FromText("i44FAA==", BinaryEncoding.Base64), Compression.Deflate)), let _t = ((type nullable text) meta [Serialized.Text = true]) in type table [Column1 = _t]),
+				    #"Changed Type" = Table.TransformColumnTypes(Source,{{"Column1", type text}}),
+				    #"Removed Columns" = Table.RemoveColumns(#"Changed Type",{"Column1"})
+				in
+				    #"Removed Columns"
+
+	annotation PBI_ResultType = Table
+
+	annotation PBI_NavigationStepName = Navigation
+

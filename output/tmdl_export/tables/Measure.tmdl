@@ -1,0 +1,793 @@
+table Measure
+	lineageTag: d517373a-a670-474b-9eb1-b3156217eb5e
+
+	measure '# Sum Revenue' = SUM(Sales[TotalAmount])
+		formatString: #,0.00
+		displayFolder: Sum
+		lineageTag: c473334f-e0b6-434b-891a-73f48df3fb36
+
+	measure '# Sum Net Revenue' = SUM(Sales[Net_Revenue])
+		formatString: #,0.00
+		displayFolder: Sum
+		lineageTag: 42d58938-63c3-4ce7-a476-0fdf396ab34e
+
+	measure '# Count Order' = DISTINCTCOUNT(Sales[SaleOrderID])
+		formatString: #,0
+		displayFolder: Count
+		lineageTag: 45a3e64d-0eac-4775-8001-a2623315cbc7
+
+	measure '# Count Customer' =
+			
+			var cus_count = DISTINCTCOUNT(Sales[CustomerID])
+			RETURN
+			if(cus_count,cus_count,if([# Label Have Customer] = "Có",0,BLANK()))
+		formatString: #,0
+		displayFolder: Customers
+		lineageTag: 9dd25a3d-2425-45e7-a870-67767d2a5db1
+
+	measure '# Sum Rebate' = SUM(Sales[Rebates])
+		formatString: 0.00
+		displayFolder: Sum
+		lineageTag: 0d263951-fbd9-4a74-8746-da537bb8d44c
+
+	measure '# YoY Sum Revenue' = ```
+			
+			var YoY_Maxdate = [# MaxDate]-365
+			RETURN
+			CALCULATE([# Sum Revenue], 
+			    FILTER(
+			    SAMEPERIODLASTYEAR('Date'[Date]),
+			    'Date'[Date]<YoY_Maxdate 
+			)    
+			)
+			```
+		formatString: #,0.00
+		displayFolder: YoY
+		lineageTag: 8f473917-f8fc-436e-9528-81dbf4a1e50a
+
+	measure '# Diff YoY Sum Revenue' = [# Sum Revenue] - [# YoY Sum Revenue]
+		formatString: #,0.00
+		displayFolder: Diff YoY
+		lineageTag: b6eab4af-f206-4910-9060-92899b3e5f50
+
+	measure '# Diff YoY Sum Net Revenue' = [# Sum Net Revenue] - [# YoY Sum Net Revenue]
+		formatString: #,0.00
+		displayFolder: Diff YoY
+		lineageTag: 225442b3-c41a-47ef-b54b-24e17e55c0c6
+
+	measure '# YoY Sum Rebate' = ```
+			
+			var YoY_Maxdate = [# MaxDate]-365
+			RETURN
+			CALCULATE([# Sum Rebate], 
+			    FILTER(
+			        SAMEPERIODLASTYEAR('Date'[Date]),
+			        'Date'[Date] < YoY_Maxdate
+			    ))
+			```
+		formatString: #,0.00
+		displayFolder: YoY
+		lineageTag: 854c38e4-3644-4420-bd8a-61865c164803
+
+	measure '# Diff YoY Sum Rebate' = [# Sum Rebate] - [# YoY Sum Rebate]
+		formatString: #,0.00
+		displayFolder: Diff YoY
+		lineageTag: 9c3a99b7-86ef-47c1-ad20-1d8184f2d429
+
+	measure '# YoY Count Customers' = ```
+			
+			var YoY_Maxdate = [# MaxDate]
+			RETURN
+			CALCULATE([# Count Customer], 
+			FILTER(SAMEPERIODLASTYEAR('Date'[Date]),'Date'[Date] <  YoY_Maxdate -365))
+			```
+		formatString: #,0
+		displayFolder: YoY
+		lineageTag: 062970c0-c43a-4a35-9113-c2834ba31753
+
+	measure '# Diff YoY Count Customers' = [# Count Customer] - [# YoY Count Customers]
+		formatString: #,0
+		displayFolder: Diff YoY
+		lineageTag: b869fa54-1c68-40ac-95bf-837ff78af77e
+
+	measure '# YoY Count Orders' =
+			
+			var YoY_Maxdate = [# MaxDate] -365
+			RETURN
+			CALCULATE([# Count Order], SAMEPERIODLASTYEAR('Date'[Date]), 'Date'[Date] < YoY_Maxdate)
+		formatString: #,0
+		displayFolder: Order
+		lineageTag: 11353b8d-9aea-473e-a0a6-6b0171b77335
+
+	measure '# Diff Count Orders' = [# Count Order] - [# YoY Count Orders]
+		formatString: #,0
+		displayFolder: Order
+		lineageTag: 6ab99b5e-1009-4323-bb61-27d6d47f4c21
+
+	measure '# Label Diff Count Orders' =
+			
+			
+			VAR up_arrow = UNICHAR(9650)
+			VAR down_arrow = UNICHAR(9660)
+			VAR target =  [# YoY Count Orders]
+			VAR targetdiffamount = [# Diff Count Orders]
+			VAR targetpercent = FORMAT(DIVIDE(targetdiffamount, target,0), "0%")
+			
+			RETURN
+			IF(
+			    targetdiffamount <0, targetpercent&" "&down_arrow,
+			    targetpercent&" "&up_arrow
+			)
+		displayFolder: Order
+		lineageTag: c8a4ad21-54c7-4b5e-8a7f-923d3fc9a6a6
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Count Products' = DISTINCTCOUNT(Sales[ProductID])
+		formatString: 0
+		displayFolder: Count
+		lineageTag: 2040f2c0-f939-4d84-8a1c-c193942ad451
+
+	measure '# Max Revenue - Year Label' =
+			
+			VAR MaxRevenue =
+			    MAXX(
+			        VALUES('Date'[Year]),
+			        CALCULATE([# Sum Net Revenue])
+			    )
+			VAR MaxRevenueYear =
+			    MAXX(
+			        FILTER(
+			            VALUES('Date'[Year]),
+			            CALCULATE([# Sum Net Revenue]) = MaxRevenue
+			        ),
+			        'Date'[Year]
+			    )
+			RETURN
+			    MaxRevenueYear
+		displayFolder: For CustomerType
+		lineageTag: d6caf20a-8218-4813-ab62-0ea0d67021a0
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Max Revenue - Revenue' =
+			
+			VAR MaxRevenue =
+			    MAXX(
+			        VALUES('Date'[Year]),
+			        CALCULATE([# Sum Net Revenue])
+			    )
+			VAR MaxRevenueYear =
+			    MAXX(
+			        FILTER(
+			            VALUES('Date'[Year]),
+			            CALCULATE([# Sum Net Revenue]) = MaxRevenue
+			        ),
+			        'Date'[Year]
+			    )
+			RETURN
+			    MaxRevenue
+		formatString: #,0.00
+		displayFolder: For CustomerType
+		lineageTag: d54bea2c-ce8e-4b51-bdbc-2279e3b95dae
+
+	measure '# Pareto Measure Rank' = [# Chosen Object]
+		displayFolder: Pareto
+		lineageTag: 4603a409-3d89-46a2-8641-74ae94d72f57
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Min Sum Revenue' = SUM(DataPlan[Doanh thu bảo toàn])
+		displayFolder: Plan
+		lineageTag: c3572220-6d15-4d5d-b2ca-7e5c6163ab11
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Max Sum Revenue' = SUM(DataPlan[Doanh thu tăng trưởng])
+		formatString: 0.00
+		displayFolder: Plan
+		lineageTag: e649b13f-af39-448e-b968-4b17333444ea
+
+	measure '# YoY Sum Net Revenue' =
+			
+			var YoY_Maxdate = [# MaxDate]-365
+			RETURN
+			CALCULATE([# Sum Net Revenue],
+			    SAMEPERIODLASTYEAR('Date'[Date])
+			)
+		formatString: #,0.00
+		displayFolder: YoY
+		lineageTag: add6ab2b-c0b5-4a3f-a236-24ed5ada5386
+
+	measure '# Count Province' = CALCULATE(DISTINCTCOUNT(Provinces[Province]), FILTER(Provinces,Provinces[CountryID]<> "khác"))
+		displayFolder: Geography
+		lineageTag: 468959ef-b85f-493d-931e-9f1072af71a1
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# YoY Count Province' =
+			
+			var YoY_Maxdate = [# MaxDate]-365
+			RETURN
+			CALCULATE([# Count Province], SAMEPERIODLASTYEAR('Date'[Date]), 'Date'[Date] < YoY_Maxdate)
+		formatString: #,0.00
+		displayFolder: YoY
+		lineageTag: 0829683b-907c-4585-b96a-29e55c612b1c
+
+	measure '# Diff YoY Count Province' = [# Count Province] - [# YoY Count Province]
+		displayFolder: Diff YoY
+		lineageTag: bbc00e0d-603f-47a9-80b7-eb81249b684f
+
+	measure '# Count County' = COUNT(Counties[CountyID])
+		displayFolder: Geography
+		lineageTag: bad4d5f1-5e22-40f4-a6c1-a62bb3873cac
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Count County Have Customer' =
+			
+			COUNTROWS(
+			    FILTER(
+			        DISTINCT(Customers[County ID]),
+			        [# Count Customer] > 0
+			    )
+			)
+		displayFolder: Geography
+		lineageTag: 745893de-22b7-4f92-902a-27edf249f987
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Max Population' = MAX(Counties[Population])
+		formatString: 0
+		displayFolder: Geography
+		lineageTag: 0bc1312f-c576-4ee2-9087-51f71ecd2aa4
+
+	measure '# Sum Population Count' = SUM(Counties[Population])
+		formatString: #,0
+		displayFolder: Geography
+		lineageTag: f4b00715-abe1-4c6c-82de-e9901cc5a012
+
+	measure '# Count Province Have Customer' =
+			
+			CALCULATE(DISTINCTCOUNTNOBLANK(Provinces[ProvinceID]), FILTER(Sales,Sales[Net_Revenue] > 0), Provinces[Province] <> "khác")
+		displayFolder: Geography
+		lineageTag: 7d27364e-3461-4a8c-a1de-656cbe4c4a25
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Suml Area' = SUM(Counties[Area])
+		displayFolder: Geography
+		lineageTag: d495a330-0431-41d0-8213-8b6e01941afd
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Suml Emirates' = DIVIDE([# Sum Population Count],[# Suml Area])
+		formatString: 0
+		displayFolder: Geography
+		lineageTag: 740f6dbd-2aa7-4d30-8f57-924da1ac952a
+
+	measure '# Sum Discount' = SUM(Sales[Discount])
+		formatString: #,0.00
+		displayFolder: Sum
+		lineageTag: b030f1b1-8cf6-417d-b25f-06ab8466db35
+
+	measure '# Ratio Sum Discount' = DIVIDE(SUM(Sales[Discount]),[# Sum Less Deduction])
+		formatString: 0.00%;-0.00%;0.00%
+		displayFolder: Less Deduction
+		lineageTag: 7724dd93-1b78-4536-a814-659ab969487f
+
+	measure '# Ratio Less Deduction' = [# Sum Less Deduction] / [# Sum Revenue]
+		formatString: 0.00%;-0.00%;0.00%
+		displayFolder: Less Deduction
+		lineageTag: 2da7f978-fec5-4ff1-a167-3011618212f3
+
+	measure '# Ratio Sum Rebate' = DIVIDE(SUM(Sales[Rebates]),[# Sum Less Deduction])
+		formatString: 0.00%;-0.00%;0.00%
+		displayFolder: Less Deduction
+		lineageTag: 84f41ae4-96d5-4d21-bc55-c43423b497e5
+
+	measure '# Sum Value Return' = SUM(Sales[Value_Return])
+		formatString: #,0.00
+		displayFolder: Sum
+		lineageTag: 650aceff-e61f-43e4-9f7c-480b01c9a56f
+
+	measure '# Sum Less Deduction' = [# Sum Rebate] + [# Sum Discount] + [# Sum Value Return]
+		displayFolder: Sum
+		lineageTag: 9ed9fdb2-d127-456a-8e03-df73e522cc48
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Ratio Sum Value Return' = DIVIDE(SUM(Sales[Value_Return]),[# Sum Less Deduction])
+		formatString: 0.00%;-0.00%;0.00%
+		displayFolder: Less Deduction
+		lineageTag: ffd2d0aa-9afb-4c0b-92c2-80d95b1c3335
+
+	measure '# YoY Sum Less Deduction' = ```
+			
+			var YoY_Maxdate = [# MaxDate]-365 
+			RETURN
+			CALCULATE([# Sum Less Deduction], 
+			    FILTER(
+			        SAMEPERIODLASTYEAR('Date'[Date]),
+			        'Date'[Date] < YoY_Maxdate 
+			    )
+			)
+			```
+		displayFolder: YoY
+		lineageTag: e080ccf8-1752-46a9-aa57-adf70144da3f
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Diff YoY Sum Less Deduction' = [# Sum Less Deduction] - [# YoY Sum Less Deduction]
+		displayFolder: Diff YoY
+		lineageTag: 411cf54c-c811-4f67-8ead-b116acc39827
+
+	measure '# Average Order Value' = [# Sum Net Revenue] / [# Count Order]
+		lineageTag: 1347459c-75ea-48ef-8072-c4a9ec5c4c5d
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# MaxDate' = MAX(Sales[Date])
+		lineageTag: 5a1787a9-310b-42d4-90ff-b3970190861a
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# PY Sum Net Revenue' = CALCULATE([# Sum Net Revenue], PREVIOUSYEAR('Date'[Date]))
+		formatString: #,0.00
+		displayFolder: PY
+		lineageTag: 392f76de-9c6d-4a28-aced-41091e16d4ec
+
+	measure '# Diff PY Sum Net Revenue' = [# Sum Net Revenue] - [# PY Sum Net Revenue]
+		formatString: #,0.00
+		displayFolder: PY Diff
+		lineageTag: 6d304d0f-5f34-48cf-b566-8a26fa9724a7
+
+	measure '# Label Diff PY Sum Net Revenue' = ```
+			
+			        VAR up_arrow = UNICHAR(9650)
+			        VAR down_arrow = UNICHAR(9660)
+			        VAR target = [# PY Sum Net Revenue]
+			        VAR targetdiffamount = [# Diff PY Sum Net Revenue]
+			        VAR targetpercent = FORMAT(DIVIDE(targetdiffamount, target, 0), "#,##0%")
+			        RETURN
+			        IF(
+			            targetdiffamount < 0, 
+			            targetpercent & " " & down_arrow,
+			            targetpercent & " " & up_arrow
+			        )
+			```
+		formatString: Text
+		displayFolder: PY Label
+		lineageTag: e4b4d207-13cd-45cd-8704-87794ec4daba
+
+	measure '# PY Sum Rebate' = CALCULATE([# Sum Rebate], PREVIOUSYEAR('Date'[Date]))
+		formatString: 0.00
+		displayFolder: PY
+		lineageTag: 42da7a22-8f12-483a-bad6-c86747d18463
+
+	measure '# Diff PY Sum Rebate' = [# Sum Rebate] - [# PY Sum Rebate]
+		formatString: 0.00
+		displayFolder: PY Diff
+		lineageTag: 82d9cc83-3608-4b79-bd66-bea117f41882
+
+	measure '# Label Diff PY Sum Rebate' = ```
+			
+			        VAR up_arrow = UNICHAR(9650)
+			        VAR down_arrow = UNICHAR(9660)
+			        VAR target = [# PY Sum Rebate]
+			        VAR targetdiffamount = [# Diff PY Sum Rebate]
+			        VAR targetpercent = FORMAT(DIVIDE(targetdiffamount, target, 0), "#,##0%")
+			        RETURN
+			        IF(
+			            targetdiffamount < 0, 
+			            targetpercent & " " & down_arrow,
+			            targetpercent & " " & up_arrow
+			        )
+			```
+		formatString: Text
+		displayFolder: PY Label
+		lineageTag: c0c89497-2b6f-4edd-a045-68314cf4602a
+
+	measure '# PY Sum Discount' = CALCULATE([# Sum Discount], PREVIOUSYEAR('Date'[Date]))
+		formatString: #,0.00
+		displayFolder: PY
+		lineageTag: b71c04fc-4c99-4313-b800-70dbbccf6a39
+
+	measure '# Diff PY Sum Discount' = [# Sum Discount] - [# PY Sum Discount]
+		formatString: #,0.00
+		displayFolder: PY Diff
+		lineageTag: 8adab655-46c0-4083-8435-670b8288eb0a
+
+	measure '# Label Diff PY Sum Discount' = ```
+			
+			        VAR up_arrow = UNICHAR(9650)
+			        VAR down_arrow = UNICHAR(9660)
+			        VAR target = [# PY Sum Discount]
+			        VAR targetdiffamount = [# Diff PY Sum Discount]
+			        VAR targetpercent = FORMAT(DIVIDE(targetdiffamount, target, 0), "#,##0%")
+			        RETURN
+			        IF(
+			            targetdiffamount < 0, 
+			            targetpercent & " " & down_arrow,
+			            targetpercent & " " & up_arrow
+			        )
+			```
+		formatString: Text
+		displayFolder: PY Label
+		lineageTag: 9456ad35-722b-43b9-8e4a-c6d3219d0809
+
+	measure '# PY Sum Value Return' = CALCULATE([# Sum Value Return], PREVIOUSYEAR('Date'[Date]))
+		formatString: #,0.00
+		displayFolder: PY
+		lineageTag: 1a983284-6f6d-42de-936a-2049ae0317f3
+
+	measure '# Diff PY Sum Value Return' = [# Sum Value Return] - [# PY Sum Value Return]
+		formatString: #,0.00
+		displayFolder: PY Diff
+		lineageTag: 0fa5d6cf-5c5e-448f-951a-c0068e6875cf
+
+	measure '# Label Diff PY Sum Value Return' = ```
+			
+			        VAR up_arrow = UNICHAR(9650)
+			        VAR down_arrow = UNICHAR(9660)
+			        VAR target = [# PY Sum Value Return]
+			        VAR targetdiffamount = [# Diff PY Sum Value Return]
+			        VAR targetpercent = FORMAT(DIVIDE(targetdiffamount, target, 0), "#,##0%")
+			        RETURN
+			        IF(
+			            targetdiffamount < 0, 
+			            targetpercent & " " & down_arrow,
+			            targetpercent & " " & up_arrow
+			        )
+			```
+		formatString: Text
+		displayFolder: PY Label
+		lineageTag: 16084293-c8aa-4982-8948-0663e374a723
+
+	measure '# PY Sum Less Deduction' = CALCULATE([# Sum Less Deduction], PREVIOUSYEAR('Date'[Date]))
+		displayFolder: PY
+		lineageTag: d8f204d1-bf82-4531-b14b-2b2c529a4150
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Diff PY Sum Less Deduction' = [# Sum Less Deduction] - [# PY Sum Less Deduction]
+		displayFolder: PY Diff
+		lineageTag: 14b12052-e72b-4eda-8c38-78bcfed996b3
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Label Diff PY Sum Less Deduction' = ```
+			
+			        VAR up_arrow = UNICHAR(9650)
+			        VAR down_arrow = UNICHAR(9660)
+			        VAR target = [# PY Sum Less Deduction]
+			        VAR targetdiffamount = [# Diff PY Sum Less Deduction]
+			        VAR targetpercent = FORMAT(DIVIDE(targetdiffamount, target, 0), "#,##0%")
+			        RETURN
+			        IF(
+			            targetdiffamount < 0, 
+			            targetpercent & " " & down_arrow,
+			            targetpercent & " " & up_arrow
+			        )
+			```
+		formatString: Text
+		displayFolder: PY Label
+		lineageTag: 0d192d10-d8a8-4c0d-bbc6-30ef1cd7849b
+
+	measure '# Count New Customers (Ever-First-Time, Year)' = ```
+			
+			VAR StartDate = MIN ( 'Date'[Date] )
+			VAR EndDate   = MAX ( 'Date'[Date] )
+			VAR Cust_In   =
+			    CALCULATETABLE (
+			        DISTINCT ( 'Sales'[CustomerID] ),
+			        ALL ( 'Date' ),
+			        'Date'[Date] >= StartDate,
+			        'Date'[Date] <= EndDate
+			        -- , USERELATIONSHIP( 'Date'[Date], 'Sales'[OrderDate] )
+			    )
+			VAR Cust_Before =
+			    CALCULATETABLE (
+			        DISTINCT ( 'Sales'[CustomerID] ),
+			        ALL ( 'Date' ),
+			        'Date'[Date] < StartDate
+			        -- , USERELATIONSHIP( 'Date'[Date], 'Sales'[OrderDate] )
+			    )
+			RETURN COUNTROWS ( EXCEPT ( Cust_In, Cust_Before ) )
+			
+			
+			```
+		displayFolder: Count
+		lineageTag: ac5c1fef-431c-4777-bbbb-47daf65bd309
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'min sales date' = ```
+			
+			CALCULATE (
+			    MIN ( Sales[Date] ),
+			    ALL ( Sales )
+			)
+			
+			```
+		lineageTag: 78288eb8-a688-4ab3-9d69-bfe3c1c4f215
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Count New Customer' =
+			
+			VAR _year =SELECTEDVALUE('Date'[Year])
+			RETURN
+			CALCULATE([# Count Customer], Customers[Year_Start] = _year)
+		formatString: 0
+		displayFolder: Count
+		lineageTag: 26459451-9521-4474-b27d-292d219a5204
+
+		annotation PBI_FormatHint = {"isDecimal":true}
+
+	measure IsNewCustomer = ```
+			
+			VAR _YearSelected =
+			    SELECTEDVALUE ( 'Date'[Year] )
+			VAR _YearStart =
+			    CALCULATE (
+			        YEAR ( MIN ( Sales[Date] ) ),
+			        ALLEXCEPT ( Sales, Sales[CustomerID] )
+			    )
+			RETURN
+			IF ( _YearStart = _YearSelected, 1, 0 )
+			
+			```
+		lineageTag: 4a25dc42-3845-4b8d-a74e-c8b23554fa29
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Sum Net Revenue New Customer' =
+			
+			var _year = SELECTEDVALUE('Date'[Year])
+			RETURN
+			CALCULATE([# Sum Net Revenue],Customers[Year_Start] = _year)
+		displayFolder: Sum
+		lineageTag: 6e106911-d1b7-4b63-9433-15d22f9ec1db
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# YoY Sum Net Revenue New Customer' =
+			
+			var _year = SELECTEDVALUE('Date'[Year])
+			RETURN
+			CALCULATE([# Sum Net Revenue New Customer], SAMEPERIODLASTYEAR('Date'[Date]))
+		lineageTag: 4a87b391-f049-4111-8abd-e935d7c8c71a
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Diff YoY Sum Net Revenue New Customer' =
+			
+			[# Sum Net Revenue New Customer] - [# YoY Sum Net Revenue New Customer]
+		lineageTag: 6bffb9ac-f76e-4dc7-bdf2-f3ff6abc5cb1
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '# Count Churned Customers' = ```
+			
+			VAR _Year = SELECTEDVALUE ( 'Date'[Year] )
+			VAR CustomersPrevYear =
+			    CALCULATETABLE (
+			        VALUES ( Sales[CustomerID] ),
+			        FILTER ( ALL ( 'Date' ), 'Date'[Year] = _Year - 1 )
+			    )
+			VAR CustomersCurrYear =
+			    CALCULATETABLE (
+			        VALUES ( Sales[CustomerID] ),
+			        FILTER ( ALL ( 'Date' ), 'Date'[Year] = _Year )
+			    )
+			RETURN
+			COUNTROWS ( EXCEPT ( CustomersPrevYear, CustomersCurrYear ) )
+			
+			```
+		displayFolder: Count
+		lineageTag: 8b5d95ba-3f87-411c-949b-cb150be375d2
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Sum Lost Revenue (Churned)' = ```
+			
+			VAR _Y = SELECTEDVALUE ( 'Date'[Year] )
+			VAR _CustomersPrevYear =
+			    CALCULATETABLE (
+			        VALUES ( Sales[CustomerID] ),
+			        ALL ( 'Date' ),
+			        'Date'[Year] = _Y - 1
+			    )
+			VAR _CustomersCurrYear =
+			    CALCULATETABLE (
+			        VALUES ( Sales[CustomerID] ),
+			        ALL ( 'Date' ),
+			        'Date'[Year] = _Y
+			    )
+			VAR _ChurnedCustomers = EXCEPT ( _CustomersPrevYear, _CustomersCurrYear )
+			RETURN
+			CALCULATE (
+			    [# Sum Net Revenue],                     -- tổng doanh thu của nhóm này
+			    ALL ( 'Date' ),                -- cố định về năm trước
+			    'Date'[Year] = _Y - 1,
+			    KEEPFILTERS ( TREATAS ( _ChurnedCustomers, Sales[CustomerID] ) )
+			)
+			
+			```
+		displayFolder: Sum
+		lineageTag: 2d474e63-6f12-40d0-bae5-df71aa555368
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Sum Lost Revenue (Churned) PY' = CALCULATE([Sum Lost Revenue (Churned)], PREVIOUSYEAR('Date'[Date]))
+		displayFolder: PY
+		lineageTag: 80d2903a-1e1b-46bf-8f34-4a7982ca8609
+
+	measure 'Sum Lost Revenue (Churned) Diff PY' =
+			VAR this_value = [Sum Lost Revenue (Churned)]
+			VAR vs_value   = [Sum Lost Revenue (Churned) PY]
+			RETURN
+			IF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value))
+		displayFolder: DiffPY
+		lineageTag: 48ebebae-7007-4747-aa77-6b1c85173fc2
+
+	measure 'Sum Lost Revenue (Churned) Diff % PY' = ```
+			VAR this_value = [Sum Lost Revenue (Churned)]
+			VAR vs_value   = [Sum Lost Revenue (Churned) PY]
+			RETURN
+			DIVIDE(this_value, vs_value, 0)
+			
+			```
+		formatString: 0.00%
+		displayFolder: Diff % PY
+		lineageTag: 37c161d1-89fa-40da-b2dd-4381681f6d73
+
+	measure '# Label Sum Lost Revenue (Churned) Diff % PY' =
+			VAR up_arrow   = UNICHAR(9650)
+			VAR down_arrow = UNICHAR(9660)
+			VAR target = [Sum Lost Revenue (Churned) PY]
+			VAR diff   = [Sum Lost Revenue (Churned) Diff PY]
+			VAR diff_percent = [Sum Lost Revenue (Churned) Diff % PY]
+			VAR pct = FORMAT(diff_percent, "#,##0%")
+			RETURN IF(diff < 0, pct & " " & down_arrow, pct & " " & up_arrow)
+		displayFolder: Label Diff %PY
+		lineageTag: 4eb9234c-b982-4917-ace6-fd3480e12563
+
+	measure 'Sum Lost Revenue (Churned) PM' = CALCULATE([Sum Lost Revenue (Churned)], PREVIOUSMONTH('Date'[Date]))
+		displayFolder: PM
+		lineageTag: a10ad294-0908-4ce4-be01-b893abb146cc
+
+	measure 'Sum Lost Revenue (Churned) Diff PM' =
+			VAR this_value = [Sum Lost Revenue (Churned)]
+			VAR vs_value   = [Sum Lost Revenue (Churned) PM]
+			RETURN
+			IF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value))
+		displayFolder: DiffPM
+		lineageTag: e62015e1-ac2e-420d-8e45-7dd3b49d21e1
+
+	measure 'Sum Lost Revenue (Churned) Diff % PM' = ```
+			VAR this_value = [Sum Lost Revenue (Churned)]
+			VAR vs_value   = [Sum Lost Revenue (Churned) PM]
+			RETURN
+			DIVIDE(this_value, vs_value, 0)
+			
+			```
+		formatString: 0.00%
+		displayFolder: Diff % PM
+		lineageTag: e16601d1-12e5-4efc-83bc-d4706dfd3f28
+
+	measure '# Label Sum Lost Revenue (Churned) Diff % PM' =
+			VAR up_arrow   = UNICHAR(9650)
+			VAR down_arrow = UNICHAR(9660)
+			VAR target = [Sum Lost Revenue (Churned) PM]
+			VAR diff   = [Sum Lost Revenue (Churned) Diff PM]
+			VAR diff_percent = [Sum Lost Revenue (Churned) Diff % PM]
+			VAR pct = FORMAT(diff_percent, "#,##0%")
+			RETURN IF(diff < 0, pct & " " & down_arrow, pct & " " & up_arrow)
+		displayFolder: Label Diff %PM
+		lineageTag: cfdf7e47-3633-4940-b4c9-e3dbe4c6959b
+
+	measure 'Sum Lost Revenue (Churned) PD' = CALCULATE([Sum Lost Revenue (Churned)], PREVIOUSDAY('Date'[Date]))
+		displayFolder: PD
+		lineageTag: a9c8b8fe-600e-4847-9ebc-31a13fba0957
+
+	measure 'Sum Lost Revenue (Churned) Diff PD' =
+			VAR this_value = [Sum Lost Revenue (Churned)]
+			VAR vs_value   = [Sum Lost Revenue (Churned) PD]
+			RETURN
+			IF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value))
+		displayFolder: DiffPD
+		lineageTag: c7a7d314-b177-45ce-a2c1-016a05b6f78c
+
+	measure 'Sum Lost Revenue (Churned) Diff % PD' = ```
+			VAR this_value = [Sum Lost Revenue (Churned)]
+			VAR vs_value   = [Sum Lost Revenue (Churned) PD]
+			RETURN
+			DIVIDE(this_value, vs_value, 0)
+			
+			```
+		formatString: 0.00%
+		displayFolder: Diff % PD
+		lineageTag: f98f7e29-32f1-4758-aab1-0db33ca973fe
+
+	measure '# Label Sum Lost Revenue (Churned) Diff % PD' =
+			VAR up_arrow   = UNICHAR(9650)
+			VAR down_arrow = UNICHAR(9660)
+			VAR target = [Sum Lost Revenue (Churned) PD]
+			VAR diff   = [Sum Lost Revenue (Churned) Diff PD]
+			VAR diff_percent = [Sum Lost Revenue (Churned) Diff % PD]
+			VAR pct = FORMAT(diff_percent, "#,##0%")
+			RETURN IF(diff < 0, pct & " " & down_arrow, pct & " " & up_arrow)
+		displayFolder: Label Diff %PD
+		lineageTag: 93e612aa-5963-4f50-8349-a1e5a5fcdf23
+
+	measure 'Sum Lost Revenue (Churned) YoY' = CALCULATE([Sum Lost Revenue (Churned)], SAMEPERIODLASTYEAR('Date'[Date]))
+		displayFolder: YoY
+		lineageTag: 820ec9b8-2214-47e0-99a0-6d8195b8b2ae
+
+	measure 'Sum Lost Revenue (Churned) Diff YoY' =
+			VAR this_value = [Sum Lost Revenue (Churned)]
+			VAR vs_value   = [Sum Lost Revenue (Churned) YoY]
+			RETURN
+			IF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value))
+		displayFolder: DiffYoY
+		lineageTag: 45628a41-2e31-4f15-9947-22219645057d
+
+	measure 'Sum Lost Revenue (Churned) Diff % YoY' = ```
+			VAR this_value = [Sum Lost Revenue (Churned)]
+			VAR vs_value   = [Sum Lost Revenue (Churned) YoY]
+			RETURN
+			DIVIDE(this_value, vs_value, 0)
+			
+			```
+		formatString: 0.00%
+		displayFolder: Diff % YoY
+		lineageTag: 99ed1444-72e5-442a-9723-55752e54b7f0
+
+	measure '# Label Sum Lost Revenue (Churned) Diff % YoY' =
+			VAR up_arrow   = UNICHAR(9650)
+			VAR down_arrow = UNICHAR(9660)
+			VAR target = [Sum Lost Revenue (Churned) YoY]
+			VAR diff   = [Sum Lost Revenue (Churned) Diff YoY]
+			VAR diff_percent = [Sum Lost Revenue (Churned) Diff % YoY]
+			VAR pct = FORMAT(diff_percent, "#,##0%")
+			RETURN IF(diff < 0, pct & " " & down_arrow, pct & " " & up_arrow)
+		displayFolder: Label Diff %YoY
+		lineageTag: 3ab5c83c-5de6-43ec-9373-4f82411bce6a
+
+	measure 'Sum Planing Net_Revenue' = SUM(fact_planning[planinng_net_revenue])
+		formatString: #,0.00
+		displayFolder: planing
+		lineageTag: c167f4c3-785f-4fec-82ea-ece3c292270c
+
+	measure 'Sum Net Revenue Planning vs Actual' = [# Sum Net Revenue]- [Sum Planing Net_Revenue]
+		displayFolder: planing
+		lineageTag: b20c7757-ccdb-4893-b09d-a7632f3bef00
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure '% planing label' = DIVIDE([# Sum Net Revenue],[Sum Planing Net_Revenue])
+		formatString: 0.00%;-0.00%;0.00%
+		displayFolder: planing
+		lineageTag: d4834e69-8302-4176-b0f4-1289a07363fe
+
+	measure Zero = 0
+		lineageTag: 17326dbb-75aa-420c-8535-6687c53b7208
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition Measure = m
+		mode: import
+		source =
+				let
+				    Source = Table.FromRows(Json.Document(Binary.Decompress(Binary.FromText("i44FAA==", BinaryEncoding.Base64), Compression.Deflate)), let _t = ((type nullable text) meta [Serialized.Text = true]) in type table [Column1 = _t]),
+				    #"Changed Type" = Table.TransformColumnTypes(Source,{{"Column1", type text}}),
+				    #"Removed Columns" = Table.RemoveColumns(#"Changed Type",{"Column1"})
+				in
+				    #"Removed Columns"
+
+	annotation PBI_ResultType = Table
+
+	annotation PBI_NavigationStepName = Navigation
+
