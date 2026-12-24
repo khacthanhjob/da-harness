@@ -15,7 +15,11 @@ d:\Project\da-harness\
 │   └── pbi-auto-reload\                    # Reloads Desktop when PBIP files change on disk
 ├── config\
 │   └── measure_templates.json              # Customizable DAX & naming templates (modern / prefix)
+├── design\
+│   ├── DESIGN_RULES.md                     # Report design rules: titles, layout, chart choice
+│   └── themes\                             # Report theme (thanh-theme.json, to be added)
 ├── scripts\
+│   ├── check_report_design.py              # Checks a report against the design rules (read-only)
 │   ├── pbi_mcp_launcher.py                # Starts the MCP server for .mcp.json (Windows / Linux)
 │   ├── pbi_mcp_client.py                   # Stdio JSON-RPC 2.0 client for powerbi-modeling-mcp.exe
 │   ├── extract_model.py                    # Extracts live semantic model metadata + TMDL export
@@ -93,6 +97,16 @@ python scripts\automate_measures.py `
 ```powershell
 python scripts\extract_model.py --instance "Báo cáo bán hàng" --export-tmdl output\tmdl_export
 python scripts\build_measure_graph.py --model-json output\semantic_model.json --out-dir output
+```
+
+---
+
+## Report Design Rules
+
+[`design/DESIGN_RULES.md`](design/DESIGN_RULES.md) covers theme, chart titles, layout and chart choice. Check a `.pbix` or a PBIR `.Report` folder against it (Python only, Power BI Desktop not needed):
+
+```powershell
+python scripts\check_report_design.py "source\Báo cáo bán hàng.pbix"
 ```
 
 ---
