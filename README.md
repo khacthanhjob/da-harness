@@ -6,6 +6,7 @@ Powered by **[microsoft/powerbi-modeling-mcp](https://github.com/microsoft/power
 
 ```text
 d:\Project\da-harness\
+├── .mcp.json                               # Registers powerbi-modeling-mcp in Claude Code
 ├── source\
 │   └── Báo cáo bán hàng.pbix               # Source Power BI report
 ├── tools\
@@ -14,6 +15,7 @@ d:\Project\da-harness\
 ├── config\
 │   └── measure_templates.json              # Customizable DAX & naming templates (modern / prefix)
 ├── scripts\
+│   ├── pbi_mcp_launcher.py                # Starts the MCP server for .mcp.json (Windows / Linux)
 │   ├── pbi_mcp_client.py                   # Stdio JSON-RPC 2.0 client for powerbi-modeling-mcp.exe
 │   ├── extract_model.py                    # Extracts live semantic model metadata + TMDL export
 │   ├── build_measure_graph.py              # Builds full semantic model & measure dependency graph
@@ -94,7 +96,29 @@ python scripts\build_measure_graph.py --model-json output\semantic_model.json --
 
 ---
 
-## Registering `powerbi-modeling-mcp` in MCP Client Config (`mcp_config.json`)
+## Using `powerbi-modeling-mcp` Directly from an AI Agent
+
+### Claude Code
+
+[`.mcp.json`](.mcp.json) registers the server for this project. Open the project in Claude Code, approve `powerbi-modeling-mcp` when asked, and check it with `/mcp`.
+
+[`scripts/pbi_mcp_launcher.py`](scripts/pbi_mcp_launcher.py) starts the server (`python` must be on `PATH`):
+
+| Platform | Server | Can open |
+| --- | --- | --- |
+| Windows | Bundled `.exe` | Power BI Desktop (live), TMDL folders |
+| Linux / cloud | npm package, same version, via `npx` (needs Node.js) | TMDL folders such as `output/tmdl_export` |
+
+The server starts **read-only**. To let the agent create or change measures, set `PBI_MCP_MODE` before starting Claude Code:
+
+```powershell
+$env:PBI_MCP_MODE = "readwrite"
+claude
+```
+
+`.mcp.json` passes `--accepteula`, which accepts Microsoft's license terms for the server.
+
+### Other MCP clients (`mcp_config.json`)
 
 If you also want your IDE / AI agent to call `powerbi-modeling-mcp` tools directly as a native MCP server:
 
@@ -105,6 +129,7 @@ If you also want your IDE / AI agent to call `powerbi-modeling-mcp` tools direct
       "command": "D:\\Project\\da-harness\\tools\\powerbi-modeling-mcp\\powerbi-modeling-mcp.exe",
       "args": [
         "--start",
+        "--readonly",
         "--accepteula"
       ]
     }
