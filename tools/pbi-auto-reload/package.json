@@ -1,0 +1,13 @@
+{
+  "name": "pbi-auto-reload",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@microsoft/powerbi-desktop-bridge-cli": "1.1.0"
+  }
+}

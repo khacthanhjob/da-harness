@@ -10,8 +10,9 @@ d:\Project\da-harness\
 ├── source\
 │   └── Báo cáo bán hàng.pbix               # Source Power BI report
 ├── tools\
-│   └── powerbi-modeling-mcp\
-│       └── powerbi-modeling-mcp.exe        # Microsoft Power BI Modeling MCP v1.0.1 (win-x64)
+│   ├── powerbi-modeling-mcp\
+│   │   └── powerbi-modeling-mcp.exe        # Microsoft Power BI Modeling MCP v1.0.1 (win-x64)
+│   └── pbi-auto-reload\                    # Reloads Desktop when PBIP files change on disk
 ├── config\
 │   └── measure_templates.json              # Customizable DAX & naming templates (modern / prefix)
 ├── scripts\
@@ -93,6 +94,28 @@ python scripts\automate_measures.py `
 python scripts\extract_model.py --instance "Báo cáo bán hàng" --export-tmdl output\tmdl_export
 python scripts\build_measure_graph.py --model-json output\semantic_model.json --out-dir output
 ```
+
+---
+
+## Auto-Reload Power BI Desktop (No "Apply external changes" Click)
+
+| How the change is made | What Desktop does |
+| --- | --- |
+| Live MCP connection (`automate_measures.py --apply`, or the MCP server in `readwrite` mode) | Updates the open model directly; no files change on disk, so nothing to apply. Save with Ctrl+S. |
+| Editing PBIP files on disk (`.Report`, `.SemanticModel`) | Shows the external-changes banner. The watcher below reloads for you. |
+
+[`tools/pbi-auto-reload`](tools/pbi-auto-reload) uses Microsoft's `@microsoft/powerbi-desktop-bridge-cli`. It needs Windows, Node.js 20+, a Power BI Desktop version with Desktop Bridge, and a report saved as `.pbip` (**File > Save as**); `.pbix` files are not supported.
+
+Install once, open the `.pbip` in Power BI Desktop, then start the watcher **before** editing files:
+
+```powershell
+npm install --prefix tools\pbi-auto-reload
+node tools\pbi-auto-reload\index.js "D:\path\to\Sales.Report"
+```
+
+- A reload discards unsaved changes in Desktop, so the watcher does not reload while Desktop reports any. Measures created over a live connection count until you press Ctrl+S.
+- Some Desktop builds (2.157.627.0, for example) always report unsaved changes. Add `--discard-unsaved` there, and only when all edits are made on disk.
+- Files with invalid JSON are not reloaded until fixed.
 
 ---
 
