@@ -534,7 +534,7 @@ def main() -> None:
         "--yoy-mode",
         choices=["standard", "maxdate"],
         default=config["yoyMode"],
-        help="'standard' = SAMEPERIODLASTYEAR('Date'[Date]); 'maxdate' = filtered by maxDateMeasure - 365.",
+        help="'standard' = SAMEPERIODLASTYEAR('Date'[Date]); 'maxdate' = only up to the same date last year (maxDateMeasure).",
     )
     parser.add_argument("--table", default=None, help="Target table for derived measures (default: origin's table).")
     parser.add_argument("--label-table", default=config["labelTable"], help="Optional separate table for Label measures (e.g. 'Label').")

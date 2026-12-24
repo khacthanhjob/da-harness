@@ -39,6 +39,9 @@ class CheckPageTest(unittest.TestCase):
         many = [chart(f"Doanh thu theo tỉnh {i}", x=i * 150) for i in range(9)]
         self.assertEqual(codes(*many), ["L4"])
 
+    def test_alt_text(self):
+        self.assertEqual(codes(chart(has_alt_text=False)), ["A1"])
+
     def test_hidden_visuals_are_ignored(self):
         self.assertEqual(codes(chart(), chart(None, hidden=True)), [])
 
@@ -59,7 +62,7 @@ class LoadPbirTest(unittest.TestCase):
             }))
             theme, pages = load_pbir(Path(tmp))
         self.assertEqual(theme, "T")
-        self.assertEqual(pages[0].visuals, [Visual("lineChart", 1, 2, 3, 4, "Doanh thu")])
+        self.assertEqual(pages[0].visuals, [Visual("lineChart", 1, 2, 3, 4, "Doanh thu", has_alt_text=False)])
 
 
 if __name__ == "__main__":

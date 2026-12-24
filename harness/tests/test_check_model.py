@@ -1,0 +1,103 @@
+import json
+import sys
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+from check_model import check_model, compare_models, unused_measures  # noqa: E402
+from document_measures import render  # noqa: E402
+from report_refs import ReportRefs, load_refs  # noqa: E402
+
+
+def model(tables=(), columns=(), relationships=(), **measures):
+    return {
+        "tables": list(tables), "columns": list(columns), "relationships": list(relationships),
+        "measures": [{"name": n, "tableName": "KPI", "expression": e, "description": "d"} for n, e in measures.items()],
+    }
+
+
+def used(*names):
+    return ReportRefs(places={n: {"Trang / card"} for n in names})
+
+
+def codes(m, report=None):
+    return [code for _, code, _, _ in check_model(m, report, date(2026, 1, 1))]
+
+
+class CheckModelTest(unittest.TestCase):
+    def test_clean_model(self):
+        self.assertEqual(codes(model(A="SUM(T[x])", B="DIVIDE([A], 2)"), used("B")), [])
+
+    def test_missing_measure(self):
+        self.assertEqual(codes(model(A="1"), used("A", "Gone")), ["M1"])
+        report = used("A", "Own")
+        report.own_measures = {"Own"}
+        self.assertEqual(codes(model(A="1"), report), [])
+
+    def test_duplicates_ignore_comments_but_not_text(self):
+        self.assertEqual(codes(model(A="SUM( T[x] ) -- c", B="sum(T[x])")), ["M2"])
+        self.assertEqual(codes(model(A='F("a b")', B='F("c d")')), [])
+
+    def test_division(self):
+        self.assertEqual(codes(model(A="[x] / [y]")), ["M3"])
+        self.assertEqual(codes(model(A="[a/b] / 1000 // x / y", B='"1/2"')), [])
+
+    def test_unused_variable_hides_the_365_warning(self):
+        self.assertEqual(codes(model(A="VAR d = [m] - 365 RETURN [x]")), ["M4"])
+        self.assertEqual(codes(model(A="VAR d = [m] - 365 RETURN d")), ["M5"])
+
+    def test_two_kinds_of_same_period(self):
+        whole = "CALCULATE([x], SAMEPERIODLASTYEAR(D[d]))"
+        in_filter = "CALCULATE([x], FILTER(SAMEPERIODLASTYEAR(D[d]), D[d] <= [m]))"
+        own_filter = "CALCULATE([x], SAMEPERIODLASTYEAR(D[d]), D[d] < [m])"
+        self.assertEqual(codes(model(A=whole, B=in_filter)), ["M6"])
+        self.assertEqual(codes(model(A=own_filter, B=in_filter)), [])
+
+    def test_unused_follows_measures_calculated_tables_and_bookmarks(self):
+        field_parameter = {"name": "P", "partitionDetails": [
+            {"sourceType": "Calculated", "expression": "{(\"c\", NAMEOF('KPI'[C]), 0)}"}]}
+        m = model(tables=[field_parameter], A="[B]", B="1", C="2", D="3", E="4")
+        report = used("A")
+        report.bookmarks = {"D"}
+        self.assertEqual(unused_measures(m, report), ["E"])
+
+    def test_expired_date_table(self):
+        def dates(year):
+            return {"name": "Date", "partitionDetails": [
+                {"sourceType": "M", "expression": f"#date(2020, 1, 1), #date({year}, 12, 31)"}]}
+        self.assertEqual(codes(model(tables=[dates(2025)])), ["M11"])
+        self.assertEqual(codes(model(tables=[dates(2030)])), [])
+
+    def test_compare(self):
+        self.assertEqual(compare_models(model(A="1", B="[x]", C="1"), model(A="2", B="[X] ")), (2, ["A"]))
+
+    def test_dictionary(self):
+        text = render(model(A="[B]", B="1"), used("A"), "Kho")
+        self.assertIn("- Dùng ở: Trang / card\n- Dựa trên: B", text)
+        self.assertIn("- Dùng ở: gián tiếp", text)
+
+
+class PbirRefsTest(unittest.TestCase):
+    def test_reads_visuals_and_own_measures(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            definition = Path(tmp) / "definition"
+            visual_dir = definition / "pages" / "p" / "visuals" / "v"
+            visual_dir.mkdir(parents=True)
+            ref = {"field": {"Measure": {"Expression": {"SourceRef": {"Entity": "KPI"}}, "Property": "A"}}}
+            files = {
+                definition / "report.json": {},
+                definition / "reportExtensions.json": {"entities": [{"measures": [{"name": "Own"}]}]},
+                definition / "pages" / "p" / "page.json": {"displayName": "Kho"},
+                visual_dir / "visual.json": {"visual": {"visualType": "card", "query": ref}},
+            }
+            for path, data in files.items():
+                path.write_text(json.dumps(data), encoding="utf-8")
+            refs = load_refs(Path(tmp))
+        self.assertEqual(refs.places, {"A": {"Kho / card"}})
+        self.assertEqual(refs.own_measures, {"Own"})
+
+
+if __name__ == "__main__":
+    unittest.main()

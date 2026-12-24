@@ -52,7 +52,11 @@ Tên đơn vị trong bảng chỉ là ví dụ: ghi đúng đơn vị mà chart
 - Các KPI cùng hàng có cùng kích thước. Bộ lọc nằm cùng một chỗ trên mọi trang.
 - Mỗi trang trả lời một câu hỏi chính; chart quan trọng nhất lớn nhất và nằm phía trên bên trái.
 
-## 4. Chọn loại chart
+## 4. Khả năng tiếp cận
+
+- **A1.** Mọi chart có văn bản thay thế (**Format > General > Alt text**), một câu nêu chart cho biết điều gì. Người dùng trình đọc màn hình chỉ nghe được phần này.
+
+## 5. Chọn loại chart
 
 | Cần thể hiện | Dùng | Tránh |
 | --- | --- | --- |
@@ -66,7 +70,7 @@ Tên đơn vị trong bảng chỉ là ví dụ: ghi đúng đơn vị mà chart
 - Trục giá trị của chart cột và thanh bắt đầu từ 0.
 - Số liệu rút gọn thống nhất trong một trang (cùng triệu hoặc cùng tỷ), tối đa 1–2 số thập phân.
 
-## 5. Kiểm tra trước khi giao
+## 6. Kiểm tra trước khi giao
 
 ```powershell
 python harness\scripts\check_report_design.py "source\<Tên báo cáo>.pbix"

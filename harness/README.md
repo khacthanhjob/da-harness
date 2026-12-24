@@ -98,7 +98,7 @@ python harness\scripts\automate_measures.py `
 | `--layers` | `period,diff,diff_pct,label` | Layers to generate (prerequisite layers are auto-included) |
 | `--style` | `modern` | `modern` (`Sum Revenue PY`) or `prefix` (`# PY Sum Revenue`) |
 | `--pct-mode` | `growth` | `growth` = `DIVIDE(this - vs, vs, 0)` (recommended) or `ratio` = `DIVIDE(this, vs, 0)` |
-| `--yoy-mode` | `standard` | `standard` = `SAMEPERIODLASTYEAR('Date'[Date])` or `maxdate` (`maxDateMeasure - 365` filter) |
+| `--yoy-mode` | `standard` | `standard` = `SAMEPERIODLASTYEAR('Date'[Date])` or `maxdate` (only up to the same date last year as `maxDateMeasure`) |
 | `--table` | *(auto)* | Host table for created measures (auto-detected from origin measure) |
 | `--label-table` | *(same as `--table`)* | Optional separate table for Label measures (e.g. `Label`) |
 | `--overwrite` | `False` | Update existing derived measures instead of skipping them |
@@ -120,6 +120,50 @@ python harness\scripts\build_measure_graph.py --model-json output\semantic_model
 
 ```powershell
 python harness\scripts\check_report_design.py "source\<report>.pbix"
+```
+
+---
+
+## Model Checks and Measure Dictionary
+
+These read a `.pbix` directly, without Power BI Desktop and on any platform. They never change the report.
+
+```powershell
+python harness\scripts\check_model.py "source\<report A>.pbix" "source\<report B>.pbix"
+```
+
+| Code | Finds |
+| --- | --- |
+| M1 | Visuals or filters that refer to a measure the model no longer has |
+| M2 | Measures with identical formulas |
+| M3 | `/` instead of `DIVIDE` |
+| M4 | Variables declared but never used |
+| M5, M6 | Year-over-year by subtracting 365 days, or calculated two different ways |
+| M7 | Measures that nothing in this report uses. Other reports and Excel files are not seen: review before deleting |
+| M8 | Measures without a description |
+| M9, M10 | Auto date/time tables; bidirectional or many-to-many relationships |
+| M11 | A date table with a fixed end date that has passed |
+| C1 | With two or more models: same measure name, different formula |
+
+`LỖI` makes the exit code 1; `NHẮC` needs a look. `--all` lists every item.
+
+```powershell
+python harness\scripts\document_measures.py "source\<report>.pbix"
+```
+
+writes `output/measure_dictionary_<report>.md`: description, pages that use it, dependencies and DAX for each measure.
+
+For a `.pbip` project, extract the model first, then name the report folder:
+
+```powershell
+python harness\scripts\extract_model.py --tmdl-folder "source\<report>.SemanticModel\definition"
+python harness\scripts\check_model.py output\semantic_model.json --report "source\<report>.Report"
+```
+
+To get `semantic_model.json` from a `.pbix` without Power BI Desktop:
+
+```powershell
+python harness\scripts\extract_model.py --pbix "source\<report>.pbix"
 ```
 
 ---

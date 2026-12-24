@@ -21,6 +21,7 @@ from typing import Any, Dict, List, Optional
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pbi_mcp_client import PowerBIMCPClient  # noqa: E402
 from project_config import ConfigError, load_config  # noqa: E402
+from read_pbix import read_pbix  # noqa: E402
 
 
 def normalize_text(text: str) -> str:
@@ -329,6 +330,7 @@ def main() -> None:
         default=config["reportName"],
         help="Substring of Power BI Desktop window/model name to connect to.",
     )
+    parser.add_argument("--pbix", type=Path, default=None, help="Read this .pbix directly, without Power BI Desktop.")
     parser.add_argument("--connection-string", default=None)
     parser.add_argument("--tmdl-folder", default=None)
     parser.add_argument(
@@ -343,14 +345,25 @@ def main() -> None:
     parser.add_argument("--wait", type=int, default=30)
     args = parser.parse_args()
 
-    payload = extract_full_model(
-        target_name=args.instance,
-        output_json=Path(args.output),
-        connection_string=args.connection_string,
-        tmdl_folder=args.tmdl_folder,
-        export_tmdl_dir=Path(args.export_tmdl) if args.export_tmdl else None,
-        wait_seconds=args.wait,
-    )
+    if args.pbix:
+        if args.export_tmdl:
+            parser.error("--export-tmdl needs Power BI Desktop; it cannot be used with --pbix.")
+        try:
+            payload = read_pbix(args.pbix)
+        except (OSError, ValueError) as error:
+            sys.exit(f"Cannot read {args.pbix}: {error}")
+        output = Path(args.output)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    else:
+        payload = extract_full_model(
+            target_name=args.instance,
+            output_json=Path(args.output),
+            connection_string=args.connection_string,
+            tmdl_folder=args.tmdl_folder,
+            export_tmdl_dir=Path(args.export_tmdl) if args.export_tmdl else None,
+            wait_seconds=args.wait,
+        )
     print(
         json.dumps(
             {

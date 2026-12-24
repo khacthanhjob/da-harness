@@ -40,6 +40,7 @@ class Visual:
     title_shown: bool = True
     grouped: bool = False  # position is relative to the group
     hidden: bool = False
+    has_alt_text: bool = True
 
     @property
     def is_chart(self) -> bool:
@@ -72,6 +73,10 @@ def read_title(containers: Dict[str, Any]) -> Tuple[Optional[str], bool]:
     return title, show != "false"
 
 
+def has_alt_text(containers: Dict[str, Any]) -> bool:
+    return any("altText" in item.get("properties", {}) for item in containers.get("general", []))
+
+
 def load_pbix(path: Path) -> Tuple[str, List[Page]]:
     with zipfile.ZipFile(path) as archive:
         if "Report/Layout" not in archive.namelist():
@@ -93,6 +98,7 @@ def load_pbix(path: Path) -> Tuple[str, List[Page]]:
                 visual["visualType"], container["x"], container["y"], container["width"], container["height"],
                 title, shown, "parentGroupName" in config,
                 visual.get("display", {}).get("mode") == "hidden",
+                has_alt_text(visual.get("vcObjects", {})),
             ))
         pages.append(page)
     return theme.get("customTheme", {}).get("name", ""), pages
@@ -121,6 +127,7 @@ def load_pbir(folder: Path) -> Tuple[str, List[Page]]:
             page.visuals.append(Visual(
                 visual["visualType"], pos["x"], pos["y"], pos["width"], pos["height"],
                 title, shown, "parentGroupName" in container, container.get("isHidden", False),
+                has_alt_text(visual.get("visualContainerObjects", {})),
             ))
         pages.append(page)
     theme = read(definition / "report.json").get("themeCollection", {})
@@ -170,6 +177,9 @@ def check_page(page: Page) -> List[Tuple[str, str, str]]:
 
     if len(charts) > MAX_CHARTS:
         found.append((WARN, "L4", f"{len(charts)} chart trên một trang (nên tối đa {MAX_CHARTS})"))
+    silent = sum(1 for v in charts if not v.has_alt_text)
+    if silent:
+        found.append((WARN, "A1", f"{silent}/{len(charts)} chart chưa có văn bản thay thế (alt text)"))
     return sorted(found, key=lambda f: f[0] != ERROR)
 
 

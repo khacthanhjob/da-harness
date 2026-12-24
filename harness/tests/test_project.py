@@ -57,7 +57,9 @@ class PlanTest(unittest.TestCase):
     def test_maxdate_needs_a_measure(self):
         with self.assertRaises(ValueError):
             plan(yoy_mode="maxdate")
-        self.assertIn("[Last Date] - 365", plan(yoy_mode="maxdate", max_date_measure="Last Date")[0]["expression"])
+        dax = plan(yoy_mode="maxdate", max_date_measure="Last Date")[0]["expression"]
+        self.assertIn("VAR last_date = [Last Date]", dax)
+        self.assertIn("<= EDATE(last_date, -12)", dax)
 
 
 class InstanceTest(unittest.TestCase):
