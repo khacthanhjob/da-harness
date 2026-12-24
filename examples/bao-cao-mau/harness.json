@@ -1,0 +1,16 @@
+{
+  "reportName": "Báo cáo bán hàng",
+  "measureTable": "Measure",
+  "maxDateMeasure": "# MaxDate",
+  "factTables": ["Sales", "DataPlan"],
+  "dynamicMeasureTables": ["Parameter"],
+  "helperMeasures": [
+    "# MaxDate",
+    "# Max year",
+    "# Min year",
+    "ZERO",
+    "Min Sales Date",
+    "IsNewCustomer",
+    "_Menu Sort Value"
+  ]
+}

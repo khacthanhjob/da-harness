@@ -1,10 +1,10 @@
 # Quy tắc thiết kế báo cáo Power BI
 
-Áp dụng cho mọi trang tạo mới hoặc chỉnh sửa. Mục có mã (T1, L1...) được `scripts/check_report_design.py` kiểm tra tự động; các mục còn lại phải tự xem.
+Áp dụng cho mọi trang tạo mới hoặc chỉnh sửa. Mục có mã (T1, L1...) được `harness/scripts/check_report_design.py` kiểm tra tự động; các mục còn lại phải tự xem.
 
 ## 1. Theme
 
-- Dùng theme `design/themes/thanh-theme.json` (**View > Themes > Browse for themes**).
+- Dùng theme `harness/design/themes/thanh-theme.json` (**View > Themes > Browse for themes**).
 - Màu và font lấy từ theme. Không gõ mã màu riêng cho từng visual, trừ màu mang ý nghĩa cố định (tốt/xấu, thương hiệu).
 - Một đối tượng giữ một màu trên mọi trang. Ví dụ "Kế hoạch" không đổi màu giữa hai trang.
 - Không dùng màu làm dấu hiệu duy nhất: tăng/giảm cần thêm dấu +/− hoặc mũi tên.
@@ -69,7 +69,7 @@ Tên đơn vị trong bảng chỉ là ví dụ: ghi đúng đơn vị mà chart
 ## 5. Kiểm tra trước khi giao
 
 ```powershell
-python scripts\check_report_design.py "source\Báo cáo bán hàng.pbix"
+python harness\scripts\check_report_design.py "source\<Tên báo cáo>.pbix"
 ```
 
 Script đọc được `.pbix` và thư mục `.Report` (định dạng PBIR), chỉ đọc, không sửa báo cáo. `LỖI` phải sửa hết; `NHẮC` cần xem lại từng mục.

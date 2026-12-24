@@ -28,7 +28,6 @@ from rich.console import Console
 from rich.table import Table
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-ROOT_DIR = SCRIPT_DIR.parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
 from build_measure_graph import (  # noqa: E402
@@ -41,12 +40,9 @@ from build_measure_graph import (  # noqa: E402
 )
 from extract_model import connect_to_model, extract_full_model  # noqa: E402
 from pbi_mcp_client import PowerBIMCPClient  # noqa: E402
+from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
 
 console = Console()
-
-DEFAULT_TEMPLATES_PATH = ROOT_DIR / "config" / "measure_templates.json"
-DEFAULT_MODEL_JSON = ROOT_DIR / "output" / "semantic_model.json"
-DEFAULT_OUTPUT_DIR = ROOT_DIR / "output"
 
 
 def load_templates(path: Path) -> Dict[str, Any]:
@@ -96,6 +92,8 @@ def generate_measure_plan(
     overwrite: bool = False,
     origin_dax: Optional[str] = None,
     origin_folder: Optional[str] = None,
+    max_date_measure: Optional[str] = None,
+    new_origin_table: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Build the complete dependency-ordered plan of measures to create/update from an origin measure.
@@ -121,7 +119,9 @@ def generate_measure_plan(
                 f"Pass --origin-dax to create it first, or pick an existing measure. "
                 f"Similar matches: {similar}"
             )
-        resolved_table = target_table or "Measure"
+        resolved_table = target_table or new_origin_table
+        if not resolved_table:
+            raise ValueError("Set measureTable in harness.json or pass --table to create a new origin measure.")
         resolved_fmt = format_string if format_string is not None else "#,0.00"
         origin_def = {
             "tableName": resolved_table,
@@ -140,7 +140,7 @@ def generate_measure_plan(
         canonical_origin = origin_name
     else:
         canonical_origin = origin_existing["name"]
-        resolved_table = target_table or origin_existing.get("tableName") or "Measure"
+        resolved_table = target_table or origin_existing["tableName"]
         resolved_fmt = (
             format_string
             if format_string is not None
@@ -177,6 +177,7 @@ def generate_measure_plan(
             "period": period,
             "date_col": date_col,
             "origin_format": resolved_fmt,
+            "max_date_measure": max_date_measure or "",
         }
 
         layer_measure_names: Dict[str, str] = {"origin": canonical_origin}
@@ -190,6 +191,8 @@ def generate_measure_plan(
             # Choose DAX template
             if layer_key == "period":
                 if period == "YoY" and yoy_mode == "maxdate" and p_cfg.get("daxTemplateMaxDate"):
+                    if not max_date_measure:
+                        raise ValueError("Set maxDateMeasure in harness.json to use --yoy-mode maxdate.")
                     dax = p_cfg["daxTemplateMaxDate"].format(**ctx)
                 else:
                     dax = p_cfg["daxTemplate"].format(**ctx)
@@ -357,13 +360,14 @@ def export_creation_graph(
     model_data: Dict[str, Any],
     plan: Dict[str, Any],
     out_dir: Path,
+    config: ProjectConfig,
 ) -> Dict[str, str]:
     """
     Build and save the Measure Creation Graph (JSON + Mermaid + Interactive HTML)
     highlighting existing upstream/downstream nodes vs planned NEW/UPDATE nodes.
     """
     planned_only = [m for m in plan["measures"] if m["action"] in ("create", "update")]
-    G_full, analysis = build_graph_from_model(model_data, planned_measures=planned_only)
+    G_full, analysis = build_graph_from_model(model_data, planned_measures=planned_only, config=config)
     origin_name = plan["originMeasure"]
     G_focus = extract_focused_subgraph(G_full, origin_name)
 
@@ -408,9 +412,9 @@ def export_creation_graph(
     }
 
 
-def print_origin_catalog(model_data: Dict[str, Any]) -> None:
-    _, analysis = build_graph_from_model(model_data)
-    tbl = Table(title="Origin Measures Coverage Matrix — Báo cáo bán hàng")
+def print_origin_catalog(model_data: Dict[str, Any], config: ProjectConfig) -> None:
+    _, analysis = build_graph_from_model(model_data, config=config)
+    tbl = Table(title=" — ".join(filter(None, ["Origin Measures Coverage Matrix", config["reportName"]])))
     tbl.add_column("Table", style="cyan")
     tbl.add_column("Origin Measure", style="bold white")
     tbl.add_column("Folder", style="dim")
@@ -469,12 +473,16 @@ def print_plan_summary(plan: Dict[str, Any]) -> None:
 
 
 def main() -> None:
+    try:
+        config = load_config()
+    except ConfigError as error:
+        sys.exit(str(error))
     parser = argparse.ArgumentParser(
         description="Automate creating Power BI derived measures from an origin measure via Power BI Modeling MCP."
     )
     parser.add_argument(
         "--instance",
-        default="Báo cáo bán hàng",
+        default=config["reportName"],
         help="Power BI Desktop window/model name substring.",
     )
     parser.add_argument("--connection-string", default=None)
@@ -513,8 +521,8 @@ def main() -> None:
     parser.add_argument(
         "--style",
         choices=["modern", "prefix"],
-        default="modern",
-        help="Naming/DAX convention: 'modern' (Sum Lost Revenue pattern) or 'prefix' (# PY ... pattern).",
+        default=config["style"],
+        help="Naming/DAX convention: 'modern' (Sum Revenue PY) or 'prefix' (# PY ... pattern).",
     )
     parser.add_argument(
         "--pct-mode",
@@ -525,15 +533,15 @@ def main() -> None:
     parser.add_argument(
         "--yoy-mode",
         choices=["standard", "maxdate"],
-        default="standard",
-        help="'standard' = SAMEPERIODLASTYEAR('Date'[Date]); 'maxdate' = filtered by [# MaxDate]-365.",
+        default=config["yoyMode"],
+        help="'standard' = SAMEPERIODLASTYEAR('Date'[Date]); 'maxdate' = filtered by maxDateMeasure - 365.",
     )
     parser.add_argument("--table", default=None, help="Target table for derived measures (default: origin's table).")
-    parser.add_argument("--label-table", default=None, help="Optional separate table for Label measures (e.g. 'Label').")
-    parser.add_argument("--date-col", default=None, help="Date column DAX reference (auto-detected if omitted).")
+    parser.add_argument("--label-table", default=config["labelTable"], help="Optional separate table for Label measures (e.g. 'Label').")
+    parser.add_argument("--date-col", default=config["dateColumn"], help="Date column DAX reference (auto-detected if omitted).")
     parser.add_argument("--format-string", default=None, help="Override base formatString.")
-    parser.add_argument("--templates", default=str(DEFAULT_TEMPLATES_PATH))
-    parser.add_argument("--out-dir", default=str(DEFAULT_OUTPUT_DIR))
+    parser.add_argument("--templates", default=str(config.templates_path))
+    parser.add_argument("--out-dir", default=str(config.output_dir))
     parser.add_argument("--overwrite", action="store_true", help="Update existing derived measures.")
     parser.add_argument("--validate-dax", action="store_true", help="Validate generated DAX against live model via MCP.")
     parser.add_argument(
@@ -559,7 +567,7 @@ def main() -> None:
         )
 
     if args.list_origins:
-        print_origin_catalog(model_data)
+        print_origin_catalog(model_data, config)
         return
 
     if not args.origin:
@@ -578,6 +586,7 @@ def main() -> None:
         layers=layers,
         style=args.style,
         target_table=args.table,
+        new_origin_table=config["measureTable"],
         label_table=args.label_table,
         date_col=args.date_col,
         format_string=args.format_string,
@@ -586,12 +595,13 @@ def main() -> None:
         overwrite=args.overwrite,
         origin_dax=args.origin_dax,
         origin_folder=args.origin_folder,
+        max_date_measure=config["maxDateMeasure"],
     )
 
     print_plan_summary(plan)
 
     # 3. Always generate the Measure Creation Graph (Mermaid + Interactive HTML + JSON)
-    graph_files = export_creation_graph(model_data, plan, out_dir)
+    graph_files = export_creation_graph(model_data, plan, out_dir, config)
     console.print("\n[bold green]Generated Measure Creation Graph & Plan:[/bold green]")
     for k, v in graph_files.items():
         console.print(f"  - {k}: {v}")

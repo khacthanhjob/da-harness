@@ -1,6 +1,6 @@
 """Check a Power BI report against design/DESIGN_RULES.md (read-only).
 
-Usage: python scripts/check_report_design.py <report.pbix | Name.Report>
+Usage: python harness/scripts/check_report_design.py <report.pbix | Name.Report>
 Exit code: 0 = no errors, 1 = errors found, 2 = report cannot be read.
 """
 from __future__ import annotations

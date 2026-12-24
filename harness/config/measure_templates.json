@@ -1,5 +1,5 @@
 {
-  "description": "Measure automation templates derived from Báo cáo bán hàng.pbix semantic model conventions.",
+  "description": "Default DAX, naming and display-folder templates for derived measures.",
   "defaultDateColumn": "'Date'[Date]",
   "periods": {
     "PY": {
@@ -21,7 +21,7 @@
       "label": "Same Period Last Year",
       "daxFunction": "SAMEPERIODLASTYEAR",
       "daxTemplate": "CALCULATE([{origin}], SAMEPERIODLASTYEAR({date_col}))",
-      "daxTemplateMaxDate": "VAR YoY_Maxdate = [# MaxDate] - 365\nRETURN\nCALCULATE(\n    [{origin}],\n    FILTER(\n        SAMEPERIODLASTYEAR({date_col}),\n        {date_col} < YoY_Maxdate\n    )\n)"
+      "daxTemplateMaxDate": "VAR YoY_Maxdate = [{max_date_measure}] - 365\nRETURN\nCALCULATE(\n    [{origin}],\n    FILTER(\n        SAMEPERIODLASTYEAR({date_col}),\n        {date_col} < YoY_Maxdate\n    )\n)"
     },
     "YTD": {
       "label": "Year to Date",
@@ -41,7 +41,7 @@
   },
   "styles": {
     "modern": {
-      "description": "Matches the 16-measure pattern of 'Sum Lost Revenue (Churned)' in Measure table.",
+      "description": "Period after the name: 'Sum Revenue PY', 'Sum Revenue Diff PY', 'Sum Revenue Diff % PY'.",
       "layers": {
         "period": {
           "step": 1,
@@ -82,7 +82,7 @@
       }
     },
     "prefix": {
-      "description": "Matches the legacy '# PY Sum Net Revenue' / '# Diff PY ...' / '# Label Diff PY ...' pattern.",
+      "description": "Period before the name: '# PY Sum Revenue', '# Diff PY Sum Revenue', '# Label Diff PY Sum Revenue'.",
       "layers": {
         "period": {
           "step": 1,
