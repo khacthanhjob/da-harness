@@ -6,6 +6,21 @@
   "cardPeriods": ["YoY ToDate", "YoY Full"],
   "cardColors": {"good": "#2BA84A", "bad": "#EC242C", "neutral": "#605E5C"},
   "lowerIsBetter": ["# Sum Cost", "# Sum Value Return"],
+  "header": {
+    "x": 220,
+    "width": 1360,
+    "height": 70,
+    "updateMeasures": ["Label.# Label Update data"],
+    "filters": [
+      {"field": "Date.Year", "label": "Năm"},
+      {"field": "Date.Quarter", "label": "Quý"},
+      {"field": "Date.Month", "label": "Tháng"},
+      {"field": "Date.Day", "label": "Ngày"},
+      {"field": "Date.is valid upto latest", "label": "Hiện tại"}
+    ]
+  },
+  "fontSizes": {"pageTitle": 20},
+  "fontFamily": "Calibri",
   "factTables": ["Sales", "DataPlan"],
   "dynamicMeasureTables": ["Parameter"],
   "helperMeasures": [

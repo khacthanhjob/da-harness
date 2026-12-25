@@ -15,10 +15,17 @@ from itertools import combinations
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sync_layout import FILTER_TYPES, font_sizes  # noqa: E402
+
 ERROR, WARN = "LỖI", "NHẮC"
 MAX_CHARTS = 8
 MIN_TITLE_WORDS = 4
 MISALIGN_PX = 4
+FONT_ROLES = {
+    "filterLabel": "Nhãn bộ lọc", "filterValue": "Giá trị bộ lọc", "chartTitle": "Tên chart",
+    "chartText": "Chữ trong chart", "tableText": "Chữ trong bảng", "cardText": "Chữ phụ trong card",
+}
 TOLERANCE_PX = 1
 
 # Not data visuals that need a title: decoration, filters, navigation and KPI cards.
@@ -41,6 +48,8 @@ class Visual:
     grouped: bool = False  # position is relative to the group
     hidden: bool = False
     has_alt_text: bool = True
+    fonts: List[Tuple[str, float]] = field(default_factory=list)  # (role, size) set on the visual
+    filter_field: str = ""
 
     @property
     def is_chart(self) -> bool:
@@ -77,6 +86,10 @@ def has_alt_text(containers: Dict[str, Any]) -> bool:
     return any("altText" in item.get("properties", {}) for item in containers.get("general", []))
 
 
+def filter_field(visual_type: str, projections: List[Dict[str, Any]]) -> str:
+    return projections[0].get("queryRef", "") if visual_type in FILTER_TYPES and projections else ""
+
+
 def load_pbix(path: Path) -> Tuple[str, List[Page]]:
     with zipfile.ZipFile(path) as archive:
         if "Report/Layout" not in archive.namelist():
@@ -99,6 +112,8 @@ def load_pbix(path: Path) -> Tuple[str, List[Page]]:
                 title, shown, "parentGroupName" in config,
                 visual.get("display", {}).get("mode") == "hidden",
                 has_alt_text(visual.get("vcObjects", {})),
+                list(font_sizes(visual["visualType"], visual.get("objects", {}), visual.get("vcObjects", {}))),
+                filter_field(visual["visualType"], [p for role in visual.get("projections", {}).values() for p in role]),
             ))
         pages.append(page)
     return theme.get("customTheme", {}).get("name", ""), pages
@@ -128,6 +143,11 @@ def load_pbir(folder: Path) -> Tuple[str, List[Page]]:
                 visual["visualType"], pos["x"], pos["y"], pos["width"], pos["height"],
                 title, shown, "parentGroupName" in container, container.get("isHidden", False),
                 has_alt_text(visual.get("visualContainerObjects", {})),
+                list(font_sizes(
+                    visual["visualType"], visual.get("objects", {}), visual.get("visualContainerObjects", {}))),
+                filter_field(visual["visualType"], [
+                    p for state in visual.get("query", {}).get("queryState", {}).values()
+                    for p in state.get("projections", [])]),
             ))
         pages.append(page)
     theme = read(definition / "report.json").get("themeCollection", {})
@@ -183,6 +203,29 @@ def check_page(page: Page) -> List[Tuple[str, str, str]]:
     return sorted(found, key=lambda f: f[0] != ERROR)
 
 
+def check_consistency(pages: List[Page]) -> List[Tuple[str, str, str]]:
+    """Differences between pages: font sizes, and filters that move or change size."""
+    found = []
+    sizes: Dict[str, Counter[float]] = {}
+    places: Dict[str, Counter[Tuple[int, ...]]] = {}
+    for page in pages:
+        for v in page.visuals:
+            for role, size in set(v.fonts):
+                sizes.setdefault(role, Counter())[size] += 1
+            if v.filter_field and not v.grouped and not v.hidden:
+                places.setdefault(v.filter_field, Counter())[
+                    (round(v.x), round(v.y), round(v.width), round(v.height))] += 1
+    for role, counts in sizes.items():
+        # The main number of a card may be larger on purpose.
+        if len(counts) > 1 and role != "cardValue":
+            used = ", ".join(f"{size:g}pt ({count})" for size, count in sorted(counts.items()))
+            found.append((WARN, "F1", f"{FONT_ROLES[role]} dùng {len(counts)} cỡ chữ: {used}"))
+    moved = [name for name, counts in places.items() if len(counts) > 1]
+    if moved:
+        found.append((WARN, "F2", f"bộ lọc khác vị trí hoặc kích thước giữa các trang: {', '.join(moved)}"))
+    return found
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -205,6 +248,12 @@ def main() -> int:
         for level, code, message in findings:
             totals[level] += 1
             print(f"  {level:<4} {code}  {message}")
+    shared = check_consistency(pages)
+    if shared:
+        print("\n[Giữa các trang]")
+    for level, code, message in shared:
+        totals[level] += 1
+        print(f"  {level:<4} {code}  {message}")
     print(f"\nTổng: {totals[ERROR]} lỗi, {totals[WARN]} nhắc trên {len(pages)} trang")
     return 1 if totals[ERROR] else 0
 

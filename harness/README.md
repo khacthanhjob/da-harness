@@ -43,6 +43,7 @@ Found from the current folder upwards. Every setting is optional; command-line f
 | `style` | `"modern"` | `modern` or `prefix` |
 | `periods` | `["PY", "PM", "PD", "YoY"]` | Periods created by default |
 | `cardPeriods`, `cardColors`, `lowerIsBetter` | `["PY", "YoY"]`, green/red/gray, `[]` | See [KPI Cards](#kpi-cards) |
+| `header`, `fontSizes`, `fontFamily` | See `scripts/project_config.py` | See [Header, Font Sizes and Visual Sizes](#header-font-sizes-and-visual-sizes) |
 | `yoyMode` | `"standard"` | `standard` or `maxdate` |
 | `measureTemplates` | `null` | Own copy of `config/measure_templates.json`, for other naming or DAX |
 | `factTables` | `[]` | Fact tables not named `fact...` |
@@ -153,6 +154,39 @@ python harness\scripts\build_card.py --origin "Sum Revenue=Doanh thu" --origin "
 `output\semantic_model.json` is refreshed at the start of every run against Power BI Desktop, so run `extract_model.py` after `--apply`. Set the place with `--x --y --width --height`. Running again for the same measures updates the card and keeps its place.
 
 Settings in `harness.json`: `cardPeriods` (periods on the card), `cardColors` (`good`, `bad`, `neutral`), and `lowerIsBetter` (measures such as cost, where an increase is bad).
+
+---
+
+## Header, Font Sizes and Visual Sizes
+
+`sync_layout.py` gives every page of a `.pbip` report (PBIR format) the same header (logo, page title, date of the latest data, filters), one font size per kind of text, and equal sizes for visuals whose edges almost line up. Close the report in Power BI Desktop and keep a copy or a commit first.
+
+```powershell
+python harness\scripts\sync_layout.py "source\<report>.Report"          # list the changes
+python harness\scripts\sync_layout.py "source\<report>.Report" --apply  # write them
+```
+
+| Flag | Description |
+| --- | --- |
+| `--page "<page>"` | Only this page |
+| `--no-header` | Only font sizes and visual sizes |
+| `--add-filters` | Also create header filters on pages that lack them. They are synced with the other pages, so the numbers on that page can change |
+| `--snap <px>` | Align edges up to this far apart (default 4) |
+
+Pages narrower than 800 px and hidden pages get no header. A page is also left without one when a chart or card is in the way.
+
+```json
+"header": {
+  "x": 220, "y": 0, "width": 1360, "height": 76,
+  "logo": {"path": "assets/logo.png", "x": 24, "y": 8, "width": 160, "height": 60},
+  "updateMeasures": ["Label.Data Updated"],
+  "filters": [{"field": "Date.Year", "label": "Năm"}, {"field": "Date.Month", "label": "Tháng"}]
+},
+"fontSizes": {"chartTitle": 13},
+"fontFamily": "Calibri"
+```
+
+Leave `logo` out when the page background already contains it. All settings and defaults are in `scripts/project_config.py`.
 
 ---
 

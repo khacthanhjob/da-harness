@@ -35,6 +35,25 @@ DEFAULTS: Dict[str, Any] = {
     "cardColors": {"good": "#1E7B34", "bad": "#C62828", "neutral": "#605E5C"},
     # Measures where an increase is bad, such as cost.
     "lowerIsBetter": [],
+    # Page header, in px. See sync_layout.py.
+    "header": {
+        # A dropdown filter with its label needs 76 px. width null = up to the same margin on the right.
+        "x": 24, "y": 0, "width": None, "height": 76,
+        # {"path", "x", "y", "width", "height"}; null = the logo is part of the page background.
+        "logo": None,
+        # "Table.Measure" texts with the date of the latest data; a page keeps the one it has.
+        "updateMeasures": [],
+        # [{"field": "Table.Column", "label": "..."}], left to right.
+        "filters": [],
+        "filterWidth": 100, "filterGap": 8,
+    },
+    # In pt; null = leave as it is.
+    "fontSizes": {
+        "pageTitle": 22, "updateText": 10, "filterLabel": 11, "filterValue": 11, "chartTitle": 13,
+        "chartText": 11, "tableText": 11, "cardText": 11, "cardValue": None,
+    },
+    # null = the theme's fonts.
+    "fontFamily": None,
     # Classification hints for names the graph builder cannot guess.
     "factTables": [],
     "dynamicMeasureTables": [],

@@ -55,6 +55,36 @@ Tên đơn vị trong bảng chỉ là ví dụ: ghi đúng đơn vị mà chart
 - Các KPI cùng hàng có cùng kích thước. Bộ lọc nằm cùng một chỗ trên mọi trang.
 - Mỗi trang trả lời một câu hỏi chính; chart quan trọng nhất lớn nhất và nằm phía trên bên trái.
 
+### Thanh tiêu đề
+
+Mọi trang có cùng một thanh tiêu đề, cùng vị trí và kích thước:
+
+```text
+┌────────┬──────────────────────────────┬──────┬──────┬──────┐
+│  Logo  │ Tên trang                    │ Năm  │ Quý  │Tháng │
+│        │ Dữ liệu mới nhất: dd/MM/yyyy │  ▾   │  ▾   │  ▾   │
+└────────┴──────────────────────────────┴──────┴──────┴──────┘
+```
+
+- Tạo và đồng bộ bằng `harness/scripts/sync_layout.py`, cấu hình ở mục `header` trong `harness.json`. Không kéo tay từng trang.
+- Dòng cập nhật lấy ngày cuối của **toàn bộ** dữ liệu: `CALCULATE(MAX(...), REMOVEFILTERS())`. Nếu chỉ bỏ lọc bảng ngày, dòng này đổi theo khách hàng hay sản phẩm đang chọn.
+- Bộ lọc trên thanh đồng bộ lựa chọn giữa các trang (**View > Sync slicers**).
+- Ảnh nền không vẽ sẵn tên trang hay khung chart, để còn đồng bộ được.
+
+### Cỡ chữ và kích thước
+
+- **F1.** Mỗi loại chữ dùng một cỡ trong cả báo cáo, theo bảng dưới (đổi ở mục `fontSizes` trong `harness.json`).
+- **F2.** Cùng một bộ lọc thì cùng vị trí và kích thước trên mọi trang.
+
+| Loại chữ | Cỡ (pt) |
+| --- | --- |
+| Tên trang | 22 |
+| Tên chart | 13 |
+| Nhãn và giá trị bộ lọc, chữ trong chart, chữ trong bảng, chữ phụ trong card | 11 |
+| Dòng cập nhật dữ liệu | 10 |
+
+- Số chính của card không ép về một cỡ: card quan trọng nhất có thể lớn hơn.
+
 ## 4. Khả năng tiếp cận
 
 - **A1.** Mọi chart có văn bản thay thế (**Format > General > Alt text**), một câu nêu chart cho biết điều gì. Người dùng trình đọc màn hình chỉ nghe được phần này.
