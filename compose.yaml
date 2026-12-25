@@ -1,0 +1,8 @@
+# Tests:  docker compose run --rm harness
+# Script: docker compose run --rm -w /work/examples/bao-cao-mau harness python ../../harness/scripts/check_model.py "source/<report>.pbix"
+# A container cannot reach Power BI Desktop: run live commands (--validate-dax, --apply) on Windows.
+services:
+  harness:
+    build: .
+    volumes:
+      - .:/work
