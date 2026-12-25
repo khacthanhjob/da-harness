@@ -40,7 +40,7 @@ from build_measure_graph import (  # noqa: E402
 )
 from extract_model import connect_to_model, extract_full_model  # noqa: E402
 from pbi_mcp_client import PowerBIMCPClient  # noqa: E402
-from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
+from project_config import DEFAULTS, ConfigError, ProjectConfig, load_config  # noqa: E402
 
 console = Console()
 
@@ -94,6 +94,8 @@ def generate_measure_plan(
     origin_folder: Optional[str] = None,
     max_date_measure: Optional[str] = None,
     new_origin_table: Optional[str] = None,
+    colors: Optional[Dict[str, str]] = None,
+    lower_is_better: Set[str] = frozenset(),
 ) -> Dict[str, Any]:
     """
     Build the complete dependency-ordered plan of measures to create/update from an origin measure.
@@ -161,6 +163,8 @@ def generate_measure_plan(
 
     ordered_layers = expand_required_layers(layers, style_cfg)
     period_defs = templates["periods"]
+    colors = {**DEFAULTS["cardColors"], **(colors or {})}
+    up, down = ("bad", "good") if canonical_origin.lower() in lower_is_better else ("good", "bad")
     clean_base = clean_measure_base_name(canonical_origin)
 
     # Generate derived measures per period in strict topological order (layer 1 -> 4)
@@ -178,6 +182,9 @@ def generate_measure_plan(
             "date_col": date_col,
             "origin_format": resolved_fmt,
             "max_date_measure": max_date_measure or "",
+            "up_color": colors[up],
+            "down_color": colors[down],
+            "neutral_color": colors["neutral"],
         }
 
         layer_measure_names: Dict[str, str] = {"origin": canonical_origin}
@@ -189,7 +196,9 @@ def generate_measure_plan(
             ctx[f"{layer_key}_measure"] = m_name
 
             # Choose DAX template
-            if layer_key == "period":
+            if layer_key == "title":
+                dax = p_cfg["titleTemplate"].format(**ctx)
+            elif layer_key == "period":
                 if period == "YoY" and yoy_mode == "maxdate" and p_cfg.get("daxTemplateMaxDate"):
                     template = p_cfg["daxTemplateMaxDate"]
                 else:
@@ -207,7 +216,7 @@ def generate_measure_plan(
             fmt = l_cfg.get("formatString", "").format(**ctx)
             host_table = (
                 label_table
-                if (layer_key == "label" and label_table)
+                if (layer_key in ("label", "title", "color") and label_table)
                 else resolved_table
             )
 
@@ -232,7 +241,8 @@ def generate_measure_plan(
                     "expression": dax,
                     "displayFolder": folder,
                     "formatString": fmt,
-                    "description": f"Auto-generated {layer_key} ({period}) from [{canonical_origin}].",
+                    "description": f"Auto-generated {layer_key} ({period})"
+                    + ("." if layer_key == "title" else f" from [{canonical_origin}]."),
                     "role": l_cfg.get("role", layer_key),
                     "period": period,
                     "layerKey": layer_key,
@@ -517,7 +527,7 @@ def main() -> None:
     parser.add_argument(
         "--layers",
         default="period,diff,diff_pct,label",
-        help="Comma-separated layers: period,diff,diff_pct,label.",
+        help="Comma-separated layers: period,diff,diff_pct,label,title,color.",
     )
     parser.add_argument(
         "--style",
@@ -597,6 +607,8 @@ def main() -> None:
         origin_dax=args.origin_dax,
         origin_folder=args.origin_folder,
         max_date_measure=config["maxDateMeasure"],
+        colors=config["cardColors"],
+        lower_is_better=config.names("lowerIsBetter"),
     )
 
     print_plan_summary(plan)

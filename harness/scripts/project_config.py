@@ -30,6 +30,11 @@ DEFAULTS: Dict[str, Any] = {
     "style": "modern",
     "periods": ["PY", "PM", "PD", "YoY"],
     "yoyMode": "standard",
+    # KPI cards: periods to compare with, and colors of the change label.
+    "cardPeriods": ["PY", "YoY"],
+    "cardColors": {"good": "#1E7B34", "bad": "#C62828", "neutral": "#605E5C"},
+    # Measures where an increase is bad, such as cost.
+    "lowerIsBetter": [],
     # Classification hints for names the graph builder cannot guess.
     "factTables": [],
     "dynamicMeasureTables": [],

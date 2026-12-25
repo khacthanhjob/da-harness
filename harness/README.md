@@ -42,6 +42,7 @@ Found from the current folder upwards. Every setting is optional; command-line f
 | `maxDateMeasure` | `null` | Measure with the last data date; required by `--yoy-mode maxdate` |
 | `style` | `"modern"` | `modern` or `prefix` |
 | `periods` | `["PY", "PM", "PD", "YoY"]` | Periods created by default |
+| `cardPeriods`, `cardColors`, `lowerIsBetter` | `["PY", "YoY"]`, green/red/gray, `[]` | See [KPI Cards](#kpi-cards) |
 | `yoyMode` | `"standard"` | `standard` or `maxdate` |
 | `measureTemplates` | `null` | Own copy of `config/measure_templates.json`, for other naming or DAX |
 | `factTables` | `[]` | Fact tables not named `fact...` |
@@ -96,9 +97,9 @@ python harness\scripts\automate_measures.py `
 | `--origin` | *(required)* | Exact name of an existing origin measure (or new name when paired with `--origin-dax`) |
 | `--origin-dax` | `None` | Create a brand-new origin measure first (Step 0), then derive all variants from it |
 | `--periods` | `periods` in `harness.json` | Comma-separated: `PY`, `PM`, `PD`, `YoY`, `YoY Full`, `YoY ToDate`, `YTD`, `MTD`, `QTD` |
-| `--layers` | `period,diff,diff_pct,label` | Layers to generate (prerequisite layers are auto-included) |
+| `--layers` | `period,diff,diff_pct,label` | Layers to generate (prerequisite layers are auto-included). Also `title`, `color`: see [KPI Cards](#kpi-cards) |
 | `--style` | `modern` | `modern` (`Sum Revenue PY`) or `prefix` (`# PY Sum Revenue`) |
-| `--pct-mode` | `growth` | `growth` = `DIVIDE(this - vs, vs, 0)` (recommended) or `ratio` = `DIVIDE(this, vs, 0)` |
+| `--pct-mode` | `growth` | `growth` = `DIVIDE(this - vs, ABS(vs))` (recommended) or `ratio` = `DIVIDE(this, vs, 0)` |
 | `--yoy-mode` | `standard` | `standard` = `SAMEPERIODLASTYEAR('Date'[Date])` or `maxdate` (only up to the same date last year as `maxDateMeasure`) |
 | `--table` | *(auto)* | Host table for created measures (auto-detected from origin measure) |
 | `--label-table` | *(same as `--table`)* | Optional separate table for Label measures (e.g. `Label`) |
@@ -123,6 +124,35 @@ Each gets its own value, Diff, Diff % and Label measures, so one report can show
 python harness\scripts\extract_model.py --export-tmdl output\tmdl_export
 python harness\scripts\build_measure_graph.py --model-json output\semantic_model.json --out-dir output
 ```
+
+---
+
+## KPI Cards
+
+`build_card.py` creates everything a card needs. For each main measure and each period:
+
+| Group | Layer | Example |
+| --- | --- | --- |
+| Calculation | `period`, `diff`, `diff_pct` | Last year's value, difference, difference % |
+| Display | `title` | `Cùng kỳ đến 11/10/2024:` (one per period, shared by all cards) |
+| Display | `label` | `17% ▲`, or `–` when there is nothing to compare with |
+| Display | `color` | Good, bad or neutral color, always from the same difference as the label |
+
+Create the measures in the open report, then save with Ctrl+S (without `--apply` nothing is written):
+
+```powershell
+python harness\scripts\build_card.py --origin "Sum Revenue=Doanh thu" --origin "Sum Cost=Chi phí" --validate-dax --apply
+```
+
+Then add the card to a page. This needs a `.pbip` project whose report is in PBIR format, closed in Power BI Desktop unless the auto-reload watcher is running:
+
+```powershell
+python harness\scripts\build_card.py --origin "Sum Revenue=Doanh thu" --origin "Sum Cost=Chi phí" --model output\semantic_model.json --report "source\<report>.Report" --page "<page>"
+```
+
+`output\semantic_model.json` is refreshed at the start of every run against Power BI Desktop, so run `extract_model.py` after `--apply`. Set the place with `--x --y --width --height`. Running again for the same measures updates the card and keeps its place.
+
+Settings in `harness.json`: `cardPeriods` (periods on the card), `cardColors` (`good`, `bad`, `neutral`), and `lowerIsBetter` (measures such as cost, where an increase is bad).
 
 ---
 

@@ -3,6 +3,9 @@
   "measureTable": "Measure",
   "maxDateMeasure": "# MaxDate",
   "periods": ["PY", "PM", "PD", "YoY Full", "YoY ToDate"],
+  "cardPeriods": ["YoY ToDate", "YoY Full"],
+  "cardColors": {"good": "#2BA84A", "bad": "#EC242C", "neutral": "#605E5C"},
+  "lowerIsBetter": ["# Sum Cost", "# Sum Value Return"],
   "factTables": ["Sales", "DataPlan"],
   "dynamicMeasureTables": ["Parameter"],
   "helperMeasures": [

@@ -19,6 +19,7 @@
 - Viết hoa chữ đầu câu, không viết tắt nội bộ, dùng thống nhất một thuật ngữ ("cùng kỳ", không lẫn "cùng kì").
 - Chart so với cùng kỳ phải nói rõ loại: "cùng kỳ (trọn kỳ)" dùng measure `YoY Full`, "cùng kỳ đến ngày" dùng `YoY ToDate`. Năm chưa hết thì tăng trưởng dùng `YoY ToDate`.
 - Thẻ KPI phải có nhãn chỉ số, đơn vị và kỳ so sánh.
+- Card có chỉ số con tạo bằng `harness/scripts/build_card.py`. Tiêu đề, nhãn ▲▼ và màu lấy từ measure; không gắn quy tắc màu bằng tay ở từng card.
 
 | Chưa đạt | Đạt |
 | --- | --- |
