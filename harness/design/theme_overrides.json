@@ -1,0 +1,9 @@
+{
+  "visualStyles": {
+    "cardVisual": {
+      "*": {
+        "divider": [{ "$id": "default", "show": false }]
+      }
+    }
+  }
+}

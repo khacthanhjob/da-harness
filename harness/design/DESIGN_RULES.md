@@ -7,6 +7,7 @@
 - Dùng theme `harness/design/themes/thanh-theme.json` (**View > Themes > Browse for themes**).
 - Màu và font lấy từ theme. Không gõ mã màu riêng cho từng visual, trừ màu mang ý nghĩa cố định (tốt/xấu, thương hiệu).
 - Một đối tượng giữ một màu trên mọi trang. Ví dụ "Kế hoạch" không đổi màu giữa hai trang.
+- Card không có đường kẻ (Divider) giữa chỉ số chính và chỉ số con. Theme đã tắt sẵn; không bật lại ở từng card.
 - Không dùng màu làm dấu hiệu duy nhất: tăng/giảm cần thêm dấu +/− hoặc mũi tên.
 
 ## 2. Tên chart
