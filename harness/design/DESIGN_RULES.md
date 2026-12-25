@@ -16,6 +16,7 @@
 - **T3.** Không có hai chart trùng tên trên cùng một trang.
 - **T4.** Không lặp từ liền nhau ("theo theo"). Script không bắt được lỗi chính tả khác, cần đọc lại.
 - Viết hoa chữ đầu câu, không viết tắt nội bộ, dùng thống nhất một thuật ngữ ("cùng kỳ", không lẫn "cùng kì").
+- Chart so với cùng kỳ phải nói rõ loại: "cùng kỳ (trọn kỳ)" dùng measure `YoY Full`, "cùng kỳ đến ngày" dùng `YoY ToDate`. Năm chưa hết thì tăng trưởng dùng `YoY ToDate`.
 - Thẻ KPI phải có nhãn chỉ số, đơn vị và kỳ so sánh.
 
 | Chưa đạt | Đạt |

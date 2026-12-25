@@ -21,7 +21,17 @@
       "label": "Same Period Last Year",
       "daxFunction": "SAMEPERIODLASTYEAR",
       "daxTemplate": "CALCULATE([{origin}], SAMEPERIODLASTYEAR({date_col}))",
-      "daxTemplateMaxDate": "VAR last_date = [{max_date_measure}]\nRETURN\nIF(\n    NOT ISBLANK(last_date),\n    CALCULATE(\n        [{origin}],\n        FILTER(\n            SAMEPERIODLASTYEAR({date_col}),\n            {date_col} <= EDATE(last_date, -12)\n        )\n    )\n)"
+      "daxTemplateMaxDate": "VAR last_date = CALCULATE([{max_date_measure}], REMOVEFILTERS())\nRETURN\nIF(\n    NOT ISBLANK(last_date),\n    CALCULATE(\n        [{origin}],\n        FILTER(\n            SAMEPERIODLASTYEAR({date_col}),\n            {date_col} <= EDATE(last_date, -12)\n        )\n    )\n)"
+    },
+    "YoY Full": {
+      "label": "Same Period Last Year, whole period",
+      "daxFunction": "SAMEPERIODLASTYEAR",
+      "daxTemplate": "CALCULATE([{origin}], SAMEPERIODLASTYEAR({date_col}))"
+    },
+    "YoY ToDate": {
+      "label": "Same Period Last Year, up to the same date as the latest data",
+      "daxFunction": "SAMEPERIODLASTYEAR",
+      "daxTemplate": "VAR last_date = CALCULATE([{max_date_measure}], REMOVEFILTERS())\nRETURN\nIF(\n    NOT ISBLANK(last_date),\n    CALCULATE(\n        [{origin}],\n        FILTER(\n            SAMEPERIODLASTYEAR({date_col}),\n            {date_col} <= EDATE(last_date, -12)\n        )\n    )\n)"
     },
     "YTD": {
       "label": "Year to Date",

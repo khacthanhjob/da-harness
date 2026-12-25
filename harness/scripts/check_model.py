@@ -33,6 +33,8 @@ Finding = Tuple[str, str, str, List[str]]
 RE_TOKEN = re.compile(
     r"""(?P<text>"(?:[^"]|"")*")|(?P<name>'[^']*'|\[[^\]]*\])|(?P<comment>/\*.*?\*/|(?://|--)[^\r\n]*)""", re.DOTALL
 )
+# Names that say which kind of same period they are.
+RE_KIND_IN_NAME = re.compile(r"YoY (?:Full|ToDate)\b", re.IGNORECASE)
 # A date column compared with a last date, inside FILTER or as its own CALCULATE filter.
 RE_CUT_YEAR = re.compile(r"\]\s*<=?")
 
@@ -125,10 +127,13 @@ def check_model(model: Dict[str, Any], report: Optional[ReportRefs], today: date
     add(WARN, "M5", "lùi 365 ngày để lấy cùng kỳ: sai khi có năm nhuận, nên dùng EDATE(ngày, -12)",
         [n for n, c in codes.items() if re.search(r"-\s*365\b", c) and not dead[n]])
 
-    yearly = [n for n, c in codes.items() if re.search(r"SAMEPERIODLASTYEAR", c, re.IGNORECASE)]
+    yearly = [
+        n for n, c in codes.items()
+        if re.search(r"SAMEPERIODLASTYEAR", c, re.IGNORECASE) and not RE_KIND_IN_NAME.search(n)
+    ]
     cut = [n for n in yearly if RE_CUT_YEAR.search(codes[n])]
     if cut and len(cut) < len(yearly):
-        add(WARN, "M6", "cùng kỳ tính theo hai cách trong một model", [
+        add(WARN, "M6", "cùng kỳ tính theo hai cách mà tên không phân biệt (nên tách thành YoY Full và YoY ToDate)", [
             "cắt đến ngày tương ứng: " + ", ".join(cut),
             "không cắt: " + ", ".join(n for n in yearly if n not in cut),
         ])

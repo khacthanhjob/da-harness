@@ -58,8 +58,22 @@ class PlanTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             plan(yoy_mode="maxdate")
         dax = plan(yoy_mode="maxdate", max_date_measure="Last Date")[0]["expression"]
-        self.assertIn("VAR last_date = [Last Date]", dax)
+        self.assertIn("VAR last_date = CALCULATE([Last Date], REMOVEFILTERS())", dax)
         self.assertIn("<= EDATE(last_date, -12)", dax)
+
+
+    def test_two_kinds_of_same_period_get_separate_measures(self):
+        both = plan(
+            periods=["YoY Full", "YoY ToDate"], layers=["period", "diff", "diff_pct", "label"],
+            max_date_measure="Last Date",
+        )
+        self.assertEqual(len({m["name"] for m in both}), 8)
+        dax = {m["name"]: m["expression"] for m in both}
+        self.assertNotIn("Last Date", dax["Revenue YoY Full"])
+        self.assertIn("EDATE(last_date, -12)", dax["Revenue YoY ToDate"])
+        self.assertIn("[Revenue YoY ToDate]", dax["Revenue Diff % YoY ToDate"])
+        with self.assertRaises(ValueError):
+            plan(periods=["YoY ToDate"])
 
 
 class InstanceTest(unittest.TestCase):

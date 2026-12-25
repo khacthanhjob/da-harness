@@ -41,6 +41,7 @@ Found from the current folder upwards. Every setting is optional; command-line f
 | `dateColumn` | `null` | e.g. `'Date'[Date]`; detected from the model if `null` |
 | `maxDateMeasure` | `null` | Measure with the last data date; required by `--yoy-mode maxdate` |
 | `style` | `"modern"` | `modern` or `prefix` |
+| `periods` | `["PY", "PM", "PD", "YoY"]` | Periods created by default |
 | `yoyMode` | `"standard"` | `standard` or `maxdate` |
 | `measureTemplates` | `null` | Own copy of `config/measure_templates.json`, for other naming or DAX |
 | `factTables` | `[]` | Fact tables not named `fact...` |
@@ -94,7 +95,7 @@ python harness\scripts\automate_measures.py `
 | --- | --- | --- |
 | `--origin` | *(required)* | Exact name of an existing origin measure (or new name when paired with `--origin-dax`) |
 | `--origin-dax` | `None` | Create a brand-new origin measure first (Step 0), then derive all variants from it |
-| `--periods` | `PY,PM,PD,YoY` | Comma-separated periods: `PY`, `PM`, `PD`, `YoY`, `YTD`, `MTD`, `QTD` |
+| `--periods` | `periods` in `harness.json` | Comma-separated: `PY`, `PM`, `PD`, `YoY`, `YoY Full`, `YoY ToDate`, `YTD`, `MTD`, `QTD` |
 | `--layers` | `period,diff,diff_pct,label` | Layers to generate (prerequisite layers are auto-included) |
 | `--style` | `modern` | `modern` (`Sum Revenue PY`) or `prefix` (`# PY Sum Revenue`) |
 | `--pct-mode` | `growth` | `growth` = `DIVIDE(this - vs, vs, 0)` (recommended) or `ratio` = `DIVIDE(this, vs, 0)` |
@@ -104,6 +105,17 @@ python harness\scripts\automate_measures.py `
 | `--overwrite` | `False` | Update existing derived measures instead of skipping them |
 | `--validate-dax` | `False` | Validate all generated DAX against live Power BI Desktop via MCP |
 | `--apply` | `False` | Execute transactional `Create`/`Update` in Power BI Desktop (omit for safe dry-run) |
+
+### Two kinds of year-over-year
+
+| Period | Last year's value | Use it for |
+| --- | --- | --- |
+| `YoY Full` | The whole selected period | Finished periods, or how much of last year's total has been reached |
+| `YoY ToDate` | Only up to the same date as the latest data | Growth while the current period is still running |
+
+Each gets its own value, Diff, Diff % and Label measures, so one report can show both. `YoY ToDate` needs `maxDateMeasure`. It uses the latest date in the whole model, not the last sale of the selected customer or product: otherwise a customer who stopped buying would be compared with only part of last year.
+
+`YoY` keeps the older single name, calculated according to `yoyMode`.
 
 ### 5. Re-extract Model & Rebuild Full Interactive Graph
 

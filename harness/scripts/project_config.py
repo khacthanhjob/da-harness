@@ -28,6 +28,7 @@ DEFAULTS: Dict[str, Any] = {
     # Measure returning the last date with data; needed by --yoy-mode maxdate.
     "maxDateMeasure": None,
     "style": "modern",
+    "periods": ["PY", "PM", "PD", "YoY"],
     "yoyMode": "standard",
     # Classification hints for names the graph builder cannot guess.
     "factTables": [],

@@ -191,11 +191,12 @@ def generate_measure_plan(
             # Choose DAX template
             if layer_key == "period":
                 if period == "YoY" and yoy_mode == "maxdate" and p_cfg.get("daxTemplateMaxDate"):
-                    if not max_date_measure:
-                        raise ValueError("Set maxDateMeasure in harness.json to use --yoy-mode maxdate.")
-                    dax = p_cfg["daxTemplateMaxDate"].format(**ctx)
+                    template = p_cfg["daxTemplateMaxDate"]
                 else:
-                    dax = p_cfg["daxTemplate"].format(**ctx)
+                    template = p_cfg["daxTemplate"]
+                if "{max_date_measure}" in template and not max_date_measure:
+                    raise ValueError(f"Set maxDateMeasure in harness.json to create period '{period}' up to a date.")
+                dax = template.format(**ctx)
             elif layer_key == "diff_pct":
                 tpl_key = "daxTemplateRatio" if pct_mode == "ratio" else "daxTemplateGrowth"
                 dax = l_cfg[tpl_key].format(**ctx)
@@ -510,8 +511,8 @@ def main() -> None:
     parser.add_argument("--origin-folder", default="Sum")
     parser.add_argument(
         "--periods",
-        default="PY,PM,PD,YoY",
-        help="Comma-separated periods to generate (e.g. PY,PM,PD,YoY,YTD,MTD,QTD).",
+        default=",".join(config["periods"]),
+        help="Comma-separated periods: PY, PM, PD, YoY, 'YoY Full', 'YoY ToDate', YTD, MTD, QTD.",
     )
     parser.add_argument(
         "--layers",

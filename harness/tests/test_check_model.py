@@ -54,6 +54,8 @@ class CheckModelTest(unittest.TestCase):
         own_filter = "CALCULATE([x], SAMEPERIODLASTYEAR(D[d]), D[d] < [m])"
         self.assertEqual(codes(model(A=whole, B=in_filter)), ["M6"])
         self.assertEqual(codes(model(A=own_filter, B=in_filter)), [])
+        named = model(**{"Revenue YoY Full": whole, "Revenue YoY ToDate": in_filter})
+        self.assertEqual(codes(named), [])
 
     def test_unused_follows_measures_calculated_tables_and_bookmarks(self):
         field_parameter = {"name": "P", "partitionDetails": [

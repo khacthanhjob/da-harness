@@ -2,6 +2,7 @@
   "reportName": "Báo cáo bán hàng",
   "measureTable": "Measure",
   "maxDateMeasure": "# MaxDate",
+  "periods": ["PY", "PM", "PD", "YoY Full", "YoY ToDate"],
   "factTables": ["Sales", "DataPlan"],
   "dynamicMeasureTables": ["Parameter"],
   "helperMeasures": [
