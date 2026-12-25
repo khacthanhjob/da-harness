@@ -2,8 +2,10 @@
 
 Uses the reusable harness in `harness/` (see `harness/README.md`). Project settings are in `harness.json`.
 
-- Before creating or changing report pages or visuals, read `harness/design/DESIGN_RULES.md` and follow it. Chart titles are in Vietnamese, complete and self-explanatory.
-- Use the theme `harness/design/themes/thanh-theme.json`. If the file is missing, ask for it; do not invent a replacement.
+- The harness says how to build, the user says what to show. Do not add metrics, comparison periods, targets or conclusions the user has not asked for: ask. Examples in the harness docs are not suggestions.
+- If a choice needed for the task is empty in `harness.json` (`periods`, `cardPeriods`, `language`, `lowerIsBetter`...), ask and record the answer there.
+- Before creating or changing report pages or visuals, read `harness/design/DESIGN_RULES.md`, then the file named by `designRules` if set; that file wins. Chart titles are complete, self-explanatory and in `language`.
+- Use the theme named by `theme`. If it is not set, keep the report's own theme. If the file is missing, ask for it; do not invent a replacement.
 - KPI cards: use `python harness/scripts/build_card.py` for the sub-measures (calculation, title, label, color) and the visual. Do not write them by hand.
 - Page header, font sizes and visual sizes: use `python harness/scripts/sync_layout.py <Name.Report>` (preview first, then `--apply`). Do not place them by hand.
 - After changing a report, run `python harness/scripts/check_report_design.py <.pbix or .Report>` and fix every `LỖI`.

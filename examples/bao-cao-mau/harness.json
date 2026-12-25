@@ -1,5 +1,9 @@
 {
   "reportName": "Báo cáo bán hàng",
+  "language": "vi",
+  "theme": "design/thanh-theme.json",
+  "themeOverrides": "design/theme_overrides.json",
+  "designRules": "design/DESIGN_RULES.md",
   "measureTable": "Measure",
   "maxDateMeasure": "# MaxDate",
   "periods": ["PY", "PM", "PD", "YoY Full", "YoY ToDate"],
@@ -31,5 +35,9 @@
     "Min Sales Date",
     "IsNewCustomer",
     "_Menu Sort Value"
-  ]
+  ],
+  "measureRoles": {
+    "Sum Net Revenue Planning vs Actual": "diff",
+    "# Contribution in Sum Revenue of Traditional Channel": "ratio"
+  }
 }

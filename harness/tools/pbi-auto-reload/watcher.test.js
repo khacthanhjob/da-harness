@@ -37,7 +37,7 @@ test("reloads the report once, after files settle", async () => {
 
 test("reloads the model too when TMDL changes", async () => {
   const w = create();
-  write(modelDir, "Sales.tmdl", "table Sales");
+  write(modelDir, "TableA.tmdl", "table TableA");
   await w.tick();
   await w.tick();
   assert.deepEqual(session.reloads, [true]);

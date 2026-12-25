@@ -1,8 +1,8 @@
-"""Apply design/theme_overrides.json to a Power BI theme; every other setting is kept.
+"""Apply the project's theme overrides to a Power BI theme; every other setting is kept.
 
 Usage: python harness/scripts/apply_theme_overrides.py <theme.json> [--output <file.json>]
-Default output: harness/design/themes/<same file name>. The input is not changed,
-unless it is that same file.
+Settings in harness.json: themeOverrides (the changes) and theme (default output).
+The input is not changed, unless it is that same file.
 """
 from __future__ import annotations
 
@@ -12,7 +12,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-DESIGN_DIR = Path(__file__).resolve().parent.parent / "design"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from project_config import load_config  # noqa: E402
 
 
 def merge(base: Any, override: Any) -> Any:
@@ -35,16 +36,22 @@ def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
         sys.stderr.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(description="Apply the harness's theme overrides to a Power BI theme.")
+    parser = argparse.ArgumentParser(description="Apply the project's theme overrides to a Power BI theme.")
     parser.add_argument("theme", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     try:
+        config = load_config()
+        if not config["themeOverrides"]:
+            raise ValueError("chưa khai báo themeOverrides trong harness.json")
+        if not (args.output or config["theme"]):
+            raise ValueError("chưa khai báo theme trong harness.json; thêm mục này hoặc dùng --output")
         theme = json.loads(args.theme.read_text(encoding="utf-8-sig"))
         if not isinstance(theme, dict) or "name" not in theme:
             raise ValueError('không phải file theme Power BI (thiếu "name")')
-        overrides = json.loads((DESIGN_DIR / "theme_overrides.json").read_text(encoding="utf-8"))
-        output = args.output or DESIGN_DIR / "themes" / args.theme.name
+        overrides = json.loads((config.root / config["themeOverrides"]).read_text(encoding="utf-8-sig"))
+        output = args.output or config.root / config["theme"]
+        output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(merge(theme, overrides), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     except (OSError, ValueError) as error:
         print(f"Không áp dụng được cho {args.theme}: {error}", file=sys.stderr)

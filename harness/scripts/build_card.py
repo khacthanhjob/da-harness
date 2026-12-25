@@ -2,16 +2,16 @@
 
 For every main measure and every period, creates
   calculation: compared value, difference, difference %
-  display:     title ("Cùng kỳ đến 11/10/2024:"), label ("17% ▲"), color of the label
+  display:     title of the period, label ("17% ▲"), color of the label
 
 1. Preview, then create the measures in the open report (save with Ctrl+S afterwards):
-     python harness/scripts/build_card.py --origin "Sum Revenue=Doanh thu" --origin "Sum Cost=Chi phí"
+     python harness/scripts/build_card.py --origin "Measure A=Label A" --origin "Measure B=Label B"
      ... --validate-dax            check the DAX, write nothing
      ... --validate-dax --apply    create the measures
 2. Add the card to a page of a .pbip report (PBIR format):
      ... --report "source/<Name>.Report" --page "<page>"
 
-Defaults come from harness.json: cardPeriods, cardColors, lowerIsBetter.
+Settings in harness.json: cardPeriods and language (required), cardColors, lowerIsBetter.
 """
 from __future__ import annotations
 
@@ -51,6 +51,7 @@ def plan_cards(
             style=config["style"], label_table=config["labelTable"], date_col=config["dateColumn"],
             yoy_mode=config["yoyMode"], max_date_measure=config["maxDateMeasure"], overwrite=overwrite,
             colors=config["cardColors"], lower_is_better=config.names("lowerIsBetter"),
+            language=config["language"],
         )
         for measure in plan["measures"]:
             measures.setdefault(measure["name"].lower(), measure)

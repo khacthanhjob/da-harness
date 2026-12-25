@@ -1,56 +1,57 @@
 # Quy tắc thiết kế báo cáo Power BI
 
-Áp dụng cho mọi trang tạo mới hoặc chỉnh sửa. Mục có mã (T1, L1...) được `harness/scripts/check_report_design.py` kiểm tra tự động; các mục còn lại phải tự xem.
+Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung. Mục có mã (T1, L1...) được `harness/scripts/check_report_design.py` kiểm tra tự động; các mục còn lại phải tự xem.
+
+## 0. Nội dung do project quyết định
+
+- Không tự thêm chỉ số, kỳ so sánh, mục tiêu, ngưỡng tốt/xấu hay kết luận mà người dùng chưa nêu. Thiếu thì hỏi.
+- Chỉ dùng measure có trong model hoặc được người dùng yêu cầu tạo. Ví dụ trong tài liệu harness không phải là gợi ý chỉ số.
+- Lựa chọn riêng nằm trong `harness.json` của project: `theme`, `language`, `periods`, `cardPeriods`, `lowerIsBetter`... Quy tắc riêng viết trong file mà `designRules` trỏ tới; khi khác file này thì theo file riêng.
 
 ## 1. Theme
 
-- Dùng theme `harness/design/themes/thanh-theme.json` (**View > Themes > Browse for themes**).
+- Dùng theme khai báo ở `theme`. Không khai báo thì giữ theme báo cáo đang có; không tự đặt theme mới.
 - Màu và font lấy từ theme. Không gõ mã màu riêng cho từng visual, trừ màu mang ý nghĩa cố định (tốt/xấu, thương hiệu).
-- Một đối tượng giữ một màu trên mọi trang. Ví dụ "Kế hoạch" không đổi màu giữa hai trang.
-- Card không có đường kẻ (Divider) giữa chỉ số chính và chỉ số con. Theme đã tắt sẵn; không bật lại ở từng card.
+- Một đối tượng giữ một màu trên mọi trang.
 - Không dùng màu làm dấu hiệu duy nhất: tăng/giảm cần thêm dấu +/− hoặc mũi tên.
 
 ## 2. Tên chart
 
 - **T1.** Mọi chart, bảng và bản đồ phải bật tiêu đề và tự đặt tên. Không để trống, không dùng tên Power BI tự sinh.
-- **T2.** Tên phải đủ để hiểu khi chụp riêng chart đó gửi đi: **[Chỉ số] theo [chiều phân tích] [phạm vi/so sánh] (đơn vị)**. Script nhắc khi tên ngắn hơn 4 từ.
+- **T2.** Tên phải đủ để hiểu khi chụp riêng chart đó gửi đi: **[Chỉ số] theo [chiều phân tích] [phạm vi/so sánh] (đơn vị)**. Script nhắc khi tên ngắn hơn 4 từ (đổi ở `minTitleWords`).
 - **T3.** Không có hai chart trùng tên trên cùng một trang.
 - **T4.** Không lặp từ liền nhau ("theo theo"). Script không bắt được lỗi chính tả khác, cần đọc lại.
-- Viết hoa chữ đầu câu, không viết tắt nội bộ, dùng thống nhất một thuật ngữ ("cùng kỳ", không lẫn "cùng kì").
-- Chart so với cùng kỳ phải nói rõ loại: "cùng kỳ (trọn kỳ)" dùng measure `YoY Full`, "cùng kỳ đến ngày" dùng `YoY ToDate`. Năm chưa hết thì tăng trưởng dùng `YoY ToDate`.
-- Thẻ KPI phải có nhãn chỉ số, đơn vị và kỳ so sánh.
+- Viết bằng ngôn ngữ ở mục `language`. Viết hoa chữ đầu câu, không viết tắt nội bộ, dùng thống nhất một thuật ngữ.
+- Chart có so sánh phải nói rõ so với kỳ nào, trọn kỳ hay chỉ đến ngày có dữ liệu.
+- Thẻ KPI phải có nhãn chỉ số, đơn vị và kỳ so sánh (nếu có so sánh).
 - Card có chỉ số con tạo bằng `harness/scripts/build_card.py`. Tiêu đề, nhãn ▲▼ và màu lấy từ measure; không gắn quy tắc màu bằng tay ở từng card.
 
 | Chưa đạt | Đạt |
 | --- | --- |
-| Tỉnh | Doanh thu thuần theo tỉnh (triệu đồng) |
-| Ngành | Tỷ trọng doanh thu theo ngành (%) |
-| Nhóm hàng | Doanh thu theo nhóm hàng (triệu đồng) |
-| Dòng tiền thuần | Dòng tiền thuần theo tháng (tỷ đồng) |
-| Doanh thu Hiện tại so với Cùng kì | Doanh thu theo tháng, năm nay so với cùng kỳ (tỷ đồng) |
-
-Tên đơn vị trong bảng chỉ là ví dụ: ghi đúng đơn vị mà chart đang hiển thị.
+| [Chiều] | [Chỉ số] theo [chiều] ([đơn vị]) |
+| [Chỉ số] | [Chỉ số] theo [mốc thời gian] ([đơn vị]) |
+| [Chỉ số] so sánh | [Chỉ số] theo [mốc thời gian], [kỳ này] so với [kỳ so sánh] ([đơn vị]) |
 
 ## 3. Bố cục
 
-Đọc từ trên xuống, từ tổng quan đến chi tiết:
+Đọc từ trên xuống, từ tổng quan đến chi tiết. Vùng nào không phục vụ câu hỏi của trang thì bỏ, không thêm nội dung cho đủ khung:
 
 ```text
 ┌──────────────────────────────────────────────┐
-│ Tên trang                 Bộ lọc: kỳ, khu vực │
-├──────────┬──────────┬──────────┬─────────────┤
-│ KPI 1    │ KPI 2    │ KPI 3    │ KPI 4       │  Đang ở đâu?
-├──────────┴──────────┴────┬─────┴─────────────┤
-│ Xu hướng theo thời gian  │ So sánh theo nhóm │  Vì sao?
-├──────────────────────────┴───────────────────┤
-│ Bảng chi tiết                                │  Cụ thể là gì?
+│ Tên trang                             Bộ lọc │
+├──────────────────────────────────────────────┤
+│ Tổng quan                                    │  Câu trả lời chính
+├──────────────────────────────────────────────┤
+│ Phân tích                                    │  Vì sao?
+├──────────────────────────────────────────────┤
+│ Chi tiết                                     │  Cụ thể là gì?
 └──────────────────────────────────────────────┘
 ```
 
 - **L1.** Không visual nào tràn ra ngoài trang.
 - **L2.** Các chart không đè lên nhau. Trường hợp cố ý chuyển qua lại bằng bookmark thì bỏ qua cảnh báo.
 - **L3.** Mép trái và mép trên phải thẳng hàng. Lệch 1–4 px là lỗi căn, không phải chủ ý.
-- **L4.** Tối đa 8 chart, bảng, bản đồ mỗi trang. Nhiều hơn thì tách trang hoặc dùng drill-through.
+- **L4.** Tối đa 8 chart, bảng, bản đồ mỗi trang (đổi ở `maxChartsPerPage`). Nhiều hơn thì tách trang hoặc dùng drill-through.
 - Lề trang 24 px, khoảng cách giữa các visual 16 px, cỡ trang giống nhau trong cả báo cáo (mặc định 1600 × 900).
 - Các KPI cùng hàng có cùng kích thước. Bộ lọc nằm cùng một chỗ trên mọi trang.
 - Mỗi trang trả lời một câu hỏi chính; chart quan trọng nhất lớn nhất và nằm phía trên bên trái.
@@ -61,13 +62,13 @@ Mọi trang có cùng một thanh tiêu đề, cùng vị trí và kích thướ
 
 ```text
 ┌────────┬──────────────────────────────┬──────┬──────┬──────┐
-│  Logo  │ Tên trang                    │ Năm  │ Quý  │Tháng │
+│  Logo  │ Tên trang                    │ Lọc 1│ Lọc 2│ Lọc 3│
 │        │ Dữ liệu mới nhất: dd/MM/yyyy │  ▾   │  ▾   │  ▾   │
 └────────┴──────────────────────────────┴──────┴──────┴──────┘
 ```
 
 - Tạo và đồng bộ bằng `harness/scripts/sync_layout.py`, cấu hình ở mục `header` trong `harness.json`. Không kéo tay từng trang.
-- Dòng cập nhật lấy ngày cuối của **toàn bộ** dữ liệu: `CALCULATE(MAX(...), REMOVEFILTERS())`. Nếu chỉ bỏ lọc bảng ngày, dòng này đổi theo khách hàng hay sản phẩm đang chọn.
+- Dòng cập nhật lấy ngày cuối của **toàn bộ** dữ liệu: `CALCULATE(MAX(...), REMOVEFILTERS())`. Nếu chỉ bỏ lọc bảng ngày, dòng này đổi theo các bộ lọc khác đang chọn.
 - Bộ lọc trên thanh đồng bộ lựa chọn giữa các trang (**View > Sync slicers**).
 - Ảnh nền không vẽ sẵn tên trang hay khung chart, để còn đồng bộ được.
 

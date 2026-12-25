@@ -1,6 +1,6 @@
 # Power BI Harness
 
-Reusable tools for Power BI projects, built on **[microsoft/powerbi-modeling-mcp](https://github.com/microsoft/powerbi-modeling-mcp)** (`v1.0.1`). This folder contains nothing about a particular report: project settings live in `harness.json`, outside it.
+Reusable tools for Power BI projects, built on **[microsoft/powerbi-modeling-mcp](https://github.com/microsoft/powerbi-modeling-mcp)** (`v1.0.1`). It automates *how* a dashboard is built; *what* it shows is up to each project. This folder contains no metrics, business terms or design direction: those choices live in `harness.json`, outside it.
 
 ## Add It to a Project
 
@@ -41,14 +41,20 @@ Found from the current folder upwards. Every setting is optional; command-line f
 | `dateColumn` | `null` | e.g. `'Date'[Date]`; detected from the model if `null` |
 | `maxDateMeasure` | `null` | Measure with the last data date; required by `--yoy-mode maxdate` |
 | `style` | `"modern"` | `modern` or `prefix` |
-| `periods` | `["PY", "PM", "PD", "YoY"]` | Periods created by default |
-| `cardPeriods`, `cardColors`, `lowerIsBetter` | `["PY", "YoY"]`, green/red/gray, `[]` | See [KPI Cards](#kpi-cards) |
+| `periods` | `[]` | Comparison periods for derived measures. Nothing is assumed: choose them here or with `--periods` |
+| `language` | `null` | `vi` or `en`: chart titles and generated card titles. Required for KPI cards |
+| `theme` | `null` | Theme file of the project. `null` = keep the theme of the report |
+| `themeOverrides` | `null` | JSON with changes that `apply_theme_overrides.py` merges into a theme |
+| `designRules` | `null` | The project's own design rules, added to `design/DESIGN_RULES.md` |
+| `maxChartsPerPage`, `minTitleWords` | `8`, `4` | Limits of the design checker |
+| `cardPeriods`, `cardColors`, `lowerIsBetter` | `[]`, green/red/gray, `[]` | See [KPI Cards](#kpi-cards) |
 | `header`, `fontSizes`, `fontFamily` | See `scripts/project_config.py` | See [Header, Font Sizes and Visual Sizes](#header-font-sizes-and-visual-sizes) |
 | `yoyMode` | `"standard"` | `standard` or `maxdate` |
 | `measureTemplates` | `null` | Own copy of `config/measure_templates.json`, for other naming or DAX |
 | `factTables` | `[]` | Fact tables not named `fact...` |
 | `dynamicMeasureTables` | `[]` | Tables whose measures are all switch/parameter measures |
 | `helperMeasures` | `[]` | Technical measures, not KPIs |
+| `measureRoles` | `{}` | `{"<measure>": "<role>"}` for measures the graph classifies wrongly. Roles are otherwise read from the formula and format: `origin`, `period_shift`, `diff`, `diff_pct`, `label`, `ratio`, `dynamic`, `helper`, `derived` |
 
 ---
 
@@ -58,7 +64,7 @@ Found from the current folder upwards. Every setting is optional; command-line f
 
 ### 1. List Origin Measures & Coverage Matrix
 
-See every origin measure in the model and which derived layers (`PY`, `PM`, `PD`, `YoY`, `Diff`, `Diff%`, `Label`) already exist:
+See every origin measure in the model and which periods and layers (`Diff`, `Diff%`, `Label`) already exist:
 
 ```powershell
 python harness\scripts\automate_measures.py --list-origins
@@ -70,7 +76,7 @@ Generates the interactive **Measure Creation Graph** (`output/creation_graph_<or
 
 ```powershell
 python harness\scripts\automate_measures.py `
-  --origin "# Sum Revenue" `
+  --origin "Measure A" `
   --periods "PY,PM,PD,YoY" `
   --style modern `
   --validate-dax
@@ -82,7 +88,7 @@ Once you've reviewed the creation graph and DAX validation, pass `--apply` to cr
 
 ```powershell
 python harness\scripts\automate_measures.py `
-  --origin "# Sum Revenue" `
+  --origin "Measure A" `
   --periods "PY,PM,PD,YoY" `
   --style modern `
   --validate-dax `
@@ -97,9 +103,9 @@ python harness\scripts\automate_measures.py `
 | --- | --- | --- |
 | `--origin` | *(required)* | Exact name of an existing origin measure (or new name when paired with `--origin-dax`) |
 | `--origin-dax` | `None` | Create a brand-new origin measure first (Step 0), then derive all variants from it |
-| `--periods` | `periods` in `harness.json` | Comma-separated: `PY`, `PM`, `PD`, `YoY`, `YoY Full`, `YoY ToDate`, `YTD`, `MTD`, `QTD` |
+| `--periods` | `periods` in `harness.json`; required if empty | Comma-separated: `PY`, `PM`, `PD`, `YoY`, `YoY Full`, `YoY ToDate`, `YTD`, `MTD`, `QTD` |
 | `--layers` | `period,diff,diff_pct,label` | Layers to generate (prerequisite layers are auto-included). Also `title`, `color`: see [KPI Cards](#kpi-cards) |
-| `--style` | `modern` | `modern` (`Sum Revenue PY`) or `prefix` (`# PY Sum Revenue`) |
+| `--style` | `modern` | `modern` (`Measure A PY`) or `prefix` (`# PY Measure A`) |
 | `--pct-mode` | `growth` | `growth` = `DIVIDE(this - vs, ABS(vs))` (recommended) or `ratio` = `DIVIDE(this, vs, 0)` |
 | `--yoy-mode` | `standard` | `standard` = `SAMEPERIODLASTYEAR('Date'[Date])` or `maxdate` (only up to the same date last year as `maxDateMeasure`) |
 | `--table` | *(auto)* | Host table for created measures (auto-detected from origin measure) |
@@ -115,7 +121,7 @@ python harness\scripts\automate_measures.py `
 | `YoY Full` | The whole selected period | Finished periods, or how much of last year's total has been reached |
 | `YoY ToDate` | Only up to the same date as the latest data | Growth while the current period is still running |
 
-Each gets its own value, Diff, Diff % and Label measures, so one report can show both. `YoY ToDate` needs `maxDateMeasure`. It uses the latest date in the whole model, not the last sale of the selected customer or product: otherwise a customer who stopped buying would be compared with only part of last year.
+Each gets its own value, Diff, Diff % and Label measures, so one report can show both. `YoY ToDate` needs `maxDateMeasure`. It uses the latest date in the whole model, not the last record of the current filter selection: otherwise an item without recent data would be compared with only part of last year.
 
 `YoY` keeps the older single name, calculated according to `yoyMode`.
 
@@ -142,18 +148,18 @@ python harness\scripts\build_measure_graph.py --model-json output\semantic_model
 Create the measures in the open report, then save with Ctrl+S (without `--apply` nothing is written):
 
 ```powershell
-python harness\scripts\build_card.py --origin "Sum Revenue=Doanh thu" --origin "Sum Cost=Chi phí" --validate-dax --apply
+python harness\scripts\build_card.py --origin "Measure A=Label A" --origin "Measure B=Label B" --validate-dax --apply
 ```
 
 Then add the card to a page. This needs a `.pbip` project whose report is in PBIR format, closed in Power BI Desktop unless the auto-reload watcher is running:
 
 ```powershell
-python harness\scripts\build_card.py --origin "Sum Revenue=Doanh thu" --origin "Sum Cost=Chi phí" --model output\semantic_model.json --report "source\<report>.Report" --page "<page>"
+python harness\scripts\build_card.py --origin "Measure A=Label A" --origin "Measure B=Label B" --model output\semantic_model.json --report "source\<report>.Report" --page "<page>"
 ```
 
 `output\semantic_model.json` is refreshed at the start of every run against Power BI Desktop, so run `extract_model.py` after `--apply`. Set the place with `--x --y --width --height`. Running again for the same measures updates the card and keeps its place.
 
-Settings in `harness.json`: `cardPeriods` (periods on the card), `cardColors` (`good`, `bad`, `neutral`), and `lowerIsBetter` (measures such as cost, where an increase is bad).
+Settings in `harness.json`: `cardPeriods` (periods on the card), `cardColors` (`good`, `bad`, `neutral`), and `lowerIsBetter` (measures where an increase is bad).
 
 ---
 
@@ -179,11 +185,11 @@ Pages narrower than 800 px and hidden pages get no header. A page is also left w
 "header": {
   "x": 220, "y": 0, "width": 1360, "height": 76,
   "logo": {"path": "assets/logo.png", "x": 24, "y": 8, "width": 160, "height": 60},
-  "updateMeasures": ["Label.Data Updated"],
-  "filters": [{"field": "Date.Year", "label": "Năm"}, {"field": "Date.Month", "label": "Tháng"}]
+  "updateMeasures": ["<Table>.<Measure>"],
+  "filters": [{"field": "<Table>.<Column>", "label": "<label>"}]
 },
 "fontSizes": {"chartTitle": 13},
-"fontFamily": "Calibri"
+"fontFamily": "<font>"
 ```
 
 Leave `logo` out when the page background already contains it. All settings and defaults are in `scripts/project_config.py`.
@@ -192,7 +198,7 @@ Leave `logo` out when the page background already contains it. All settings and 
 
 ## Report Design Rules
 
-[`design/DESIGN_RULES.md`](design/DESIGN_RULES.md) covers theme, chart titles, layout and chart choice. Check a `.pbix` or a PBIR `.Report` folder against it (Python only, Power BI Desktop not needed):
+[`design/DESIGN_RULES.md`](design/DESIGN_RULES.md) covers how to present: theme, chart titles, layout and chart choice. Add the project's own rules in the file named by `designRules`; they win. Check a `.pbix` or a PBIR `.Report` folder against it (Python only, Power BI Desktop not needed):
 
 ```powershell
 python harness\scripts\check_report_design.py "source\<report>.pbix"
@@ -257,7 +263,7 @@ Install once, open the `.pbip` in Power BI Desktop, then start the watcher **bef
 
 ```powershell
 npm install --prefix harness\tools\pbi-auto-reload
-node harness\tools\pbi-auto-reload\index.js "D:\path\to\Sales.Report"
+node harness\tools\pbi-auto-reload\index.js "D:\path\to\<report>.Report"
 ```
 
 - A reload discards unsaved changes in Desktop, so the watcher does not reload while Desktop reports any. Measures created over a live connection count until you press Ctrl+S.

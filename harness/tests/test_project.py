@@ -13,16 +13,16 @@ from init_project import install  # noqa: E402
 from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
 
 MODEL = {
-    "tables": [{"name": "Orders", "columnCount": 5}, {"name": "KPI", "columnCount": 1}],
-    "columns": [{"tableName": "Orders", "name": "Amount"}],
-    "measures": [{"name": "Revenue", "tableName": "KPI", "expression": "SUM(Orders[Amount])"}],
+    "tables": [{"name": "TableA", "columnCount": 5}, {"name": "KPI", "columnCount": 1}],
+    "columns": [{"tableName": "TableA", "name": "Amount"}],
+    "measures": [{"name": "Metric A", "tableName": "KPI", "expression": "SUM(TableA[Amount])"}],
     "relationships": [],
 }
 
 
 def plan(**kwargs):
     templates = load_templates(ProjectConfig().templates_path)
-    options = {"origin_name": "Revenue", "periods": ["YoY"], "layers": ["period"], **kwargs}
+    options = {"origin_name": "Metric A", "periods": ["YoY"], "layers": ["period"], **kwargs}
     return generate_measure_plan(MODEL, templates=templates, **options)["measures"]
 
 
@@ -40,19 +40,46 @@ class ConfigTest(unittest.TestCase):
             ProjectConfig({"reportname": "x"})
 
     def test_table_roles_come_from_config(self):
-        role = lambda config: build_graph_from_model(MODEL, config=config)[0].nodes["table:Orders"]["role"]
+        role = lambda config: build_graph_from_model(MODEL, config=config)[0].nodes["table:TableA"]["role"]
         self.assertEqual(role(ProjectConfig()), "dimension")
-        self.assertEqual(role(ProjectConfig({"factTables": ["orders"]})), "fact")
+        self.assertEqual(role(ProjectConfig({"factTables": ["tablea"]})), "fact")
+
+
+class RoleTest(unittest.TestCase):
+    def roles(self, config=None, **measures):
+        model = {**MODEL, "measures": [
+            {"name": n, "tableName": "KPI", "expression": e, "formatString": f} for n, (e, f) in measures.items()]}
+        graph = build_graph_from_model(model, config=config)[0]
+        return {d["label"]: d["role"] for _, d in graph.nodes(data=True) if d["nodeType"] == "measure"}
+
+    def test_roles_come_from_the_formula(self):
+        shift = "CALCULATE([A], PREVIOUSYEAR('Date'[Date]))"
+        roles = self.roles(
+            A=("SUM(TableA[Amount])", "0"), Sum=("[A] + 1", "0"), Share=("DIVIDE([A], [Sum])", "0.0%"),
+            Before=(shift, "0"), OnBefore=("[Before] * 2", "0"),
+            Pick=("VAR s = SELECTEDVALUE(P[x]) RETURN SWITCH(s, 1, [A])", "0"), OnPick=("[Pick] * 2", "0"))
+        self.assertEqual(roles, {
+            "A": "origin", "Sum": "origin", "Share": "ratio", "Before": "period_shift", "OnBefore": "derived",
+            "Pick": "dynamic", "OnPick": "dynamic"})
+
+    def test_project_can_set_a_role(self):
+        self.assertEqual(self.roles(ProjectConfig({"measureRoles": {"a": "helper"}}), A=("1", "0")), {"A": "helper"})
+        with self.assertRaises(ConfigError):
+            self.roles(ProjectConfig({"measureRoles": {"A": "wrong"}}), A=("1", "0"))
 
 
 class PlanTest(unittest.TestCase):
+    def test_periods_are_never_assumed(self):
+        with self.assertRaises(ValueError):
+            plan(periods=[])
+
     def test_existing_origin_keeps_its_table(self):
         self.assertEqual(plan(new_origin_table="Other")[0]["tableName"], "KPI")
 
     def test_new_origin_needs_a_table(self):
         with self.assertRaises(ValueError):
-            plan(origin_name="Cost", origin_dax="1")
-        self.assertEqual(plan(origin_name="Cost", origin_dax="1", new_origin_table="KPI")[0]["tableName"], "KPI")
+            plan(origin_name="Metric B", origin_dax="1")
+        self.assertEqual(plan(origin_name="Metric B", origin_dax="1", new_origin_table="KPI")[0]["tableName"], "KPI")
 
     def test_maxdate_needs_a_measure(self):
         with self.assertRaises(ValueError):
@@ -69,9 +96,9 @@ class PlanTest(unittest.TestCase):
         )
         self.assertEqual(len({m["name"] for m in both}), 8)
         dax = {m["name"]: m["expression"] for m in both}
-        self.assertNotIn("Last Date", dax["Revenue YoY Full"])
-        self.assertIn("EDATE(last_date, -12)", dax["Revenue YoY ToDate"])
-        self.assertIn("[Revenue YoY ToDate]", dax["Revenue Diff % YoY ToDate"])
+        self.assertNotIn("Last Date", dax["Metric A YoY Full"])
+        self.assertIn("EDATE(last_date, -12)", dax["Metric A YoY ToDate"])
+        self.assertIn("[Metric A YoY ToDate]", dax["Metric A Diff % YoY ToDate"])
         with self.assertRaises(ValueError):
             plan(periods=["YoY ToDate"])
 
@@ -96,11 +123,11 @@ class InstallTest(unittest.TestCase):
             self.assertEqual(set(servers), {"other", "powerbi-modeling-mcp"})
 
             (target / "harness.json").write_text('{"reportName": "Changed"}')
-            (target / "harness/design/themes/mine.json").write_text("{}")
+            (target / "harness/design/mine.json").write_text("{}")
             install(target, "Kho")
             self.assertEqual(load_config(target)["reportName"], "Changed")
             self.assertEqual((target / "CLAUDE.md").read_text(), "mine")
-            self.assertTrue((target / "harness/design/themes/mine.json").is_file())
+            self.assertTrue((target / "harness/design/mine.json").is_file())
 
     def test_refuses_itself_and_foreign_harness_folder(self):
         with self.assertRaises(ValueError):

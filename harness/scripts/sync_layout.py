@@ -191,7 +191,7 @@ def title_visual(text: str) -> Dict[str, Any]:
     return {
         "visualType": "textbox",
         "objects": {"general": [{"properties": {"paragraphs": [{"textRuns": [run]}]}}]},
-        "visualContainerObjects": bare(f"Tiêu đề trang: {text}"),
+        "visualContainerObjects": bare(text),
     }
 
 
@@ -200,7 +200,7 @@ def update_visual(measure: str) -> Dict[str, Any]:
         "visualType": "card",
         "query": {"queryState": {"Values": {"projections": [field_of(measure, "Measure")]}}},
         "objects": {"categoryLabels": [{"properties": {"show": literal(False)}}]},
-        "visualContainerObjects": bare("Thời gian cập nhật dữ liệu mới nhất"),
+        "visualContainerObjects": bare(measure.partition(".")[2]),
     }
 
 
@@ -212,7 +212,7 @@ def filter_visual(field: str, label: str, sync_group: Dict[str, Any]) -> Dict[st
             "data": [{"properties": {"mode": literal("Dropdown")}}],
             "header": [{"properties": {"show": literal(True), "text": literal(label)}}],
         },
-        "visualContainerObjects": bare(f"Bộ lọc {label}"),
+        "visualContainerObjects": bare(label),
         # The same choice applies on every page.
         "syncGroup": sync_group,
     }

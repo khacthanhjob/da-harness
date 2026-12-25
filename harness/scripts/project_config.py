@@ -27,13 +27,23 @@ DEFAULTS: Dict[str, Any] = {
     "dateColumn": None,
     # Measure returning the last date with data; needed by --yoy-mode maxdate.
     "maxDateMeasure": None,
+    # Language of generated card titles, and of chart titles: a key of `titleTemplates`, such as "vi" or "en".
+    "language": None,
+    # Design choices of the project, as paths; null = none. See design/DESIGN_RULES.md.
+    "theme": None,
+    "themeOverrides": None,
+    "designRules": None,
+    # Limits of check_report_design.py.
+    "maxChartsPerPage": 8,
+    "minTitleWords": 4,
     "style": "modern",
-    "periods": ["PY", "PM", "PD", "YoY"],
+    # Comparison periods are the project's choice; nothing is created for a period that is not listed.
+    "periods": [],
     "yoyMode": "standard",
     # KPI cards: periods to compare with, and colors of the change label.
-    "cardPeriods": ["PY", "YoY"],
+    "cardPeriods": [],
     "cardColors": {"good": "#1E7B34", "bad": "#C62828", "neutral": "#605E5C"},
-    # Measures where an increase is bad, such as cost.
+    # Measures where an increase is bad.
     "lowerIsBetter": [],
     # Page header, in px. See sync_layout.py.
     "header": {
@@ -54,7 +64,9 @@ DEFAULTS: Dict[str, Any] = {
     },
     # null = the theme's fonts.
     "fontFamily": None,
-    # Classification hints for names the graph builder cannot guess.
+    # Classification hints where formulas are not enough.
+    # {"<measure>": "<role>"}, with a role of build_measure_graph.MEASURE_ROLES.
+    "measureRoles": {},
     "factTables": [],
     "dynamicMeasureTables": [],
     "helperMeasures": [],

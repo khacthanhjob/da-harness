@@ -1,5 +1,5 @@
 // Applies on-disk PBIP changes to Power BI Desktop without the "Apply external changes" click.
-// Usage: npm start -- "C:\path\Sales.Report" [--discard-unsaved]
+// Usage: npm start -- "C:\path\Name.Report" [--discard-unsaved]
 import fs from "node:fs";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";

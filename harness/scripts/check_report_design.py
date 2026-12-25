@@ -16,11 +16,10 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
 from sync_layout import FILTER_TYPES, font_sizes  # noqa: E402
 
 ERROR, WARN = "LỖI", "NHẮC"
-MAX_CHARTS = 8
-MIN_TITLE_WORDS = 4
 MISALIGN_PX = 4
 FONT_ROLES = {
     "filterLabel": "Nhãn bộ lọc", "filterValue": "Giá trị bộ lọc", "chartTitle": "Tên chart",
@@ -160,7 +159,9 @@ def overlaps(a: Visual, b: Visual) -> bool:
     return dx > MISALIGN_PX and dy > MISALIGN_PX
 
 
-def check_page(page: Page) -> List[Tuple[str, str, str]]:
+def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple[str, str, str]]:
+    config = config or ProjectConfig()
+    max_charts = config["maxChartsPerPage"]
     found: List[Tuple[str, str, str]] = []
     charts = [v for v in page.visuals if v.is_chart and not v.hidden]
     placed = [v for v in page.visuals if not v.hidden and not v.grouped]
@@ -170,7 +171,7 @@ def check_page(page: Page) -> List[Tuple[str, str, str]]:
             found.append((ERROR, "T1", f"{v.label}: tiêu đề đang tắt"))
         elif not v.title:
             found.append((ERROR, "T1", f"{v.label}: chưa đặt tên chart"))
-        elif len(v.title.split()) < MIN_TITLE_WORDS and v.title != "(tiêu đề động)":
+        elif len(v.title.split()) < config["minTitleWords"] and v.title != "(tiêu đề động)":
             found.append((WARN, "T2", f"{v.label}: tên quá ngắn, cần nêu chỉ số và chiều phân tích"))
         if v.title and re.search(r"\b(\w+)\s+\1\b", v.title, re.IGNORECASE):
             found.append((ERROR, "T4", f"{v.label}: lặp từ"))
@@ -195,8 +196,8 @@ def check_page(page: Page) -> List[Tuple[str, str, str]]:
             if TOLERANCE_PX <= gap <= MISALIGN_PX:
                 found.append((WARN, "L3", f"{a.label} và {b.label}: {name} lệch {gap:.1f} px"))
 
-    if len(charts) > MAX_CHARTS:
-        found.append((WARN, "L4", f"{len(charts)} chart trên một trang (nên tối đa {MAX_CHARTS})"))
+    if len(charts) > max_charts:
+        found.append((WARN, "L4", f"{len(charts)} chart trên một trang (nên tối đa {max_charts})"))
     silent = sum(1 for v in charts if not v.has_alt_text)
     if silent:
         found.append((WARN, "A1", f"{silent}/{len(charts)} chart chưa có văn bản thay thế (alt text)"))
@@ -235,15 +236,16 @@ def main() -> int:
         return 2
     path = Path(sys.argv[1])
     try:
+        config = load_config()
         theme, pages = load_pbir(path) if path.is_dir() else load_pbix(path)
-    except (OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
+    except (OSError, ConfigError, ValueError, KeyError, zipfile.BadZipFile) as error:
         print(f"Không đọc được báo cáo {path}: {error}", file=sys.stderr)
         return 2
 
     totals: Counter[str] = Counter()
     print(f"Báo cáo: {path.name}\nTheme:   {theme or '(chưa gắn theme riêng)'}")
     for page in pages:
-        findings = check_page(page)
+        findings = check_page(page, config)
         print(f"\n[{page.name}] {'đạt' if not findings else ''}".rstrip())
         for level, code, message in findings:
             totals[level] += 1

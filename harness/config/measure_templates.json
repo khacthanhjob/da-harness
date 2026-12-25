@@ -6,61 +6,88 @@
       "label": "Previous Year",
       "daxFunction": "PREVIOUSYEAR",
       "daxTemplate": "CALCULATE([{origin}], PREVIOUSYEAR({date_col}))",
-      "titleTemplate": "VAR d = MAXX(PREVIOUSYEAR({date_col}), {date_col})\nRETURN\nIF(NOT ISBLANK(d), \"Năm \" & FORMAT(d, \"yyyy\") & \":\")"
+      "titleTemplates": {
+        "vi": "VAR d = MAXX(PREVIOUSYEAR({date_col}), {date_col})\nRETURN\nIF(NOT ISBLANK(d), \"Năm \" & FORMAT(d, \"yyyy\") & \":\")",
+        "en": "VAR d = MAXX(PREVIOUSYEAR({date_col}), {date_col})\nRETURN\nIF(NOT ISBLANK(d), \"Year \" & FORMAT(d, \"yyyy\") & \":\")"
+      }
     },
     "PM": {
       "label": "Previous Month",
       "daxFunction": "PREVIOUSMONTH",
       "daxTemplate": "CALCULATE([{origin}], PREVIOUSMONTH({date_col}))",
-      "titleTemplate": "VAR d = MAXX(PREVIOUSMONTH({date_col}), {date_col})\nRETURN\nIF(NOT ISBLANK(d), \"Tháng \" & FORMAT(d, \"MM/yyyy\") & \":\")"
+      "titleTemplates": {
+        "vi": "VAR d = MAXX(PREVIOUSMONTH({date_col}), {date_col})\nRETURN\nIF(NOT ISBLANK(d), \"Tháng \" & FORMAT(d, \"MM/yyyy\") & \":\")",
+        "en": "VAR d = MAXX(PREVIOUSMONTH({date_col}), {date_col})\nRETURN\nIF(NOT ISBLANK(d), \"Month \" & FORMAT(d, \"MM/yyyy\") & \":\")"
+      }
     },
     "PD": {
       "label": "Previous Day",
       "daxFunction": "PREVIOUSDAY",
       "daxTemplate": "CALCULATE([{origin}], PREVIOUSDAY({date_col}))",
-      "titleTemplate": "VAR d = MAXX(PREVIOUSDAY({date_col}), {date_col})\nRETURN\nIF(NOT ISBLANK(d), \"Ngày \" & FORMAT(d, \"dd/MM/yyyy\") & \":\")"
+      "titleTemplates": {
+        "vi": "VAR d = MAXX(PREVIOUSDAY({date_col}), {date_col})\nRETURN\nIF(NOT ISBLANK(d), \"Ngày \" & FORMAT(d, \"dd/MM/yyyy\") & \":\")",
+        "en": "VAR d = MAXX(PREVIOUSDAY({date_col}), {date_col})\nRETURN\nIF(NOT ISBLANK(d), \"Day \" & FORMAT(d, \"dd/MM/yyyy\") & \":\")"
+      }
     },
     "YoY": {
       "label": "Same Period Last Year",
       "daxFunction": "SAMEPERIODLASTYEAR",
       "daxTemplate": "CALCULATE([{origin}], SAMEPERIODLASTYEAR({date_col}))",
       "daxTemplateMaxDate": "VAR last_date = CALCULATE([{max_date_measure}], REMOVEFILTERS())\nRETURN\nIF(\n    NOT ISBLANK(last_date),\n    CALCULATE(\n        [{origin}],\n        FILTER(\n            SAMEPERIODLASTYEAR({date_col}),\n            {date_col} <= EDATE(last_date, -12)\n        )\n    )\n)",
-      "titleTemplate": "\"Cùng kỳ:\""
+      "titleTemplates": {
+        "vi": "\"Cùng kỳ:\"",
+        "en": "\"Same period last year:\""
+      }
     },
     "YoY Full": {
       "label": "Same Period Last Year, whole period",
       "daxFunction": "SAMEPERIODLASTYEAR",
       "daxTemplate": "CALCULATE([{origin}], SAMEPERIODLASTYEAR({date_col}))",
-      "titleTemplate": "\"Cùng kỳ (trọn kỳ):\""
+      "titleTemplates": {
+        "vi": "\"Cùng kỳ (trọn kỳ):\"",
+        "en": "\"Same period last year (full):\""
+      }
     },
     "YoY ToDate": {
       "label": "Same Period Last Year, up to the same date as the latest data",
       "daxFunction": "SAMEPERIODLASTYEAR",
       "daxTemplate": "VAR last_date = CALCULATE([{max_date_measure}], REMOVEFILTERS())\nRETURN\nIF(\n    NOT ISBLANK(last_date),\n    CALCULATE(\n        [{origin}],\n        FILTER(\n            SAMEPERIODLASTYEAR({date_col}),\n            {date_col} <= EDATE(last_date, -12)\n        )\n    )\n)",
-      "titleTemplate": "VAR last_date = CALCULATE([{max_date_measure}], REMOVEFILTERS())\nVAR d =\n    MAXX(\n        FILTER(SAMEPERIODLASTYEAR({date_col}), {date_col} <= EDATE(last_date, -12)),\n        {date_col}\n    )\nRETURN\nIF(NOT ISBLANK(d), \"Cùng kỳ đến \" & FORMAT(d, \"dd/MM/yyyy\") & \":\", \"Cùng kỳ đến ngày:\")"
+      "titleTemplates": {
+        "vi": "VAR last_date = CALCULATE([{max_date_measure}], REMOVEFILTERS())\nVAR d =\n    MAXX(\n        FILTER(SAMEPERIODLASTYEAR({date_col}), {date_col} <= EDATE(last_date, -12)),\n        {date_col}\n    )\nRETURN\nIF(NOT ISBLANK(d), \"Cùng kỳ đến \" & FORMAT(d, \"dd/MM/yyyy\") & \":\", \"Cùng kỳ đến ngày:\")",
+        "en": "VAR last_date = CALCULATE([{max_date_measure}], REMOVEFILTERS())\nVAR d =\n    MAXX(\n        FILTER(SAMEPERIODLASTYEAR({date_col}), {date_col} <= EDATE(last_date, -12)),\n        {date_col}\n    )\nRETURN\nIF(NOT ISBLANK(d), \"Same period last year to \" & FORMAT(d, \"dd/MM/yyyy\") & \":\", \"Same period last year to date:\")"
+      }
     },
     "YTD": {
       "label": "Year to Date",
       "daxFunction": "TOTALYTD",
       "daxTemplate": "TOTALYTD([{origin}], {date_col})",
-      "titleTemplate": "\"Lũy kế từ đầu năm:\""
+      "titleTemplates": {
+        "vi": "\"Lũy kế từ đầu năm:\"",
+        "en": "\"Year to date:\""
+      }
     },
     "MTD": {
       "label": "Month to Date",
       "daxFunction": "TOTALMTD",
       "daxTemplate": "TOTALMTD([{origin}], {date_col})",
-      "titleTemplate": "\"Lũy kế từ đầu tháng:\""
+      "titleTemplates": {
+        "vi": "\"Lũy kế từ đầu tháng:\"",
+        "en": "\"Month to date:\""
+      }
     },
     "QTD": {
       "label": "Quarter to Date",
       "daxFunction": "TOTALQTD",
       "daxTemplate": "TOTALQTD([{origin}], {date_col})",
-      "titleTemplate": "\"Lũy kế từ đầu quý:\""
+      "titleTemplates": {
+        "vi": "\"Lũy kế từ đầu quý:\"",
+        "en": "\"Quarter to date:\""
+      }
     }
   },
   "styles": {
     "modern": {
-      "description": "Period after the name: 'Sum Revenue PY', 'Sum Revenue Diff PY', 'Sum Revenue Diff % PY'.",
+      "description": "Period after the name: 'Measure A PY', 'Measure A Diff PY', 'Measure A Diff % PY'.",
       "layers": {
         "period": {
           "step": 1,
@@ -133,7 +160,7 @@
       }
     },
     "prefix": {
-      "description": "Period before the name: '# PY Sum Revenue', '# Diff PY Sum Revenue', '# Label Diff PY Sum Revenue'.",
+      "description": "Period before the name: '# PY Measure A', '# Diff PY Measure A', '# Label Diff PY Measure A'.",
       "layers": {
         "period": {
           "step": 1,
