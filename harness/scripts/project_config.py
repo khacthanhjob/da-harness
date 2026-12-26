@@ -45,8 +45,9 @@ DEFAULTS: Dict[str, Any] = {
     "companionColumnWidth": 64,
     # After a script writes a report, show the change in the open Power BI Desktop. See desktop_bridge.py.
     "autoReload": True,
-    # After a model reload, press "Refresh now" if Desktop asks for it. The button text follows Desktop's language.
-    "autoRefresh": True,
+    # Press "Refresh now" after every model reload. Off: refresh only when new data or new calculated values are needed,
+    # with `desktop_bridge.py refresh`. The button text follows Desktop's language.
+    "autoRefresh": False,
     "refreshButton": "Refresh now",
     "style": "modern",
     # Comparison periods are the project's choice; nothing is created for a period that is not listed.
@@ -57,17 +58,21 @@ DEFAULTS: Dict[str, Any] = {
     "cardColors": {"good": "#1E7B34", "bad": "#C62828", "neutral": "#605E5C"},
     # Measures where an increase is bad.
     "lowerIsBetter": [],
-    # Page header, in px. See sync_layout.py.
+    # Page header in two rows, in px. See header_rows.py.
     "header": {
-        # A dropdown filter with its label needs 76 px. width null = up to the same margin on the right.
-        "x": 24, "y": 0, "width": None, "height": 76,
-        # {"path", "x", "y", "width", "height"}; null = the logo is part of the page background.
+        # Side margin, top of the first row, its height, the space to the filters below it and their height.
+        "x": 24, "y": 12, "height": 52, "rowGap": 12, "filterHeight": 72,
+        # Width of one page in the page navigation.
+        "navigationTabWidth": 140,
+        # {"path", "width", "height"}; null = the logo another page has, if any.
         "logo": None,
-        # "Table.Measure" texts with the date of the latest data; a page keeps the one it has.
+        # Moves the logo when the picture has empty margins, so that the drawing itself lines up with the page.
+        "logoOffset": {"x": 0, "y": 0},
+        # "Table.Measure" texts with the date of the latest data that a page may already show.
         "updateMeasures": [],
-        # [{"field": "Table.Column", "label": "..."}], left to right.
+        # [{"field": "Table.Column", "label": "..."}]: filters that belong on every page.
         "filters": [],
-        "filterWidth": 100, "filterGap": 8,
+        "filterWidth": 168,
     },
     # "Data updated" line below the header of every page. See update_line.py for `lines`.
     "updateLine": {"corner": "left", "y": None, "width": 320, "height": 20, "lines": []},
@@ -78,6 +83,8 @@ DEFAULTS: Dict[str, Any] = {
     },
     # Empty space inside charts and tables, in px; barGap is the gap between bars in %. null = leave as it is.
     "chartSpace": {"top": 8, "side": 12, "bottom": 8, "titleGap": 4, "plotGap": 6, "barGap": 25},
+    # Subtitles under chart titles: the title alone must say what the chart shows.
+    "chartSubtitles": False,
     # Same small margins and gaps in every card.
     "compactCards": True,
     # null = the theme's fonts. titleFontFamily is for titles and labels (TITLE_ROLES in

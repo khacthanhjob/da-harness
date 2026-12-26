@@ -71,7 +71,7 @@ class PlaceTest(unittest.TestCase):
         again, _ = self.place()
         self.assertEqual(again.data, again.original)
         page = {"displayName": "Trang A", "width": 1920, "height": 1080}
-        items, _ = sync_page(self.dir, page, config(), False, 4)
+        items, _ = sync_page(self.dir, page, config(), 4)
         self.assertEqual([i.data for i in items if i.path == item.path], [item.data])
 
     def test_skipped(self):

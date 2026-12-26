@@ -99,6 +99,8 @@ class ProjectTest(unittest.TestCase):
             apply_changes(self.report, refresh_button="Refresh now")
             apply_changes(self.report, model=True)
             press.assert_not_called()
+            self.assertEqual(apply_changes(self.report, model=True)[0], True)
+            press.assert_not_called()
             applied, message = apply_changes(self.report, model=True, refresh_button="Refresh now")
             self.assertTrue(applied)
             self.assertIn("Ctrl+S", message)

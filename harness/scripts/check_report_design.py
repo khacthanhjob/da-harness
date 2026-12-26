@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from header_rows import KINDS, date_table, filter_kind, rows_of  # noqa: E402
 from header_gap import header_and_body  # noqa: E402
 from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
 from project_config import DEFAULTS  # noqa: E402
@@ -56,6 +57,7 @@ class Visual:
     texts: List[Text] = field(default_factory=list)
     filter_field: str = ""
     fields: List[str] = field(default_factory=list)
+    filter_kind: str = ""  # one of header_rows.KINDS
 
     @property
     def is_chart(self) -> bool:
@@ -123,6 +125,7 @@ def load_pbix(path: Path) -> Tuple[str, List[Page]]:
                     visual["visualType"], visual.get("objects", {}), visual.get("vcObjects", {}), themes)),
                 filter_field(visual["visualType"], [p for role in visual.get("projections", {}).values() for p in role]),
                 [p.get("queryRef", "") for role in visual.get("projections", {}).values() for p in role],
+                filter_kind(visual["visualType"], visual.get("objects", {}), "") if visual["visualType"] in FILTER_TYPES else "",
             ))
         pages.append(page)
     return theme.get("customTheme", {}).get("name", ""), pages
@@ -162,6 +165,7 @@ def load_pbir(folder: Path) -> Tuple[str, List[Page]]:
                     for p in state.get("projections", [])]),
                 [p.get("queryRef", "") for state in visual.get("query", {}).get("queryState", {}).values()
                  for p in state.get("projections", [])],
+                filter_kind(visual["visualType"], visual.get("objects", {}), "") if visual["visualType"] in FILTER_TYPES else "",
             ))
         pages.append(page)
     return theme.get("customTheme", {}).get("name", ""), pages
@@ -222,6 +226,13 @@ def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple
         found.append((ERROR, "L8", f"phần tiêu đề, bộ lọc cách nội dung {header[1] - header[0]:.0f} px, "
                                    f"cần ít nhất {config['headerGap']:g} px"))
 
+    if page.width >= MIN_PAGE_WIDTH and header:
+        found.extend(check_filter_order(page, [v for v in placed if v.filter_kind and v.y + v.height <= header[1] + 1], config))
+
+    subtitles = sum(1 for v in charts if any(t.role == "chartSubtitle" for t in v.texts))
+    if subtitles and not config["chartSubtitles"]:
+        found.append((ERROR, "T5", f"{subtitles} chart đang bật tên phụ (sub title)"))
+
     placed_charts = [v for v in placed if v.is_chart]
     for a, b in combinations(placed_charts, 2):
         if overlaps(a, b):
@@ -238,6 +249,20 @@ def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple
     if silent:
         found.append((WARN, "A1", f"{silent}/{len(charts)} chart chưa có văn bản thay thế (alt text)"))
     return sorted(found, key=lambda f: f[0] != ERROR)
+
+
+def check_filter_order(page: Page, filters: List[Visual], config: ProjectConfig) -> List[Tuple[str, str, str]]:
+    """Buttons, then dropdowns, then date filters up to the right margin."""
+    dates = date_table(config).casefold()
+    right = page.width - {**DEFAULTS["header"], **config["header"]}["x"]
+    for row in rows_of(filters, lambda v: v.y, lambda v: v.height):
+        row.sort(key=lambda v: v.x)
+        kinds = ["date" if dates and v.filter_field.partition(".")[0].casefold() == dates else v.filter_kind for v in row]
+        if kinds != sorted(kinds, key=KINDS.index):
+            return [(ERROR, "L9", "bộ lọc sai thứ tự: cần nút bấm, rồi dropdown, cuối cùng là bộ lọc ngày")]
+        if kinds[-1] == "date" and abs(row[-1].x + row[-1].width - right) > MISALIGN_PX:
+            return [(ERROR, "L9", "bộ lọc ngày chưa nằm sát góc phải của trang")]
+    return []
 
 
 def split_update_lines(pages: List[Page], config: ProjectConfig) -> Tuple[List[Page], List[Tuple[str, str, str]]]:
@@ -258,6 +283,36 @@ def split_update_lines(pages: List[Page], config: ProjectConfig) -> Tuple[List[P
     if not measures:
         return rest, [(WARN, "D1", "chưa khai báo dòng cập nhật dữ liệu (updateLine trong harness.json)")]
     return rest, [(ERROR, "D1", f"thiếu dòng cập nhật dữ liệu ở đầu trang: {', '.join(missing)}")]
+
+
+def check_headers(pages: List[Page], config: ProjectConfig) -> List[Tuple[str, str, str]]:
+    """First row: page title, and page navigation up to the right margin. Second row: the filters."""
+    problems: Dict[str, List[str]] = {}
+    header = {**DEFAULTS["header"], **config["header"]}
+    margin, size = header["x"], {**DEFAULTS["fontSizes"], **config["fontSizes"]}["pageTitle"]
+    for page in pages:
+        shown = [v for v in page.visuals if not v.hidden and not v.grouped]
+        top = min((v.y for v in shown if v.is_chart or v.type in CARD_TYPES), default=None)
+        if page.width < MIN_PAGE_WIDTH or top is None:
+            continue
+        above = [v for v in shown if v.y < top]
+        titles = [v for v in above if v.type == "textbox"]
+        navigation = [v for v in above if v.type == "pageNavigator"]
+        filters = [v for v in above if v.type in FILTER_TYPES]
+        if not titles:
+            problems.setdefault("thiếu tên trang ở hàng đầu", []).append(page.name)
+        if len(pages) > 1 and not any(abs(v.x + v.width - page.width + margin) <= MISALIGN_PX for v in navigation):
+            problems.setdefault("thiếu thanh chọn trang ở góc phải hàng đầu", []).append(page.name)
+        logos = [v for v in above if v.type == "image" and v.width < page.width / 3]
+        middles = [v.y + v.height / 2 for v in navigation[:1]]
+        middles += [v.y + v.height / 2 - header["logoOffset"].get("y", 0) for v in logos[:1]]
+        middles += [v.y + 5 + 0.5 * size * 4 / 3 for v in titles[:1] if size]
+        if middles and max(middles) - min(middles) > 2:
+            problems.setdefault("logo, tên trang và thanh chọn trang không thẳng hàng", []).append(page.name)
+        first_row = max((v.y + v.height for v in titles[:1] + navigation), default=0)
+        if any(v.y < first_row - TOLERANCE_PX for v in filters):
+            problems.setdefault("bộ lọc phải nằm ở hàng thứ hai", []).append(page.name)
+    return [(ERROR, "L10", f"{problem}: {', '.join(names)}") for problem, names in problems.items()]
 
 
 def check_consistency(pages: List[Page], config: Optional[ProjectConfig] = None) -> List[Tuple[str, str, str]]:
@@ -322,7 +377,7 @@ def main() -> int:
         for level, code, message in findings:
             totals[level] += 1
             print(f"  {level:<4} {code}  {message}")
-    shared = update_findings + check_consistency(pages, config)
+    shared = update_findings + check_headers(pages, config) + check_consistency(pages, config)
     if shared:
         print("\n[Giữa các trang]")
     for level, code, message in shared:

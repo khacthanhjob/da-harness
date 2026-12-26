@@ -1,0 +1,338 @@
+"""Give every page the same header in two rows (rules L9, L10).
+
+  Row 1: logo | page title                                  page navigation
+  Row 2: button filters, dropdown filters                      date filters
+
+Existing parts are moved and kept, with their selections. A missing title is created; a missing logo or page navigation
+is copied from another page (navigation only when the report has several pages). Everything below moves by the same
+distance, and the page height with it. A page whose filters do not fit in one row is left as it is.
+
+Usage: python harness/scripts/header_rows.py <Name.Report> [--apply] [--page <page>] [--add-filters]
+Without --apply it only lists the changes. Settings in harness.json: header, headerGap, visualGap, titleFontFamily,
+fontSizes.pageTitle and dateColumn (every filter on a column of that table counts as a date filter).
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import sys
+from pathlib import Path
+from typing import Any, Collection, Dict, List, Optional, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from desktop_bridge import apply_changes  # noqa: E402
+from project_config import DEFAULTS, ConfigError, ProjectConfig, load_config  # noqa: E402
+from sync_layout import (  # noqa: E402
+    BACKGROUND_TYPES, FILTER_TYPES, MIN_PAGE_WIDTH, NAVIGATION_TYPES, Item, bare, describe, field_of, literal,
+    logo_visual, new_item, register_image, set_property,
+)
+
+KINDS = ["button", "dropdown", "date"]  # left to right
+Template = Tuple[Dict[str, Any], float, float]  # visual, width, height
+
+
+# --- Filters ---------------------------------------------------------------
+
+def date_table(config: ProjectConfig) -> str:
+    return (config["dateColumn"] or "").partition("[")[0].strip().strip("'").replace("''", "'")
+
+
+def filter_kind(visual_type: str, objects: Dict[str, Any], field: str, dates: str = "") -> str:
+    """One of KINDS. `dates` is the date table, "" when it is not known."""
+    def value(group: str, name: str) -> str:
+        for entry in objects.get(group, []):
+            found = entry.get("properties", {}).get(name, {})
+            if isinstance(found, dict) and "expr" in found:
+                return str(found["expr"].get("Literal", {}).get("Value", ""))
+        return ""
+
+    if (dates and field.partition(".")[0].casefold() == dates.casefold()
+            or value("data", "mode") == "'Relative'"
+            or any(value("data", edge).startswith("datetime'") for edge in ("startDate", "endDate"))):
+        return "date"
+    if visual_type != "slicer" or value("general", "orientation") in ("1D", "1L"):
+        return "button"
+    return "dropdown"
+
+
+def rows_of(items: List[Any], top: Any, height: Any) -> List[List[Any]]:
+    """Items whose heights overlap by more than half stand in one row."""
+    rows: List[List[Any]] = []
+    for item in sorted(items, key=top):
+        first = rows[-1][0] if rows else None
+        if first is not None and top(first) + height(first) - top(item) > min(height(first), height(item)) / 2:
+            rows[-1].append(item)
+        else:
+            rows.append([item])
+    return rows
+
+
+def filter_places(filters: List[Item], left: float, right: float, gap: float, dates: str) -> Optional[List[Tuple[Item, float]]]:
+    """(filter, x) in reading order, keeping the order inside each kind; None when they do not fit."""
+    groups: Dict[str, List[Item]] = {kind: [] for kind in KINDS}
+    for item in filters:
+        kind = filter_kind(item.type, item.data["visual"].get("objects", {}), next(iter(item.fields), ""), dates)
+        groups[kind].append(item)
+
+    def size(group: List[Item]) -> float:
+        return sum(i.position["width"] for i in group) + gap * (len(group) - 1)
+
+    used = [group for group in groups.values() if group]
+    between = 2 * gap  # groups stand further apart than the filters inside one
+    if len(used) > 1:
+        between = min(between, (right - left - sum(map(size, used))) / (len(used) - 1))
+    if used and (between < gap or size(used[0]) > right - left):
+        return None
+    places, x = [], left
+    for kind in KINDS:
+        if kind == "date" and groups[kind]:
+            x = right - size(groups[kind])
+        for item in groups[kind]:
+            places.append((item, round(x, 2)))
+            x += item.position["width"] + gap
+        x += between - gap if groups[kind] else 0
+    return places
+
+
+def text_drop(row: float, size: Optional[float]) -> int:
+    """How far to lower the title: a text box writes from its top, after 5 px of padding, not in the middle."""
+    return max(0, round(row / 2 - 5 - 0.5 * size * 4 / 3)) if size else 0
+
+
+# --- Header ----------------------------------------------------------------
+
+def title_visual(text: str) -> Dict[str, Any]:
+    run = {"value": text, "textStyle": {"fontWeight": "bold"}}
+    return {
+        "visualType": "textbox",
+        "objects": {"general": [{"properties": {"paragraphs": [{"textRuns": [run]}]}}]},
+        "visualContainerObjects": bare(text),
+    }
+
+
+def set_text_style(visual: Dict[str, Any], size: float, family: Optional[str]) -> None:
+    for item in visual.get("objects", {}).get("general", []):
+        for paragraph in item.get("properties", {}).get("paragraphs", []):
+            for run in paragraph.get("textRuns", []):
+                style = run.setdefault("textStyle", {})
+                style["fontSize"] = f"{size:g}pt"
+                if family:
+                    style["fontFamily"] = family
+
+
+def navigator_visual() -> Dict[str, Any]:
+    return {
+        "visualType": "pageNavigator",
+        "objects": {"pages": [{"properties": {"showHiddenPages": literal(False)}}]},
+        "visualContainerObjects": {"general": [{"properties": {"altText": literal("Page navigation")}}]},
+    }
+
+
+def filter_visual(field: str, label: str, sync_group: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "visualType": "slicer",
+        "query": {"queryState": {"Values": {"projections": [field_of(field, "Column")]}}},
+        "objects": {
+            "data": [{"properties": {"mode": literal("Dropdown")}}],
+            "header": [{"properties": {"show": literal(True), "text": literal(label)}}],
+        },
+        "visualContainerObjects": bare(label),
+        # The same choice applies on every page.
+        "syncGroup": sync_group,
+    }
+
+
+def find_parts(items: List[Item], page_width: float, update_measures: Collection[str]) -> Dict[str, Any]:
+    """The header parts a page has now, its "data updated" lines, and the top of its content (None = no content)."""
+    free = sorted((i for i in items if i.free), key=lambda i: (i.position["x"], i.position["y"]))
+    lines = [i for i in free if len(i.fields) == 1 and i.fields[0] in update_measures]
+    top = min((i.position["y"] for i in free
+               if i not in lines and i.type not in FILTER_TYPES | NAVIGATION_TYPES | BACKGROUND_TYPES), default=None)
+    limit = float("inf") if top is None else top
+
+    def above(types: Collection[str]) -> List[Item]:
+        return [i for i in free if i.type in types and i.position["y"] < limit
+                and i.position["y"] + i.position["height"] / 2 < limit]
+
+    return {
+        "top": top,
+        "lines": [i for i in lines if i.position["y"] < limit],
+        # A wide image is a page background.
+        "logo": next((i for i in above({"image"}) if i.position["width"] < page_width / 3), None),
+        "title": next(iter(sorted(above({"textbox"}), key=lambda i: i.position["y"])), None),
+        "navigation": next(iter(above({"pageNavigator"})), None),
+        "filters": [i for i in above(FILTER_TYPES) if i.position["y"] + i.position["height"] <= limit + 1],
+    }
+
+
+def build_header(
+    page_dir: Path, page: Dict[str, Any], items: List[Item], config: ProjectConfig, tabs: int = 1,
+    logo: Optional[Template] = None, navigation: Optional[Dict[str, Any]] = None,
+    new_filters: Optional[Dict[str, Dict[str, Any]]] = None,
+) -> Tuple[List[Item], str, List[str]]:
+    """Place the header and move the content below it.
+
+    `tabs` is the number of pages in the navigation. `new_filters` maps each filter field to the sync group of a new
+    filter; None = create none. Returns the new parts, the reason for skipping the page, and the missing filters.
+    """
+    header = {**DEFAULTS["header"], **config["header"]}
+    gap, margin, y = config["visualGap"], header["x"], header["y"]
+    right = page["width"] - margin
+    found = find_parts(items, page["width"], config.update_measures())
+    created: List[Item] = []
+
+    def add(role: str, visual: Dict[str, Any], width: float = 0, height: float = 0) -> Item:
+        z = max((int(i.position.get("z", 0)) for i in items), default=0) + len(created) + 1
+        item = new_item(page_dir, role, visual, z)
+        item.place(right, y, width, height)
+        created.append(item)
+        return item
+
+    filters, missing = list(found["filters"]), []
+    for entry in header["filters"]:
+        item = next((i for i in items if i.free and i.type in FILTER_TYPES and i.fields == [entry["field"]]), None)
+        if item is None and new_filters is None:
+            missing.append(entry["label"])
+            continue
+        if item is None:
+            visual = filter_visual(entry["field"], entry["label"], (new_filters or {}).get(entry["field"], {}))
+            item = add(entry["field"], visual, header["filterWidth"])
+        elif item.type == "slicer":
+            set_property(item.data["visual"].setdefault("objects", {}), "header", "text", entry["label"])
+        if item not in filters:
+            filters.append(item)
+    places = filter_places(filters, margin, right, gap, date_table(config))
+    if places is None:
+        return [], "hàng bộ lọc không đủ chỗ; hãy bớt hoặc thu hẹp bộ lọc", missing
+
+    order: List[Item] = []
+    logo_item = found["logo"] or (add("logo", *copy.deepcopy(logo)) if logo else None)
+    row = max(header["height"], logo_item.position["height"] if logo_item else 0)
+    title_left, title_right = margin, right
+    if logo_item:
+        p = logo_item.position
+        offset = {**DEFAULTS["header"]["logoOffset"], **header["logoOffset"]}
+        logo_item.place(margin + offset["x"], y + (row - p["height"]) / 2 + offset["y"], p["width"], p["height"])
+        title_left += p["width"] + gap
+        order.append(logo_item)
+    title = found["title"] or add("title", title_visual(page["displayName"]))
+    order.append(title)
+    if found["navigation"] or tabs > 1:
+        item = found["navigation"] or add("navigation", copy.deepcopy(navigation) or navigator_visual())
+        width = tabs * header["navigationTabWidth"]
+        item.place(right - width, y, width, row)
+        title_right -= width + gap
+        order.append(item)
+    if title_right - title_left < 100:
+        return [], "hàng đầu không đủ chỗ cho tên trang; giảm header.navigationTabWidth", missing
+    size = {**DEFAULTS["fontSizes"], **config["fontSizes"]}["pageTitle"]
+    drop = text_drop(row, size)
+    title.place(title_left, y + drop, title_right - title_left, row - drop)
+    if size:
+        set_text_style(title.data["visual"], size, config["titleFontFamily"] or config["fontFamily"])
+
+    bottom = y + row
+    if places:
+        for item, x in places:
+            item.place(x, bottom + header["rowGap"], item.position["width"], header["filterHeight"])
+            order.append(item)
+        bottom += header["rowGap"] + header["filterHeight"]
+    for number, item in enumerate(order):  # the Tab key follows the reading order
+        item.position["tabOrder"] = number
+
+    if found["top"] is not None:
+        shift = bottom + config["headerGap"] - found["top"]
+        if abs(shift) >= 1:
+            for item in items:
+                if ("parentGroupName" not in item.data and item not in order and item not in found["lines"]
+                        and item.position["y"] >= found["top"] - 1):
+                    item.position["y"] += shift
+            page["height"] += shift
+    for item in found["lines"]:
+        item.position["y"] = bottom + (config["headerGap"] - item.position["height"]) / 2
+    return created, "", missing
+
+
+# --- Report ----------------------------------------------------------------
+
+def sync_groups(report: Path, filters: List[Dict[str, str]]) -> Dict[str, Dict[str, Any]]:
+    """The sync group for a new filter on each field: the one other pages use, if any."""
+    groups = {f["field"]: {"groupName": f["field"], "fieldChanges": True, "filterChanges": True} for f in filters}
+    for path in sorted((report / "definition" / "pages").glob("*/visuals/*/visual.json")):
+        item = Item(path)
+        group = item.data.get("visual", {}).get("syncGroup")
+        if group and item.free and item.fields[:1] and item.fields[0] in groups:
+            groups[item.fields[0]] = group
+    return groups
+
+
+def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("report", type=Path)
+    parser.add_argument("--apply", action="store_true", help="Write the changes.")
+    parser.add_argument("--page", help="Only this page.")
+    parser.add_argument("--add-filters", action="store_true", help="Create the filters of header.filters a page lacks.")
+    args = parser.parse_args()
+    changed = 0
+    try:
+        config = load_config()
+        header = {**DEFAULTS["header"], **config["header"]}
+        pages = []
+        for path in sorted((args.report / "definition" / "pages").glob("*/page.json")):
+            page = json.loads(path.read_text(encoding="utf-8-sig"))
+            if page.get("visibility") != "HiddenInViewMode":
+                pages.append((path, page, [Item(p) for p in sorted(path.parent.glob("visuals/*/visual.json"))]))
+        if not pages:
+            raise ValueError("không tìm thấy trang nào; cần thư mục .Report ở định dạng PBIR")
+        tabs = len(pages)
+        wide = [entry for entry in pages if entry[1]["width"] >= MIN_PAGE_WIDTH]
+        parts = [find_parts(items, page["width"], config.update_measures()) for _, page, items in wide]
+        logo: Optional[Template] = None
+        if header["logo"]:
+            resource = register_image(args.report, config.root / header["logo"]["path"], args.apply)
+            logo = (logo_visual(resource), header["logo"]["width"], header["logo"]["height"])
+        else:
+            source = next((p["logo"] for p in parts if p["logo"]), None)
+            if source:
+                logo = (source.data["visual"], source.position["width"], source.position["height"])
+        navigation = next((p["navigation"].data["visual"] for p in parts if p["navigation"]), None)
+        new_filters = sync_groups(args.report, header["filters"]) if args.add_filters else None
+
+        for path, page, items in wide:
+            if args.page and args.page.casefold() != page["displayName"].casefold():
+                continue
+            height = page["height"]
+            created, problem, missing = build_header(
+                path.parent, page, items, config, tabs, logo, navigation, new_filters)
+            if missing:
+                print(f"  NHẮC {page['displayName']}: trang không có bộ lọc {', '.join(missing)} (thêm bằng --add-filters)")
+            if problem:
+                print(f"  NHẮC {page['displayName']}: bỏ qua, {problem}")
+                continue
+            moved = [i for i in items + created if i.data != i.original]
+            if not moved:
+                continue
+            changed += 1
+            print(f"\n[{page['displayName']}] {len(moved)} visual thay đổi, trang cao {height:g} -> {page['height']:g} px")
+            for item in sorted(moved, key=lambda i: (i.position["y"], i.position["x"])):
+                print(f"  {describe(item)}")
+                if args.apply:
+                    item.path.parent.mkdir(parents=True, exist_ok=True)
+                    item.path.write_text(json.dumps(item.data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            if args.apply and page["height"] != height:
+                path.write_text(json.dumps(page, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    except (OSError, ConfigError, ValueError, KeyError) as error:
+        print(f"Không dựng được đầu trang: {error}", file=sys.stderr)
+        return 2
+    print(f"\n{'Đã ghi' if args.apply else 'Mới xem trước, chưa ghi:'} {changed} trang.")
+    if args.apply and changed and config["autoReload"]:
+        print(apply_changes(args.report)[1])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

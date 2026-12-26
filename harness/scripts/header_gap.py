@@ -17,9 +17,9 @@ from typing import Any, Collection, Dict, List, Optional, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from desktop_bridge import apply_changes  # noqa: E402
 from project_config import ConfigError, load_config  # noqa: E402
-from sync_layout import BACKGROUND_TYPES, FILTER_TYPES, MIN_PAGE_WIDTH, Item  # noqa: E402
+from sync_layout import BACKGROUND_TYPES, FILTER_TYPES, MIN_PAGE_WIDTH, NAVIGATION_TYPES, Item  # noqa: E402
 
-HEADER_TYPES = FILTER_TYPES | BACKGROUND_TYPES | {"pageNavigator", "bookmarkNavigator"}
+HEADER_TYPES = FILTER_TYPES | BACKGROUND_TYPES | NAVIGATION_TYPES
 Box = Tuple[str, float, float]  # visual type, top, bottom
 
 

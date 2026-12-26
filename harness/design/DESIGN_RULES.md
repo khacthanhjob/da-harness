@@ -21,6 +21,7 @@ Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung
 - **T2.** Tên phải đủ để hiểu khi chụp riêng chart đó gửi đi: **[Chỉ số] theo [chiều phân tích] [phạm vi/so sánh] (đơn vị)**. Script nhắc khi tên ngắn hơn 4 từ (đổi ở `minTitleWords`).
 - **T3.** Không có hai chart trùng tên trên cùng một trang.
 - **T4.** Không lặp từ liền nhau ("theo theo"). Script không bắt được lỗi chính tả khác, cần đọc lại.
+- **T5.** Không dùng tên phụ (sub title) dưới tên chart: tên chart tự nói đủ. Power BI hay tự sinh tên phụ và một số theme bật sẵn, nên `sync_layout.py` tắt hẳn ở từng chart (đổi ở `chartSubtitles`).
 - Viết bằng ngôn ngữ ở mục `language`. Viết hoa chữ đầu câu, không viết tắt nội bộ, dùng thống nhất một thuật ngữ.
 - Chart có so sánh phải nói rõ so với kỳ nào, trọn kỳ hay chỉ đến ngày có dữ liệu.
 - Thẻ KPI phải có nhãn chỉ số, đơn vị và kỳ so sánh (nếu có so sánh).
@@ -59,28 +60,35 @@ Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung
   - **Mỗi chỉ số một màu nền:** measure và các cột bổ nghĩa của nó dùng chung một dải màu, vì cùng nói về một chỉ số. Chỉ số khác thì màu khác, nhất là khi đứng cạnh nhau. Ô không có giá trị ở cột bổ nghĩa thì không tô.
   - Đặt cột bổ nghĩa ngay sau measure của nó, không xen cột khác vào giữa. Sửa và kiểm tra bằng `pair_columns.py`.
 - **L8.** Phần tiêu đề và bộ lọc cách chart hoặc card đầu tiên **32 px** (đổi ở `headerGap`), gấp đôi khoảng cách giữa các chart, để mắt tách ngay phần điều khiển với phần số liệu. Tính từ mép dưới của bộ lọc; dòng cập nhật dữ liệu có thể nằm trong khoảng này. Chỉnh bằng `header_gap.py`: cả phần nội dung dời xuống cùng nhau và trang cao thêm, không ép nhỏ chart.
+- **L9.** Hàng bộ lọc xếp từ trái sang phải theo thứ tự: **nút bấm**, rồi **dropdown**, cuối cùng là **bộ lọc ngày ở góc phải**, sát lề trang. Hai nhóm cách nhau rộng hơn hai bộ lọc trong cùng một nhóm. Mọi bộ lọc theo bảng ngày (khoảng ngày, tháng, năm) đều là bộ lọc ngày.
+- **L10.** Đầu trang có **hai hàng**. Hàng một: logo, tên trang, thanh chọn trang ở góc phải. Hàng hai: bộ lọc. Không đặt bộ lọc lên hàng một. Báo cáo chỉ có một trang thì bỏ thanh chọn trang.
+  - Logo, tên trang và thanh chọn trang nằm **giữa cùng một đường ngang**; logo thẳng lề trái với card đầu tiên. Canh theo **hình và chữ nhìn thấy**, không theo khung: ảnh logo thường có viền trống, bù bằng `header.logoOffset`.
+  - Sau khi dựng hoặc sửa đầu trang, chụp lại trang (`desktop_bridge.py screenshot`) và nhìn tận mắt logo, chữ, bộ lọc; script chỉ kiểm tra được vị trí khung.
 - Lề trang 24 px. Trang cao hơn màn hình thì đặt **View > Page view > Fit to width** để cuộn dọc mà chữ không bị thu nhỏ.
 - Các KPI cùng hàng có cùng kích thước. Bộ lọc nằm cùng một chỗ trên mọi trang.
 - Mỗi trang trả lời một câu hỏi chính; chart quan trọng nhất lớn nhất và nằm phía trên bên trái.
 
-### Thanh tiêu đề
+### Đầu trang
 
-Mọi trang có cùng một thanh tiêu đề, cùng vị trí và kích thước:
+Mọi trang có cùng một phần đầu trang, cùng vị trí và kích thước:
 
 ```text
-┌────────┬──────────────────────────────┬──────┬──────┬──────┐
-│  Logo  │ Tên trang                    │ Lọc 1│ Lọc 2│ Lọc 3│
-│        │ Dữ liệu mới nhất: dd/MM/yyyy │  ▾   │  ▾   │  ▾   │
-└────────┴──────────────────────────────┴──────┴──────┴──────┘
+┌────────┬────────────────────────────┬────────────────────────┐
+│  Logo  │ Tên trang                  │ Trang 1 Trang 2 Trang 3│
+├────────┴───┬────────────┬───────────┴────────────┬───────────┤
+│ Nút bấm    │ Dropdown   │                        │ Lọc ngày  │
+├────────────┴────────────┴────────────────────────┴───────────┤
+│ Dữ liệu mới nhất: dd/MM/yyyy                                 │
+└──────────────────────────────────────────────────────────────┘
 ```
 
-- Tạo và đồng bộ bằng `harness/scripts/sync_layout.py`, cấu hình ở mục `header` trong `harness.json`. Không kéo tay từng trang.
-- **D1.** Trang nào có dữ liệu cũng có **dòng cập nhật dữ liệu** ở đầu trang, canh trái theo lề trang, nằm giữa khoảng cách giữa phần tiêu đề, bộ lọc và chart đầu tiên (đổi sang phải ở `corner`), cùng một chỗ trên mọi trang: `Dữ liệu mới nhất: 24/12/2026 (2 ngày trước)`. Khai báo ở `updateLine`, tạo bằng `update_line.py`. Báo cáo dùng thanh tiêu đề ở trên thì dòng này nằm dưới tên trang.
+- Tạo và đồng bộ bằng `harness/scripts/header_rows.py`, cấu hình ở mục `header` trong `harness.json`. Không kéo tay từng trang.
+- **D1.** Trang nào có dữ liệu cũng có **dòng cập nhật dữ liệu** ở đầu trang, canh trái theo lề trang, nằm giữa khoảng cách giữa phần tiêu đề, bộ lọc và chart đầu tiên (đổi sang phải ở `corner`), cùng một chỗ trên mọi trang: `Dữ liệu mới nhất: 24/12/2026 (2 ngày trước)`. Khai báo ở `updateLine`, tạo bằng `update_line.py`.
   - Ghi ngày cuối **có dữ liệu**, không phải lúc bấm Refresh, kèm số ngày đã qua để thấy ngay dữ liệu có bị trễ không.
   - Mỗi trang dùng ngày của đúng nguồn dữ liệu trên trang đó. Trang dùng nhiều nguồn thì lấy nguồn cũ nhất.
   - Lấy ngày cuối của **toàn bộ** dữ liệu: `CALCULATE(MAX(...), REMOVEFILTERS())`. Nếu chỉ bỏ lọc bảng ngày, dòng này đổi theo các bộ lọc khác đang chọn.
   - Không lấy ngày lớn nhất của bảng ngày: bảng này thường có sẵn cả những ngày chưa tới.
-- Bộ lọc trên thanh đồng bộ lựa chọn giữa các trang (**View > Sync slicers**).
+- Bộ lọc ở đầu trang đồng bộ lựa chọn giữa các trang (**View > Sync slicers**).
 - Ảnh nền không vẽ sẵn tên trang hay khung chart, để còn đồng bộ được.
 
 ### Font và cỡ chữ
@@ -98,7 +106,7 @@ Mọi trang có cùng một thanh tiêu đề, cùng vị trí và kích thướ
 | Tên chart, tên bảng | `chartTitle` | 12 | Tiêu đề | Có |
 | Tên chỉ số trong card | `cardLabel` | 12 | Tiêu đề | Không |
 | Dòng phụ của card | `cardText` | 11 | Nội dung | Chỉ phần thay đổi |
-| Trục, chú giải, nhãn số, tên phụ của chart | `chartText`, `chartSubtitle` | 11 | Nội dung | Không |
+| Trục, chú giải, nhãn số, tên phụ của chart (nếu dùng) | `chartText`, `chartSubtitle` | 11 | Nội dung | Không |
 | Chữ trong bảng | `tableText` | 11 | Nội dung | Tiêu đề cột và dòng tổng |
 | Dòng cập nhật dữ liệu | `updateText` | 10 | Nội dung | Không |
 
@@ -145,7 +153,12 @@ Khoảng cách **giữa** các visual luôn giữ (L6); khoảng trắng **bên 
 
 ## 6. Kiểm tra trước khi giao
 
-Nếu Power BI Desktop hiện thanh **Refresh now** thì phải refresh xong rồi mới kiểm tra số và chụp trang, vì các cột tính toán có thể đang là số cũ: `python harness\scripts\desktop_bridge.py refresh "source\<Tên báo cáo>.Report"`. `reload --model` tự làm việc này.
+**Không refresh dữ liệu khi không cần.** Chỉ refresh khi:
+
+- cần lấy dữ liệu mới nhất, hoặc
+- vừa đổi cột tính toán, bảng tính toán hay truy vấn nguồn, vì số của các phần đó còn cũ cho tới khi refresh.
+
+Sửa bố cục, định dạng hoặc measure thì không refresh, kể cả khi Power BI Desktop hiện thanh **Refresh now**: refresh tốn thời gian, làm nặng nguồn dữ liệu và để lại thay đổi chưa lưu. Khi thật sự cần, chạy `python harness\scripts\desktop_bridge.py refresh "source\<report>.Report"`, chờ xong rồi mới kiểm tra số và chụp trang.
 
 ```powershell
 python harness\scripts\check_report_design.py "source\<Tên báo cáo>.pbix"

@@ -9,7 +9,7 @@ Usage:
 
 Settings in harness.json, under `updateLine`:
   corner ("left" or "right"), y (null = middle of the gap below the header, so run
-  header_gap.py first), width, height; the side margin is header.x
+  header_rows.py first), width, height; the side margin is header.x
   lines: [{"measure": "<Table>.<Measure>", "dates": ["<Table>[<Column>]", ...], "label": "...", "pages": ["<page>"]}]
 A line without `pages` is for every page that no other line names. With several `dates`, the oldest of their last days
 is shown, so the line never promises more than every source has. `dates` can be left out for a measure that exists.

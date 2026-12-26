@@ -5,15 +5,12 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-from check_report_design import check_consistency, load_pbir  # noqa: E402
+from check_report_design import Page, Visual, check_consistency, check_page, load_pbir  # noqa: E402
 from project_config import DEFAULTS, ProjectConfig  # noqa: E402
+from report_fonts import Text  # noqa: E402
 from sync_layout import literal, register_image, snap_values, sync_fonts, sync_page, sync_space  # noqa: E402
 
-CONFIG = ProjectConfig({
-    "header": {"updateMeasures": ["KPI.Updated"], "filters": [{"field": "Date.Year", "label": "Năm"}]},
-    "fontFamily": "Arial",
-})
-GROUPS = {"Date.Year": {"groupName": "Year1", "fieldChanges": True, "filterChanges": True}}
+CONFIG = ProjectConfig({"fontFamily": "Arial"})
 
 
 def visual(kind, x, y, width, height, field="", **extra):
@@ -45,38 +42,12 @@ class SyncTest(unittest.TestCase):
             path.write_text(json.dumps(data), encoding="utf-8")
         return page_dir, page
 
-    def sync(self, page, **options):
-        items, notes = sync_page(*page, CONFIG, True, 4, **options)
+    def sync(self, page):
+        items, notes = sync_page(*page, CONFIG, 4)
         for item in items:
             item.path.parent.mkdir(parents=True, exist_ok=True)
             item.path.write_text(json.dumps(item.data), encoding="utf-8")
         return items, notes
-
-    def test_same_header_on_every_page_and_stable(self):
-        slicer = visual("slicer", 900, 3, 90, 50, "Date.Year", syncGroup=GROUPS["Date.Year"])
-        places = []
-        for page in (self.page("A", slicer), self.page("B")):
-            items, _ = self.sync(page, new_filters=GROUPS)
-            self.assertEqual({i.type for i in items}, {"textbox", "card", "slicer"})
-            places.append(sorted((i.type, *map(i.position.get, ("x", "y", "width", "height"))) for i in items))
-            groups = [i.data["visual"]["syncGroup"] for i in items if i.type == "slicer"]
-            self.assertEqual(groups, [GROUPS["Date.Year"]])
-            again, _ = self.sync(page, new_filters=GROUPS)
-            self.assertTrue(all(i.data == i.original for i in again))
-        self.assertEqual(*places)
-        self.assertEqual(max(x + width for _, x, _, width, _ in places[0]), 1600 - 24)
-
-    def test_missing_filter_is_reported_not_added(self):
-        items, notes = self.sync(self.page("A"))
-        self.assertNotIn("slicer", {i.type for i in items})
-        self.assertIn("Năm", notes[0])
-
-    def test_page_with_visuals_in_the_way_keeps_its_layout(self):
-        title = visual("textbox", 30, 0, 200, 40)
-        items, notes = self.sync(self.page("A", title, visual("lineChart", 100, 20, 500, 300)))
-        self.assertEqual(len(items), 2)
-        self.assertEqual(items[0].position, title["position"])
-        self.assertIn("bỏ qua", notes[0])
 
     def test_fonts_replace_every_override(self):
         labels = [{"properties": size("9D"), "selector": {"metadata": "x"}}]
@@ -87,6 +58,14 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(data["objects"]["y2Axis"][0]["properties"]["secFontSize"], size("11D")["fontSize"])
         title = data["visualContainerObjects"]["title"][0]["properties"]
         self.assertEqual(title["fontSize"], size("12D")["fontSize"])
+
+    def test_no_subtitles(self):
+        shown = [{"properties": {"show": literal(True)}}]
+        page = self.page("A", visual("lineChart", 100, 100, 500, 300, visualContainerObjects={"subTitle": shown}))
+        items, _ = self.sync(page)
+        self.assertEqual(items[0].data["visual"]["visualContainerObjects"]["subTitle"][0]["properties"]["show"], literal(False))
+        chart = Visual("lineChart", 0, 0, 10, 10, "Chỉ số A theo nhóm", texts=[Text("chartSubtitle", 11, None)])
+        self.assertEqual([code for _, code, _ in check_page(Page("P", 1920, 900, [chart]))], ["T5"])
 
     def test_titles_and_content_have_their_own_font(self):
         data = {"visualType": "cardVisual"}
