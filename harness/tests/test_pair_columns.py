@@ -59,6 +59,26 @@ class PairColumnsTest(unittest.TestCase):
         self.assertEqual(pair_columns(visual, MODEL, 64), set())
         self.assertEqual(visual, before)
 
+    def test_companion_shares_the_color_of_its_measure(self):
+        def fill(name, low, high):
+            color = {k: {"color": {"Literal": {"Value": v}}} for k, v in (("min", low), ("max", high))}
+            return {"properties": {"backColor": {"solid": {"color": {"expr": {"FillRule": {
+                "Input": column(name)["field"], "FillRule": {"linearGradient2": color}}}}}}},
+                "selector": {"data": ["rows"], "metadata": f"t.{name}"}}
+
+        rule = {"properties": {"backColor": {"solid": {"color": {"expr": {"Measure": {"Property": "Color"}}}}}},
+                "selector": {"data": ["rows"], "metadata": "share"}}
+        visual = table(column("A"), column("A %"), SHARE, column("B"),
+                       values=[fill("A", "low", "high"), fill("B", "x", "y"), copy.deepcopy(rule)])
+        before = copy.deepcopy(visual["objects"]["values"])
+        pair_columns(visual, MODEL, 64)
+        values = {i["selector"]["metadata"]: i for i in visual["objects"]["values"]}
+        self.assertEqual([values["t.A"], values["t.B"], values["share"]], before)
+        shared = values["t.A %"]["properties"]["backColor"]["solid"]["color"]["expr"]["FillRule"]
+        self.assertEqual(shared["Input"], column("A %")["field"])
+        self.assertEqual(shared["FillRule"]["linearGradient2"]["max"]["color"]["Literal"]["Value"], "high")
+        self.assertEqual(pair_columns(visual, MODEL, 64), set())
+
     def test_other_visuals_stay_as_they_are(self):
         visual = table(column("A"), column("A %"), kind="lineChart")
         self.assertEqual(pair_columns(visual, MODEL, 64), set())
