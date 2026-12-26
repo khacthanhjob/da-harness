@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from header_gap import header_and_body  # noqa: E402
 from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
 from project_config import DEFAULTS  # noqa: E402
 from report_fonts import Text, load_themes, visual_texts  # noqa: E402
@@ -215,6 +216,11 @@ def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple
         gap = gap_between(a, b)
         if gap is not None and gap < config["visualGap"] - TOLERANCE_PX:
             found.append((ERROR, "L6", f"{a.label} và {b.label}: cách nhau {gap:.1f} px, cần ít nhất {config['visualGap']:g} px"))
+
+    header = header_and_body([(v.type, v.y, v.y + v.height) for v in placed])
+    if page.width >= MIN_PAGE_WIDTH and header and header[1] - header[0] < config["headerGap"] - TOLERANCE_PX:
+        found.append((ERROR, "L8", f"phần tiêu đề, bộ lọc cách nội dung {header[1] - header[0]:.0f} px, "
+                                   f"cần ít nhất {config['headerGap']:g} px"))
 
     placed_charts = [v for v in placed if v.is_chart]
     for a, b in combinations(placed_charts, 2):

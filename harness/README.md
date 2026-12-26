@@ -51,6 +51,7 @@ Found from the current folder upwards. Every setting is optional; command-line f
 | `autoRefresh` | `true` | Press "Refresh now" after a model reload, if Desktop asks for it |
 | `refreshButton` | `"Refresh now"` | Text of that button in the language of your Desktop |
 | `pageWidth`, `visualGap` | `1920`, `16` | Page width and smallest distance between visuals, in px. The page height is free |
+| `headerGap` | `32` | Distance from the title and filters to the first chart or card, in px (rule L8) |
 | `companionColumnWidth` | `64` | Width in px of a table column that adds meaning to the measure before it (rule L7) |
 | `updateLine` | right corner, no lines | "Data updated" line of each page (rule D1) |
 | `cardPeriods`, `cardColors`, `lowerIsBetter` | `[]`, green/red/gray, `[]` | See [KPI Cards](#kpi-cards) |
@@ -207,6 +208,13 @@ Pages narrower than 800 px and hidden pages get no header. A page is also left w
 python harness\scripts\update_line.py "source\<report>.Report"             # preview
 python harness\scripts\update_line.py "source\<report>.Report" --measures  # create the measures, then save and run extract_model.py
 python harness\scripts\update_line.py "source\<report>.Report" --apply     # add the line to the pages
+```
+
+`header_gap.py` keeps the title and filters clearly apart from the content (rule L8). All content moves down together and the page grows by the same distance.
+
+```powershell
+python harness\scripts\header_gap.py "source\<report>.Report"          # preview
+python harness\scripts\header_gap.py "source\<report>.Report" --apply
 ```
 
 `pair_columns.py` handles tables and matrices (rule L7). A percentage calculated only from the measure right before it, such as its share of the total or its change, becomes narrow and left-aligned next to that measure, and shares its background color scale. It reads `output/semantic_model.json`, so run `extract_model.py` first.

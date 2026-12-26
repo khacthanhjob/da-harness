@@ -39,6 +39,8 @@ DEFAULTS: Dict[str, Any] = {
     # Page layout, in px. The page height is free: it follows the content.
     "pageWidth": 1920,
     "visualGap": 16,
+    # Between the header (title, filters) and the first chart or card. See header_gap.py.
+    "headerGap": 32,
     # Width of a table column that adds meaning to the measure before it. See pair_columns.py.
     "companionColumnWidth": 64,
     # After a script writes a report, show the change in the open Power BI Desktop. See desktop_bridge.py.
