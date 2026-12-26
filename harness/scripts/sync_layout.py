@@ -1,16 +1,17 @@
-"""Give every page the same header, font sizes and visual sizes (.pbip report in PBIR format).
+"""Give every page the same header, font sizes, inner spacing and visual sizes (.pbip report in PBIR format).
 
 Header: logo | page title over the "data updated" line | filters, at one place on every page.
 Existing titles, update cards and filters are moved and kept (with their selections).
 A missing title or update line is created; missing filters only with --add-filters,
 because a filter synced with other pages changes the numbers on this one. Fonts follow `fontSizes`. Edges that are almost aligned are
-snapped together, so neighbouring charts get equal sizes.
+snapped together, so neighbouring charts get equal sizes. Empty space inside charts, tables and cards is reduced to
+`chartSpace` and `compactCards`, which leaves more room for the data.
 
 Usage: python harness/scripts/sync_layout.py <Name.Report> [--apply] [--no-header] [--add-filters]
        [--page <page>] [--snap <px>]
 Without --apply it only lists the changes. If the report is open in Power BI Desktop, the changes show up there
 (setting `autoReload`), unless Desktop has unsaved work.
-Settings in harness.json: header, fontSizes, fontFamily.
+Settings in harness.json: header, fontSizes, fontFamily, chartSpace, compactCards.
 """
 from __future__ import annotations
 
@@ -25,7 +26,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_card import VISUAL_SCHEMA, literal  # noqa: E402
+from build_card import CARD_SPACE, VISUAL_SCHEMA, literal  # noqa: E402
 from desktop_bridge import apply_changes  # noqa: E402
 from project_config import DEFAULTS, ConfigError, ProjectConfig, load_config  # noqa: E402
 
@@ -42,6 +43,7 @@ AXIS_CHARTS = {
 }
 SHARE_CHARTS = {"pieChart", "donutChart", "funnel"}
 TABLES = {"tableEx", "pivotTable"}
+BAR_CHARTS = {t for t in AXIS_CHARTS if "bar" in t.lower() or "column" in t.lower()}
 
 
 def font_parts(visual_type: str) -> List[Tuple[str, str, str, str]]:
@@ -115,6 +117,34 @@ def set_property(objects: Dict[str, Any], name: str, prop: str, value: Any, defa
     for item in items:
         if prop in item.get("properties", {}):
             item["properties"][prop] = literal(value)
+
+
+def sync_space(visual: Dict[str, Any], space: Dict[str, Optional[float]], compact_cards: bool) -> None:
+    """Reduce the empty space inside a visual."""
+    kind = visual["visualType"]
+    if kind == "cardVisual" and compact_cards:
+        for name, values in CARD_SPACE.items():
+            if name == "referenceLabelLayout" and "referenceLabel" not in visual.get("objects", {}):
+                continue
+            for prop, value in values.items():
+                set_property(visual.setdefault("objects", {}), name, prop, value, default_id=True)
+    if not has_chart_title(kind):
+        return
+    containers = visual.setdefault("visualContainerObjects", {})
+    gap, plot = space["titleGap"], space["plotGap"]
+    settings = [
+        ("padding", "top", space["top"]), ("padding", "bottom", space["bottom"]),
+        ("padding", "left", space["side"]), ("padding", "right", space["side"]),
+        ("spacing", "spaceBelowTitle", gap), ("spacing", "spaceBelowSubTitle", gap),
+        ("spacing", "spaceAboveDivider", gap), ("spacing", "spaceAbovePlotArea", plot),
+        # Without this, Power BI ignores the other gaps.
+        ("spacing", "customizeSpacing", None if gap is None and plot is None else True),
+    ]
+    for name, prop, value in settings:
+        if value is not None:
+            set_property(containers, name, prop, value)
+    if kind in BAR_CHARTS and space["barGap"] is not None:
+        set_property(visual.setdefault("objects", {}), "categoryAxis", "innerPadding", space["barGap"])
 
 
 def sync_fonts(visual: Dict[str, Any], sizes: Dict[str, Optional[float]], family: Optional[str]) -> None:
@@ -398,6 +428,7 @@ def sync_page(
 ) -> Tuple[List[Item], List[str]]:
     """All visuals of a page after syncing, and notes for the user."""
     sizes = {**DEFAULTS["fontSizes"], **config["fontSizes"]}
+    space = {**DEFAULTS["chartSpace"], **config["chartSpace"]}
     header = {**DEFAULTS["header"], **config["header"]}
     items = [Item(path) for path in sorted(page_dir.glob("visuals/*/visual.json"))]
     notes: List[str] = []
@@ -416,6 +447,7 @@ def sync_page(
     for item in items:
         if "visual" in item.data:
             sync_fonts(item.data["visual"], sizes, config["fontFamily"])
+            sync_space(item.data["visual"], space, config["compactCards"] and item not in parts)
     movable = [i for i in items if i.free and i not in parts and i.type not in BACKGROUND_TYPES]
     right_edge = header["x"] + header_width(page, header)
     if movable and not snap_sizes(movable, snap, header["x"], right_edge):
@@ -442,7 +474,7 @@ def describe(item: Item) -> str:
     old, new = ([round(p[k], 1) for k in keys] for p in (item.original["position"], item.position))
     if old != new:
         return f"đổi chỗ  {item.type} {name}: {old} -> {new}"
-    return f"cỡ chữ   {item.type} {name}"
+    return f"định dạng {item.type} {name}"
 
 
 def main() -> int:
@@ -479,12 +511,12 @@ def main() -> int:
             print(f"\n[{page['displayName']}] {len(changed)} visual thay đổi")
             for note in notes:
                 print(f"  NHẮC {note}")
-            only_fonts = sum(describe(item).startswith("cỡ chữ") for item in changed)
-            if only_fonts:
-                print(f"  cỡ chữ   {only_fonts} visual chỉ đổi font hoặc cỡ chữ")
+            only_format = sum(describe(item).startswith("định dạng") for item in changed)
+            if only_format:
+                print(f"  định dạng {only_format} visual chỉ đổi chữ hoặc khoảng trắng bên trong")
             for item in changed:
                 text = describe(item)
-                if not text.startswith("cỡ chữ"):
+                if not text.startswith("định dạng"):
                     print(f"  {text}")
                 if args.apply:
                     item.path.parent.mkdir(parents=True, exist_ok=True)

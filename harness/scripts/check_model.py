@@ -110,16 +110,22 @@ def check_card_rows(model: Dict[str, Any], report: ReportRefs) -> List[Finding]:
     for row in report.card_rows:
         if not {row.main, row.value, row.label, *row.colors} <= set(by_measure):
             continue  # reported as M1
-        where = f"{row.place}: [{row.main}] so với [{row.value}]"
-        if not {row.main, row.value} <= reach(row.label):
+        value = row.value
+        if row.in_title:
+            # An ordinary title does not depend on the main measure: then the row compares nothing.
+            value = next((n for n in sorted(by_measure[value]) if row.main in reach(n)), None)
+            if not value:
+                continue
+        where = f"{row.place}: [{row.main}] so với [{value}]"
+        if not {row.main, value} <= reach(row.label):
             labels[f"{where}, nhãn [{row.label}]"] = None
             continue
         for color in sorted(row.colors):
-            if not {row.main, row.value} <= reach(color):
+            if not {row.main, value} <= reach(color):
                 colors[f"{where}, màu [{color}]"] = None
-        steps = {row.label, *by_measure[row.label]} - {row.main, row.value}
+        steps = {row.label, *by_measure[row.label]} - {row.main, value}
         divided = [n for n in steps if re.search(r"\bDIVIDE\s*\(", codes[n], re.IGNORECASE)]
-        if divided and not any(row.value in by_measure[n] for n in divided):
+        if divided and not any(value in by_measure[n] for n in divided):
             percents[f"{where}, nhãn [{row.label}]"] = None
     return [
         (WARN, code, message, list(items)) for code, message, items in (

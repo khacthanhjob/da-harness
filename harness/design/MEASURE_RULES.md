@@ -10,27 +10,37 @@ Mỗi ô của card có một chỉ số chính và các dòng phụ bên dướ
 ┌─────────────────────────────────┐
 │ Chỉ số A                        │  Tên hiển thị
 │ 1.234                           │  Measure chính
-│ [Tiêu đề]  [Giá trị]   [Nhãn]   │  Dòng phụ 1
-│ [Tiêu đề]  [Giá trị]   [Nhãn]   │  Dòng phụ 2
+│ [Tiêu đề] [Giá trị]      [Nhãn] │  Dòng phụ 1
+│ [Tiêu đề] [Giá trị]      [Nhãn] │  Dòng phụ 2
 └─────────────────────────────────┘
-                          └ Màu của nhãn
+  └ bên trái                └ bên phải, có màu
 ```
 
-| Phần | Lớp measure | Trả về | Ô trong Power BI (Reference labels) |
-| --- | --- | --- | --- |
-| Tiêu đề | `title` | Chữ, nêu rõ kỳ: "Năm 2024:" | Title |
-| Giá trị | `period` | Số, cùng định dạng với measure chính | Value |
-| Nhãn | `label` | Chữ: "17% ▲" | Detail |
-| Màu | `color` | Mã màu | Detail > Font color > Field value |
+| Phần | Lớp measure | Trả về |
+| --- | --- | --- |
+| Tiêu đề | `title` | Chữ, nêu rõ kỳ: "Năm 2024:" |
+| Giá trị | `period` | Số, cùng định dạng với measure chính |
+| Nhãn | `label` | Chữ: "17% ▲" |
+| Màu | `color` | Mã màu |
 
-`diff` (chênh lệch) và `diff_pct` (chênh lệch %) là measure trung gian, không đặt thẳng lên card.
+**Bố cục hai bên.** Kỳ và giá trị so sánh nằm sát trái, nhãn thay đổi nằm sát phải, không để dính liền nhau. Power BI luôn đặt ô Detail sát ngay sau ô Value và không căn sang phải được, nên dùng các ô (Reference labels) như sau:
+
+| Ô | Đặt measure | Hiện ra |
+| --- | --- | --- |
+| Title | `compare` = `title` ghép với `period` | "Năm 2024: 1.2 tỷ" |
+| Value | `label`, màu chữ theo `color` | "17% ▲", căn phải |
+| Detail | Tắt | |
+
+- Layout: Style **Tabular**, Arrangement **Rows**, Value area 35%. Chữ bị cắt "..." thì nới rộng ô hoặc bớt số ô trên một hàng, không quay lại kiểu dính liền.
+- `compare` tự rút gọn số theo tỷ, triệu (đổi ở `numberTexts` trong `measure_templates.json`). Đơn vị phải khớp với số chính của card.
+- `diff` (chênh lệch) và `diff_pct` (chênh lệch %) là measure trung gian, không đặt thẳng lên card.
 
 ## 2. Chuỗi phụ thuộc
 
 ```text
 Measure A ──► period ──► diff ──► diff_pct ──► label
                            └────────────────► color
-title (dùng chung cho mọi card cùng kỳ)
+title (dùng chung cho mọi card cùng kỳ) ──► compare ◄── period
 ```
 
 - Mỗi chỉ số chính có một bộ riêng cho **từng** kỳ so sánh. Không mượn nhãn, màu hay giá trị của chỉ số khác hoặc kỳ khác.
@@ -48,6 +58,7 @@ Chọn một kiểu bằng `style` và dùng cho cả model. Model đã có sẵ
 | `diff` | `Measure A Diff PY` | `DiffPY` | `# Diff PY Measure A` | `PY Diff` |
 | `diff_pct` | `Measure A Diff % PY` | `Diff % PY` | `# Diff % PY Measure A` | `PY Diff %` |
 | `label` | `# Label Measure A Diff % PY` | `Label Diff %PY` | `# Label Diff PY Measure A` | `PY Label` |
+| `compare` | `# Compare Measure A PY` | `Compare PY` | `# Compare PY Measure A` | `PY Compare` |
 | `color` | `# Color Measure A Diff PY` | `Color PY` | `# Color Diff PY Measure A` | `PY Color` |
 | `title` | `# Title PY` | `Card Title` | `# Title PY` | `Card Title` |
 
@@ -71,7 +82,7 @@ Chọn một kiểu bằng `style` và dùng cho cả model. Model đã có sẵ
 | --- | --- | --- | --- |
 | So với kỳ trước | `period` | Có | `build_card.py` |
 | So với mục tiêu | Measure mục tiêu | Có, tính từ chênh lệch với mục tiêu | Viết tay theo mục 2–4 |
-| Tỷ trọng, tỷ lệ | `DIVIDE(phần, tổng, 0)`, định dạng % | Không, tắt Detail | Viết tay |
+| Tỷ trọng, tỷ lệ | `DIVIDE(phần, tổng, 0)`, định dạng % | Không | Viết tay |
 
 Dòng so với kỳ trước luôn tạo bằng script, không viết tay:
 

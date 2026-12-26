@@ -10,12 +10,14 @@ from typing import Any, Dict, Iterator, List, Optional, Set
 
 @dataclass
 class CardRow:
-    """A reference label under the main measure of a card, with a detail that compares the two."""
+    """A reference label under the main measure of a card, with a label that compares the two."""
     place: str
     main: str
     value: str
     label: str
     colors: Set[str]
+    # Two-sided row: `value` is the measure of the title, which has the compared value in its text.
+    in_title: bool = False
 
 
 @dataclass
@@ -75,13 +77,19 @@ def card_rows(visual: Dict[str, Any], place: str) -> Iterator[CardRow]:
     def one(node: Any) -> Optional[str]:
         return next(measure_names(node), None)
 
-    details = properties("referenceLabelDetail")
+    details, titles, values = (properties(f"referenceLabel{kind}") for kind in ("Detail", "Title", "Value"))
     for key, row in properties("referenceLabel").items():
         detail = details.get(key, {})
         hidden = detail.get("show", {}).get("expr", {}).get("Literal", {}).get("Value") == "false"
         value, label = one(row.get("value")), one(detail.get("detailValue"))
-        if key[0] in mains and value and label and not hidden:
+        if key[0] not in mains or not value:
+            continue
+        title = one(titles.get(key, {}).get("titleText"))
+        if label and not hidden:
             yield CardRow(place, mains[key[0]], value, label, set(measure_names(detail.get("detailFontColor"))))
+        elif title:
+            colors = set(measure_names(values.get(key, {}).get("valueFontColor")))
+            yield CardRow(place, mains[key[0]], title, value, colors, in_title=True)
 
 
 def extension_measures(extensions: List[Dict[str, Any]]) -> Set[str]:

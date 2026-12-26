@@ -6,8 +6,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from check_report_design import check_consistency, load_pbir  # noqa: E402
-from project_config import ProjectConfig  # noqa: E402
-from sync_layout import register_image, snap_values, sync_page  # noqa: E402
+from project_config import DEFAULTS, ProjectConfig  # noqa: E402
+from sync_layout import literal, register_image, snap_values, sync_page, sync_space  # noqa: E402
 
 CONFIG = ProjectConfig({
     "header": {"updateMeasures": ["KPI.Updated"], "filters": [{"field": "Date.Year", "label": "Năm"}]},
@@ -86,6 +86,28 @@ class SyncTest(unittest.TestCase):
             self.assertEqual(item["properties"]["fontSize"], size("11D")["fontSize"])
         title = data["visualContainerObjects"]["title"][0]["properties"]
         self.assertEqual(title["fontSize"], size("13D")["fontSize"])
+
+    def test_inner_space(self):
+        def chart(kind):
+            return {"visualType": kind, "objects": {}}
+
+        space = DEFAULTS["chartSpace"]
+        bars, line, table, card, image = (chart(k) for k in ("columnChart", "lineChart", "tableEx", "cardVisual", "image"))
+        for visual in (bars, line, table, card, image):
+            sync_space(visual, space, True)
+        self.assertEqual(bars["visualContainerObjects"]["padding"][0]["properties"]["left"], literal(space["side"]))
+        self.assertEqual(bars["objects"]["categoryAxis"][0]["properties"]["innerPadding"], literal(space["barGap"]))
+        self.assertNotIn("categoryAxis", line["objects"])
+        self.assertIn("spacing", table["visualContainerObjects"])
+        self.assertIn("padding", card["objects"])
+        self.assertNotIn("referenceLabelLayout", card["objects"])
+        self.assertEqual(image, chart("image"))
+
+        untouched = [chart("columnChart"), chart("cardVisual")]
+        for visual in untouched:
+            sync_space(visual, dict.fromkeys(space), False)
+        self.assertEqual([v["objects"] for v in untouched], [{}, {}])
+        self.assertEqual(untouched[0]["visualContainerObjects"], {})
 
     def test_nearly_equal_charts_become_equal(self):
         items, _ = self.sync(self.page(

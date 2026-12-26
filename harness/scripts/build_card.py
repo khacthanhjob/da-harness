@@ -2,7 +2,8 @@
 
 For every main measure and every period, creates
   calculation: compared value, difference, difference %
-  display:     title of the period, label ("17% ▲"), color of the label
+  display:     title of the period, title with the compared value (left side of a row),
+               label ("17% ▲", right side) and its color
 How they are organized: harness/design/MEASURE_RULES.md
 
 1. Preview, then create the measures in the open report (save with Ctrl+S afterwards):
@@ -37,9 +38,24 @@ from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
 from read_pbix import load_model  # noqa: E402
 
 # Layers that these need, such as diff_pct, are added by themselves.
-CARD_LAYERS = ["period", "diff", "label", "title", "color"]
+CARD_LAYERS = ["period", "diff", "label", "title", "compare", "color"]
 VISUAL_SCHEMA = "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json"
-MARGIN, CARD_HEIGHT = 24, 180
+MARGIN = 24
+# Fits the default font sizes: the main value with its name, then one row per period.
+CARD_BASE_HEIGHT, CARD_ROW_HEIGHT = 96, 22
+# Without these, themes leave wide margins and a gap above the rows.
+CARD_SPACE: Dict[str, Dict[str, Any]] = {
+    "padding": {
+        "paddingSelection": "Custom", "paddingIndividual": True,
+        "topMargin": 10, "bottomMargin": 10, "leftMargin": 14, "rightMargin": 14,
+    },
+    "spacing": {"verticalSpacing": 0},
+    "referenceLabelLayout": {
+        "customizePadding": True, "paddingBeforeDivider": 2, "paddingAfterDivider": 4, "labelSpace": 2,
+    },
+}
+# Share of a row, in %, for the change on the right; the rest is for the period and its value.
+CHANGE_WIDTH = 35
 
 
 def plan_cards(
@@ -88,6 +104,10 @@ def literal(value: Any) -> Dict[str, Any]:
     return {"expr": {"Literal": {"Value": text}}}
 
 
+def literals(values: Dict[str, Any]) -> Dict[str, Any]:
+    return {name: literal(value) for name, value in values.items()}
+
+
 def card_visual(
     cards: List[Dict[str, Any]], labels: List[str], tables: Dict[str, str], position: Dict[str, float]
 ) -> Dict[str, Any]:
@@ -101,7 +121,10 @@ def card_visual(
 
     projections = []
     references: Dict[str, List[Dict[str, Any]]] = {
-        "referenceLabel": [], "referenceLabelTitle": [], "referenceLabelDetail": []
+        "referenceLabel": [], "referenceLabelTitle": [], "referenceLabelValue": [],
+        # Power BI puts the detail right next to the value and cannot align it to the right edge. So the title holds
+        # the period with its value, and the change takes the place of the value, which is aligned to the right.
+        "referenceLabelDetail": [{"properties": {"show": literal(False)}, "selector": {"id": "default"}}],
     }
     for card, label in zip(cards, labels):
         origin = card["origin"]
@@ -114,22 +137,15 @@ def card_visual(
             # Values that come from a measure need a selector that covers the data.
             data = {"data": [{"dataViewWildcard": {"matchingOption": 0}}], **fixed}
             references["referenceLabel"].append(
-                {"properties": {"value": bound(names["period"])}, "selector": {**data, "order": order}}
+                {"properties": {"value": bound(names["label"])}, "selector": {**data, "order": order}}
             )
             references["referenceLabelTitle"] += [
                 {"properties": {"titleContentType": literal("custom")}, "selector": fixed},
-                {"properties": {"titleText": bound(names["title"])}, "selector": data},
+                {"properties": {"titleText": bound(names["compare"])}, "selector": data},
             ]
-            references["referenceLabelDetail"] += [
-                {"properties": {"show": literal(True)}, "selector": fixed},
-                {
-                    "properties": {
-                        "detailValue": bound(names["label"]),
-                        "detailFontColor": {"solid": {"color": bound(names["color"])}},
-                    },
-                    "selector": data,
-                },
-            ]
+            references["referenceLabelValue"].append(
+                {"properties": {"valueFontColor": {"solid": {"color": bound(names["color"])}}}, "selector": data}
+            )
     default = {"id": "default"}
     return {
         "$schema": VISUAL_SCHEMA,
@@ -144,8 +160,14 @@ def card_visual(
                     "maxTiles": {"expr": {"Literal": {"Value": f"{len(cards)}L"}}},
                 }}],
                 "divider": [{"properties": {"show": literal(False)}, "selector": default}],
+                "padding": [{"properties": literals(CARD_SPACE["padding"]), "selector": default}],
+                "spacing": [{"properties": literals(CARD_SPACE["spacing"]), "selector": default}],
                 "referenceLabelLayout": [{
-                    "properties": {"style": literal("tabular"), "arrangement": literal("rows")}, "selector": default,
+                    "properties": {
+                        **literals(CARD_SPACE["referenceLabelLayout"]),
+                        "style": literal("tabular"), "arrangement": literal("rows"), "valueArea": literal(CHANGE_WIDTH),
+                    },
+                    "selector": default,
                 }],
                 **references,
             },
@@ -194,7 +216,7 @@ def add_card(
                 for p in page_file.parent.glob("visuals/*/visual.json")]
         position = {
             "x": MARGIN, "y": MARGIN, "z": max(used, default=0) + 1,
-            "width": page["width"] - 2 * MARGIN, "height": CARD_HEIGHT,
+            "width": page["width"] - 2 * MARGIN, "height": CARD_BASE_HEIGHT + CARD_ROW_HEIGHT * max(len(card["periods"]) for card in plan["cards"]),
         }
     visual["position"] = {**position, **place}
     path.parent.mkdir(parents=True, exist_ok=True)

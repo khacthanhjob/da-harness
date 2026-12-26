@@ -195,6 +195,8 @@ def generate_measure_plan(
             "down_color": colors[down],
             "neutral_color": colors["neutral"],
             "point_unit": point_unit,
+            "number_text": f'VAR number = FORMAT(vs_value, "{resolved_fmt}")' if in_points
+            else templates.get("numberTexts", {}).get(language, ""),
         }
 
         layer_measure_names: Dict[str, str] = {"origin": canonical_origin}

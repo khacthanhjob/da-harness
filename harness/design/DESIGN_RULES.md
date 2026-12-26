@@ -88,6 +88,23 @@ Mọi trang có cùng một thanh tiêu đề, cùng vị trí và kích thướ
 
 - Số chính của card không ép về một cỡ: card quan trọng nhất có thể lớn hơn.
 
+### Khoảng trắng bên trong visual
+
+Khoảng cách **giữa** các visual luôn giữ (L6); khoảng trắng **bên trong** visual thì giảm tối đa để dành chỗ cho dữ liệu. `sync_layout.py` áp dụng cho cả báo cáo, `build_card.py` áp dụng cho card mới.
+
+| Chỗ trống | Giá trị | Đổi ở |
+| --- | --- | --- |
+| Lề trong của chart, bảng | Trên, dưới 8 px; hai bên 12 px | `chartSpace`: `top`, `bottom`, `side` |
+| Quanh tên chart và đường kẻ | 4 px | `chartSpace`: `titleGap` |
+| Trên vùng vẽ | 6 px | `chartSpace`: `plotGap` |
+| Khe giữa các cột, thanh | 25% | `chartSpace`: `barGap` |
+| Lề trong của card; giữa số chính và dòng phụ | 10 và 14 px; 4 px | `compactCards` |
+
+- Card cao vừa nội dung: khoảng 96 px cộng 22 px cho mỗi dòng phụ (cỡ chữ mặc định). Card cũ còn trống phía dưới thì giảm chiều cao rồi kéo các visual bên dưới lên.
+- Bỏ tên trục khi tên chart đã nói rõ, bỏ chú giải khi chỉ có một chuỗi dữ liệu. Đã gắn nhãn số cho mọi điểm thì ẩn trục giá trị.
+- Bảng ít dòng thì giảm chiều cao cho vừa số dòng, không để khung trống.
+- Không giảm đến mức chữ bị cắt "..." hoặc nhãn đè nhau; khi đó nới rộng visual.
+
 ## 4. Khả năng tiếp cận
 
 - **A1.** Mọi chart có văn bản thay thế (**Format > General > Alt text**), một câu nêu chart cho biết điều gì. Người dùng trình đọc màn hình chỉ nghe được phần này.

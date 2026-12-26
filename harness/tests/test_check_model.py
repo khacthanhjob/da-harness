@@ -81,6 +81,19 @@ class CheckModelTest(unittest.TestCase):
         self.assertEqual(found("Good", "PY"), ["K2"])
         self.assertEqual(found("ByCurrent"), ["K3"])
 
+    def test_two_sided_card_rows(self):
+        m = model(A="1", PY="CALCULATE([A], T[x])", Diff="[A] - [PY]", Label="DIVIDE([Diff], [PY])", Title='"t"',
+                  Compare="[Title] & [PY]", Other="2", OtherLabel="[Other] - 3")
+
+        def found(title, label, color):
+            report = ReportRefs(card_rows=[CardRow("Trang", "A", title, label, {color}, in_title=True)])
+            return [code for _, code, _, _ in check_card_rows(m, report)]
+
+        self.assertEqual(found("Compare", "Label", "Diff"), [])
+        self.assertEqual(found("Compare", "OtherLabel", "Diff"), ["K1"])
+        self.assertEqual(found("Compare", "Label", "A"), ["K2"])
+        self.assertEqual(found("Title", "PY", "A"), [])
+
     def test_leftover_card_settings_are_ignored(self):
         def field(name):
             return {"expr": {"Measure": {"Property": name}}}

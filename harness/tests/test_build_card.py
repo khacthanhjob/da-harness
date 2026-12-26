@@ -30,8 +30,8 @@ class PlanTest(unittest.TestCase):
     def test_titles_are_shared(self):
         names = [m["name"] for m in make_plan(new_model())["measures"]]
         self.assertEqual(len(names), len(set(names)))
-        # 2 measures x 2 periods x 5 own layers + 2 shared titles
-        self.assertEqual(len(names), 22)
+        # 2 measures x 2 periods x 6 own layers + 2 shared titles
+        self.assertEqual(len(names), 26)
 
     def test_every_template_fills_in_for_both_styles(self):
         periods = ["PY", "PM", "PD", "YoY", "YoY Full", "YoY ToDate", "YTD", "MTD", "QTD"]
@@ -96,7 +96,7 @@ class CardTest(unittest.TestCase):
         path = self.add(model)
         self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["position"]["x"], 50)
         used = set(load_refs(self.report).places)
-        self.assertLessEqual({"Metric A", "Metric B", "Metric A PY", "# Title PY", "# Label Metric B Diff % YoY ToDate",
+        self.assertLessEqual({"Metric A", "Metric B", "# Compare Metric A PY", "# Label Metric B Diff % YoY ToDate",
                               "# Color Metric B Diff YoY ToDate"}, used)
         self.assertLessEqual(used, {m["name"] for m in model["measures"]})
         self.assertEqual(len(list(self.report.glob("definition/pages/p/visuals/*"))), 1)

@@ -50,7 +50,7 @@ Found from the current folder upwards. Every setting is optional; command-line f
 | `autoReload` | `true` | Show changes written by harness scripts in the open Power BI Desktop |
 | `pageWidth`, `visualGap` | `1920`, `16` | Page width and smallest distance between visuals, in px. The page height is free |
 | `cardPeriods`, `cardColors`, `lowerIsBetter` | `[]`, green/red/gray, `[]` | See [KPI Cards](#kpi-cards) |
-| `header`, `fontSizes`, `fontFamily` | See `scripts/project_config.py` | See [Header, Font Sizes and Visual Sizes](#header-font-sizes-and-visual-sizes) |
+| `header`, `fontSizes`, `fontFamily`, `chartSpace`, `compactCards` | See `scripts/project_config.py` | See [Header, Font Sizes and Visual Sizes](#header-font-sizes-and-visual-sizes) |
 | `yoyMode` | `"standard"` | `standard` or `maxdate` |
 | `measureTemplates` | `null` | Own copy of `config/measure_templates.json`, for other naming or DAX |
 | `factTables` | `[]` | Fact tables not named `fact...` |
@@ -144,7 +144,8 @@ python harness\scripts\build_measure_graph.py --model-json output\semantic_model
 | --- | --- | --- |
 | Calculation | `period`, `diff`, `diff_pct` | Last year's value, difference, difference % |
 | Display | `title` | `Cùng kỳ đến 11/10/2024:` (one per period, shared by all cards) |
-| Display | `label` | `17% ▲`, or `–` when there is nothing to compare with |
+| Display | `compare` | `Cùng kỳ đến 11/10/2024: 1.2 tỷ`: left side of a row |
+| Display | `label` | `17% ▲`, or `–` when there is nothing to compare with: right side of a row |
 | Display | `color` | Good, bad or neutral color, always from the same difference as the label |
 
 How the measures are organized, named and calculated: [`design/MEASURE_RULES.md`](design/MEASURE_RULES.md). The label of a measure that is itself a percentage (its format string contains `%`) shows percentage points, e.g. `2.5 điểm % ▲`.
@@ -169,7 +170,7 @@ Settings in `harness.json`: `cardPeriods` (periods on the card), `cardColors` (`
 
 ## Header, Font Sizes and Visual Sizes
 
-`sync_layout.py` gives every page of a `.pbip` report (PBIR format) the same header (logo, page title, date of the latest data, filters), one font size per kind of text, and equal sizes for visuals whose edges almost line up. Keep a copy or a commit first. If the report is open in Power BI Desktop, save it before running with `--apply`; the changes then appear there right away.
+`sync_layout.py` gives every page of a `.pbip` report (PBIR format) the same header (logo, page title, date of the latest data, filters), one font size per kind of text, little empty space inside charts, tables and cards, and equal sizes for visuals whose edges almost line up. Keep a copy or a commit first. If the report is open in Power BI Desktop, save it before running with `--apply`; the changes then appear there right away.
 
 ```powershell
 python harness\scripts\sync_layout.py "source\<report>.Report"          # list the changes
@@ -179,7 +180,7 @@ python harness\scripts\sync_layout.py "source\<report>.Report" --apply  # write 
 | Flag | Description |
 | --- | --- |
 | `--page "<page>"` | Only this page |
-| `--no-header` | Only font sizes and visual sizes |
+| `--no-header` | Only font sizes, inner spacing and visual sizes |
 | `--add-filters` | Also create header filters on pages that lack them. They are synced with the other pages, so the numbers on that page can change |
 | `--snap <px>` | Align edges up to this far apart (default 4) |
 
@@ -193,8 +194,11 @@ Pages narrower than 800 px and hidden pages get no header. A page is also left w
   "filters": [{"field": "<Table>.<Column>", "label": "<label>"}]
 },
 "fontSizes": {"chartTitle": 13},
+"chartSpace": {"barGap": null},
 "fontFamily": "<font>"
 ```
+
+`null` in `fontSizes` or `chartSpace` leaves that property alone; `"compactCards": false` leaves cards alone.
 
 Leave `logo` out when the page background already contains it. All settings and defaults are in `scripts/project_config.py`.
 

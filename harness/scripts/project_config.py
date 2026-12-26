@@ -67,6 +67,10 @@ DEFAULTS: Dict[str, Any] = {
         "pageTitle": 22, "updateText": 10, "filterLabel": 11, "filterValue": 11, "chartTitle": 13,
         "chartText": 11, "tableText": 11, "cardText": 11, "cardValue": None,
     },
+    # Empty space inside charts and tables, in px; barGap is the gap between bars in %. null = leave as it is.
+    "chartSpace": {"top": 8, "side": 12, "bottom": 8, "titleGap": 4, "plotGap": 6, "barGap": 25},
+    # Same small margins and gaps in every card.
+    "compactCards": True,
     # null = the theme's fonts.
     "fontFamily": None,
     # Classification hints where formulas are not enough.
