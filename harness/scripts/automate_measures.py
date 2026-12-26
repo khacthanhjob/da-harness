@@ -172,6 +172,9 @@ def generate_measure_plan(
     colors = {**DEFAULTS["cardColors"], **(colors or {})}
     up, down = ("bad", "good") if canonical_origin.lower() in lower_is_better else ("good", "bad")
     clean_base = clean_measure_base_name(canonical_origin)
+    # A change of a percentage is shown in percentage points, see design/MEASURE_RULES.md.
+    in_points = "%" in resolved_fmt
+    point_unit = templates.get("pointUnits", {}).get(language, " pp")
 
     # Generate derived measures per period in strict topological order (layer 1 -> 4)
     for period in periods:
@@ -191,12 +194,16 @@ def generate_measure_plan(
             "up_color": colors[up],
             "down_color": colors[down],
             "neutral_color": colors["neutral"],
+            "point_unit": point_unit,
         }
 
         layer_measure_names: Dict[str, str] = {"origin": canonical_origin}
 
         for layer_key in ordered_layers:
             l_cfg = style_cfg["layers"][layer_key]
+            points_label = layer_key == "label" and in_points and "daxTemplatePoints" in l_cfg
+            if layer_key == "diff_pct" and in_points and "diff_pct" not in layers:
+                continue  # only needed by a label in percent
             m_name = l_cfg["namePattern"].format(**ctx)
             layer_measure_names[layer_key] = m_name
             ctx[f"{layer_key}_measure"] = m_name
@@ -219,7 +226,7 @@ def generate_measure_plan(
                 tpl_key = "daxTemplateRatio" if pct_mode == "ratio" else "daxTemplateGrowth"
                 dax = l_cfg[tpl_key].format(**ctx)
             else:
-                dax = l_cfg["daxTemplate"].format(**ctx)
+                dax = l_cfg["daxTemplatePoints" if points_label else "daxTemplate"].format(**ctx)
 
             folder = l_cfg["displayFolderPattern"].format(**ctx)
             fmt = l_cfg.get("formatString", "").format(**ctx)
@@ -240,7 +247,7 @@ def generate_measure_plan(
             deps = [
                 layer_measure_names[d]
                 for d in l_cfg.get("dependsOn", [])
-                if d in layer_measure_names
+                if d in layer_measure_names and not (points_label and d == "diff_pct")
             ]
 
             planned.append(

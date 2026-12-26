@@ -24,7 +24,7 @@ Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung
 - Viết bằng ngôn ngữ ở mục `language`. Viết hoa chữ đầu câu, không viết tắt nội bộ, dùng thống nhất một thuật ngữ.
 - Chart có so sánh phải nói rõ so với kỳ nào, trọn kỳ hay chỉ đến ngày có dữ liệu.
 - Thẻ KPI phải có nhãn chỉ số, đơn vị và kỳ so sánh (nếu có so sánh).
-- Card có chỉ số con tạo bằng `harness/scripts/build_card.py`. Tiêu đề, nhãn ▲▼ và màu lấy từ measure; không gắn quy tắc màu bằng tay ở từng card.
+- Card có chỉ số con tạo bằng `harness/scripts/build_card.py`. Tiêu đề, nhãn ▲▼ và màu lấy từ measure; không gắn quy tắc màu bằng tay ở từng card. Cách tổ chức các measure này: `MEASURE_RULES.md`.
 
 | Chưa đạt | Đạt |
 | --- | --- |

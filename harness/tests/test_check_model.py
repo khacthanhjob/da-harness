@@ -6,9 +6,9 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-from check_model import check_model, compare_models, unused_measures  # noqa: E402
+from check_model import check_card_rows, check_model, compare_models, unused_measures  # noqa: E402
 from document_measures import render  # noqa: E402
-from report_refs import ReportRefs, load_refs  # noqa: E402
+from report_refs import CardRow, ReportRefs, card_rows, load_refs  # noqa: E402
 
 
 def model(tables=(), columns=(), relationships=(), **measures):
@@ -64,6 +64,43 @@ class CheckModelTest(unittest.TestCase):
         report = used("A")
         report.bookmarks = {"D"}
         self.assertEqual(unused_measures(m, report), ["E"])
+
+    def test_card_rows(self):
+        m = model(A="1", PY="CALCULATE([A], T[x])", Diff="[A] - [PY]", Other="2", OtherDiff="[Other] - 3",
+                  Good="DIVIDE([Diff], [PY])", ByCurrent="DIVIDE([Diff], [A])", Points="FORMAT([Diff], \"0\")",
+                  Foreign="DIVIDE([OtherDiff], [Other])")
+
+        def found(label, color="Diff"):
+            report = ReportRefs(card_rows=[CardRow("Trang", "A", "PY", label, {color})])
+            return [code for _, code, _, _ in check_card_rows(m, report)]
+
+        self.assertEqual(found("Good"), [])
+        self.assertEqual(found("Points"), [])
+        self.assertEqual(found("Foreign"), ["K1"])
+        self.assertEqual(found("Good", "OtherDiff"), ["K2"])
+        self.assertEqual(found("Good", "PY"), ["K2"])
+        self.assertEqual(found("ByCurrent"), ["K3"])
+
+    def test_leftover_card_settings_are_ignored(self):
+        def field(name):
+            return {"expr": {"Measure": {"Property": name}}}
+
+        def entry(main, row, **properties):
+            return {"selector": {"metadata": main, "id": row}, "properties": properties}
+
+        visual = {
+            "visualType": "cardVisual",
+            "projections": {"Data": [{"queryRef": "T.Old name"}]},
+            "prototypeQuery": {"Select": [{"Name": "T.Old name", "Measure": {"Property": "A"}}]},
+            "objects": {
+                "referenceLabel": [entry("T.Old name", "1", value=field("PY")), entry("T.Old name", "2"),
+                                   entry("T.Old name", "3", value=field("Share")), entry("T.Gone", "4", value=field("X"))],
+                "referenceLabelDetail": [entry("T.Old name", i, detailValue=field("Label")) for i in "123"]
+                + [entry("T.Old name", "3", show={"expr": {"Literal": {"Value": "false"}}}),
+                   entry("T.Gone", "4", detailValue=field("Label"))],
+            },
+        }
+        self.assertEqual(list(card_rows(visual, "Trang")), [CardRow("Trang", "A", "PY", "Label", set())])
 
     def test_expired_date_table(self):
         def dates(year):

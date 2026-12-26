@@ -1,6 +1,10 @@
 {
   "description": "Default DAX, naming and display-folder templates for derived measures.",
   "defaultDateColumn": "'Date'[Date]",
+  "pointUnits": {
+    "vi": " điểm %",
+    "en": " pp"
+  },
   "periods": {
     "PY": {
       "label": "Previous Year",
@@ -135,6 +139,7 @@
             "diff",
             "diff_pct"
           ],
+          "daxTemplatePoints": "VAR up_arrow   = UNICHAR(9650)\nVAR down_arrow = UNICHAR(9660)\nVAR vs_value   = [{period_measure}]\nVAR diff       = [{diff_measure}]\nVAR points     = FORMAT(diff * 100, \"#,##0.0\") & \"{point_unit}\"\nRETURN\nSWITCH(\n    TRUE(),\n    ISBLANK(vs_value), \"–\",\n    diff < 0, points & \" \" & down_arrow,\n    diff > 0, points & \" \" & up_arrow,\n    points\n)",
           "daxTemplate": "VAR up_arrow     = UNICHAR(9650)\nVAR down_arrow   = UNICHAR(9660)\nVAR diff         = [{diff_measure}]\nVAR diff_percent = [{diff_pct_measure}]\nVAR pct          = FORMAT(diff_percent, \"#,##0%\")\nRETURN\nSWITCH(\n    TRUE(),\n    ISBLANK(diff_percent), \"–\",\n    diff < 0, pct & \" \" & down_arrow,\n    diff > 0, pct & \" \" & up_arrow,\n    pct\n)"
         },
         "title": {
@@ -207,6 +212,7 @@
             "period",
             "diff"
           ],
+          "daxTemplatePoints": "VAR up_arrow   = UNICHAR(9650)\nVAR down_arrow = UNICHAR(9660)\nVAR vs_value   = [{period_measure}]\nVAR diff       = [{diff_measure}]\nVAR points     = FORMAT(diff * 100, \"#,##0.0\") & \"{point_unit}\"\nRETURN\nSWITCH(\n    TRUE(),\n    ISBLANK(vs_value), \"–\",\n    diff < 0, points & \" \" & down_arrow,\n    diff > 0, points & \" \" & up_arrow,\n    points\n)",
           "daxTemplate": "VAR up_arrow      = UNICHAR(9650)\nVAR down_arrow    = UNICHAR(9660)\nVAR diff          = [{diff_measure}]\nVAR targetpercent = DIVIDE(diff, ABS([{period_measure}]))\nVAR pct           = FORMAT(targetpercent, \"#,##0%\")\nRETURN\nSWITCH(\n    TRUE(),\n    ISBLANK(targetpercent), \"–\",\n    diff < 0, pct & \" \" & down_arrow,\n    diff > 0, pct & \" \" & up_arrow,\n    pct\n)"
         },
         "title": {

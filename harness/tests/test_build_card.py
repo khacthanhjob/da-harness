@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+from check_model import check_card_rows  # noqa: E402
 from build_card import add_card, parse_origin, plan_cards  # noqa: E402
 from project_config import ProjectConfig  # noqa: E402
 from report_refs import load_refs  # noqa: E402
@@ -50,6 +51,19 @@ class PlanTest(unittest.TestCase):
         self.assertIn(f'diff > 0, "{good}"', dax["# Color Metric A Diff PY"])
         self.assertIn(f'diff > 0, "{bad}"', dax["# Color Metric B Diff PY"])
 
+    def test_percentage_changes_in_points(self):
+        for style in ("modern", "prefix"):
+            model = new_model()
+            model["measures"][0]["formatString"] = "0.0%"
+            config = ProjectConfig({"style": style, "language": "en", "cardPeriods": ["PY"]})
+            measures = {(m["layerKey"], "Metric A" in m["name"]): m for m in make_plan(model, config)["measures"]}
+            self.assertIn('" pp"', measures["label", True]["expression"])
+            self.assertNotIn(("diff_pct", True), measures)
+            self.assertNotIn(" pp", measures["label", False]["expression"])
+            known = {m["name"] for m in measures.values()} | {"Metric A", "Metric B"}
+            for measure in measures.values():
+                self.assertLessEqual(set(measure["dependsOnMeasures"]), known)
+
     def test_origin_label(self):
         self.assertEqual(parse_origin("# Metric B=Chỉ số B"), ("# Metric B", "Chỉ số B"))
         self.assertEqual(parse_origin("# Metric B"), ("# Metric B", "Metric B"))
@@ -86,6 +100,18 @@ class CardTest(unittest.TestCase):
                               "# Color Metric B Diff YoY ToDate"}, used)
         self.assertLessEqual(used, {m["name"] for m in model["measures"]})
         self.assertEqual(len(list(self.report.glob("definition/pages/p/visuals/*"))), 1)
+
+    def test_generated_cards_follow_the_measure_rules(self):
+        for style in ("modern", "prefix"):
+            model = {**new_model(), "relationships": []}
+            model["measures"][0]["formatString"] = "0.0%"
+            config = ProjectConfig({"style": style, "language": "en", "cardPeriods": ["PY", "YoY Full"]})
+            plan = make_plan(model, config)
+            model["measures"] += [{**m, "action": "skip"} for m in plan["measures"]]
+            add_card(self.report, "kho", make_plan(model, config), ["Chỉ số A", "Chỉ số B"], {})
+            refs = load_refs(self.report)
+            self.assertEqual(len(refs.card_rows), 4)
+            self.assertEqual(check_card_rows(model, refs), [])
 
 
 if __name__ == "__main__":

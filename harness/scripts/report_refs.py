@@ -5,7 +5,17 @@ import json
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Set
+from typing import Any, Dict, Iterator, List, Optional, Set
+
+
+@dataclass
+class CardRow:
+    """A reference label under the main measure of a card, with a detail that compares the two."""
+    place: str
+    main: str
+    value: str
+    label: str
+    colors: Set[str]
 
 
 @dataclass
@@ -16,6 +26,7 @@ class ReportRefs:
     bookmarks: Set[str] = field(default_factory=set)
     # Measures defined in the report itself.
     own_measures: Set[str] = field(default_factory=set)
+    card_rows: List[CardRow] = field(default_factory=list)
 
     def add(self, names: Iterator[str], place: str) -> None:
         for name in names:
@@ -39,6 +50,38 @@ def measure_names(node: Any) -> Iterator[str]:
         except ValueError:
             return
         yield from measure_names(parsed)
+
+
+def card_rows(visual: Dict[str, Any], place: str) -> Iterator[CardRow]:
+    """Rows shown on a card. Settings of removed main measures and rows stay in the file: they are left out."""
+    if visual.get("visualType") != "cardVisual":
+        return
+    if "projections" in visual:  # legacy layout
+        selected = {s["Name"]: s for s in visual.get("prototypeQuery", {}).get("Select", [])}
+        shown = {p["queryRef"]: selected.get(p["queryRef"], {}) for p in visual["projections"].get("Data", [])}
+    else:
+        data = visual.get("query", {}).get("queryState", {}).get("Data", {})
+        shown = {p["queryRef"]: p["field"] for p in data.get("projections", [])}
+    mains = {ref: name for ref, item in shown.items() for name in measure_names(item)}
+    objects = visual.get("objects", {})
+
+    def properties(kind: str) -> Dict[Any, Dict[str, Any]]:
+        merged: Dict[Any, Dict[str, Any]] = {}
+        for item in objects.get(kind, []):
+            selector = item.get("selector") or {}
+            merged.setdefault((selector.get("metadata"), selector.get("id")), {}).update(item.get("properties", {}))
+        return merged
+
+    def one(node: Any) -> Optional[str]:
+        return next(measure_names(node), None)
+
+    details = properties("referenceLabelDetail")
+    for key, row in properties("referenceLabel").items():
+        detail = details.get(key, {})
+        hidden = detail.get("show", {}).get("expr", {}).get("Literal", {}).get("Value") == "false"
+        value, label = one(row.get("value")), one(detail.get("detailValue"))
+        if key[0] in mains and value and label and not hidden:
+            yield CardRow(place, mains[key[0]], value, label, set(measure_names(detail.get("detailFontColor"))))
 
 
 def extension_measures(extensions: List[Dict[str, Any]]) -> Set[str]:
@@ -73,6 +116,7 @@ def from_pbix(path: Path) -> ReportRefs:
             place = f"{page} / {visual.get('visualType', 'group')}"
             # Not `query` and `dataTransforms`: they are caches that can be out of date.
             refs.add(measure_names([container["config"], container.get("filters")]), place)
+            refs.card_rows += card_rows(visual, page)
     return refs
 
 
@@ -92,6 +136,7 @@ def from_pbir(folder: Path) -> ReportRefs:
             container = read(visual_file)
             kind = container.get("visual", {}).get("visualType", "group")
             refs.add(measure_names(container), f"{page['displayName']} / {kind}")
+            refs.card_rows += card_rows(container.get("visual", {}), page["displayName"])
     for bookmark in (definition / "bookmarks").glob("*.bookmark.json"):
         refs.bookmarks.update(measure_names(read(bookmark)))
     return refs

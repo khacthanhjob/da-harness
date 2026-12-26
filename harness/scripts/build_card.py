@@ -3,6 +3,7 @@
 For every main measure and every period, creates
   calculation: compared value, difference, difference %
   display:     title of the period, label ("17% ▲"), color of the label
+How they are organized: harness/design/MEASURE_RULES.md
 
 1. Preview, then create the measures in the open report (save with Ctrl+S afterwards):
      python harness/scripts/build_card.py --origin "Measure A=Label A" --origin "Measure B=Label B"
@@ -35,7 +36,8 @@ from pbi_mcp_client import PowerBIMCPClient  # noqa: E402
 from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
 from read_pbix import load_model  # noqa: E402
 
-CARD_LAYERS = ["period", "diff", "diff_pct", "label", "title", "color"]
+# Layers that these need, such as diff_pct, are added by themselves.
+CARD_LAYERS = ["period", "diff", "label", "title", "color"]
 VISUAL_SCHEMA = "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json"
 MARGIN, CARD_HEIGHT = 24, 180
 
@@ -206,8 +208,8 @@ def print_plan(plan: Dict[str, Any]) -> None:
     for card in plan["cards"]:
         print(f"\n[{card['origin']}]")
         for names in card["periods"]:
-            for layer in CARD_LAYERS:
-                print(f"  {marks[action[names[layer]]]:<9} {layer:<9} {names[layer]}")
+            for layer, name in names.items():
+                print(f"  {marks[action[name]]:<9} {layer:<9} {name}")
     print()
 
 

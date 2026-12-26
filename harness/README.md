@@ -147,6 +147,8 @@ python harness\scripts\build_measure_graph.py --model-json output\semantic_model
 | Display | `label` | `17% ▲`, or `–` when there is nothing to compare with |
 | Display | `color` | Good, bad or neutral color, always from the same difference as the label |
 
+How the measures are organized, named and calculated: [`design/MEASURE_RULES.md`](design/MEASURE_RULES.md). The label of a measure that is itself a percentage (its format string contains `%`) shows percentage points, e.g. `2.5 điểm % ▲`.
+
 Create the measures in the open report, then save with Ctrl+S (without `--apply` nothing is written):
 
 ```powershell
@@ -227,6 +229,9 @@ python harness\scripts\check_model.py "source\<report A>.pbix" "source\<report B
 | M8 | Measures without a description |
 | M9, M10 | Auto date/time tables; bidirectional or many-to-many relationships |
 | M11 | A date table with a fixed end date that has passed |
+| K1 | Card labels not calculated from the main measure and the compared value of their row |
+| K2 | Label colors taken from something other than that difference |
+| K3 | Change in % that is not divided by the compared value |
 | C1 | With two or more models: same measure name, different formula |
 
 `LỖI` makes the exit code 1; `NHẮC` needs a look. `--all` lists every item.

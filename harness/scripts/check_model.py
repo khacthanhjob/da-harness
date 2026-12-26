@@ -89,6 +89,47 @@ def unused_measures(model: Dict[str, Any], report: ReportRefs) -> List[str]:
     return sorted(set(by_measure) - reached)
 
 
+def check_card_rows(model: Dict[str, Any], report: ReportRefs) -> List[Finding]:
+    """Labels and colors that do not compare the two numbers on their row. See design/MEASURE_RULES.md."""
+    by_measure, _ = dependencies(model)
+    codes = {m["name"]: clean(m.get("expression", "")) for m in model["measures"]}
+
+    def reach(name: str) -> Set[str]:
+        found: Set[str] = set()
+        pending = list(by_measure[name])
+        while pending:
+            item = pending.pop()
+            if item not in found:
+                found.add(item)
+                pending.extend(by_measure[item])
+        return found
+
+    labels: Dict[str, None] = {}
+    colors: Dict[str, None] = {}
+    percents: Dict[str, None] = {}
+    for row in report.card_rows:
+        if not {row.main, row.value, row.label, *row.colors} <= set(by_measure):
+            continue  # reported as M1
+        where = f"{row.place}: [{row.main}] so với [{row.value}]"
+        if not {row.main, row.value} <= reach(row.label):
+            labels[f"{where}, nhãn [{row.label}]"] = None
+            continue
+        for color in sorted(row.colors):
+            if not {row.main, row.value} <= reach(color):
+                colors[f"{where}, màu [{color}]"] = None
+        steps = {row.label, *by_measure[row.label]} - {row.main, row.value}
+        divided = [n for n in steps if re.search(r"\bDIVIDE\s*\(", codes[n], re.IGNORECASE)]
+        if divided and not any(row.value in by_measure[n] for n in divided):
+            percents[f"{where}, nhãn [{row.label}]"] = None
+    return [
+        (WARN, code, message, list(items)) for code, message, items in (
+            ("K1", "nhãn trên card không tính từ chỉ số chính và giá trị so sánh của dòng đó", labels),
+            ("K2", "màu của nhãn không lấy từ chênh lệch giữa hai số trên dòng đó", colors),
+            ("K3", "phần trăm thay đổi không chia cho giá trị so sánh", percents),
+        ) if items
+    ]
+
+
 def unused_variables(code: str) -> List[str]:
     names = re.findall(r"\bVAR\s+(\w+)\s*=", code, re.IGNORECASE)
     return [n for n in names if len(re.findall(rf"\b{re.escape(n)}\b", code, re.IGNORECASE)) == 1]
@@ -139,6 +180,7 @@ def check_model(model: Dict[str, Any], report: Optional[ReportRefs], today: date
         ])
 
     if report:
+        found += check_card_rows(model, report)
         add(WARN, "M7", "measure có vẻ không dùng (rà lại trước khi xoá)", unused_measures(model, report))
     add(WARN, "M8", "measure chưa có mô tả", [m["name"] for m in model["measures"] if not m.get("description")])
     add(WARN, "M9", "bảng ngày ẩn do Auto date/time sinh ra, nên tắt và dùng một bảng Date chung", [
@@ -207,7 +249,7 @@ def main() -> int:
         for finding in findings:
             print_finding(finding, args.all)
         if not report:
-            print("  Bỏ qua M1, M7: chưa có báo cáo (thêm --report)")
+            print("  Bỏ qua M1, M7, K1-K3: chưa có báo cáo (thêm --report)")
         elif any(c.get("isCalculated") and not c.get("expression") for c in model["columns"]):
             print("  Lưu ý M7: model này không kèm công thức cột tính toán, nên có thể báo thừa nhầm")
 
