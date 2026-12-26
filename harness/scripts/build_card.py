@@ -12,6 +12,7 @@ How they are organized: harness/design/MEASURE_RULES.md
      ... --validate-dax --apply    create the measures
 2. Add the card to a page of a .pbip report (PBIR format):
      ... --report "source/<Name>.Report" --page "<page>"
+   Then the rows are checked against their main measure (check_card_values.py): exit code 1 = conflicts.
 
 Settings in harness.json: cardPeriods and language (required), cardColors, lowerIsBetter.
 """
@@ -31,11 +32,13 @@ from automate_measures import (  # noqa: E402
     load_templates,
     validate_plan_dax_via_mcp,
 )
+from check_card_values import check_cards, report_findings  # noqa: E402
 from desktop_bridge import apply_changes  # noqa: E402
 from extract_model import connect_to_model, extract_full_model  # noqa: E402
 from pbi_mcp_client import PowerBIMCPClient  # noqa: E402
 from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
 from read_pbix import load_model  # noqa: E402
+from report_refs import load_refs  # noqa: E402
 
 # Layers that these need, such as diff_pct, are added by themselves.
 CARD_LAYERS = ["period", "diff", "label", "title", "compare", "color"]
@@ -296,7 +299,10 @@ def main() -> int:
             print(f"Đã ghi card vào {path}")
             if config["autoReload"]:
                 print(apply_changes(args.report)[1])
-            return 0
+            if args.model:
+                print("Chưa kiểm tra ngữ nghĩa: cần báo cáo đang mở. Chạy check_card_values.py khi đã mở.")
+                return 0
+            return report_findings(*check_cards(model, load_refs(args.report), config, args.instance, args.page))
         if args.validate_dax or args.apply:
             run_in_desktop(plan, args.instance, args.validate_dax, args.apply)
     except (OSError, ValueError, RuntimeError) as error:

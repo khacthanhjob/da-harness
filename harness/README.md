@@ -237,6 +237,9 @@ python harness\scripts\check_model.py "source\<report A>.pbix" "source\<report B
 | K1 | Card labels not calculated from the main measure and the compared value of their row |
 | K2 | Label colors taken from something other than that difference |
 | K3 | Change in % that is not divided by the compared value |
+| K4 | A compared value that belongs to another measure |
+| K5 | A main measure that depends on the label, color or text of its own row |
+| K6–K9 | Numbers, arrows, colors or blanks of a row that contradict the main measure (K9, a reminder: two periods with the same compared value). Needs the report open in Power BI Desktop: `python harness\scripts\check_card_values.py <Name.Report>`. `build_card.py --report` runs it by itself |
 | C1 | With two or more models: same measure name, different formula |
 
 `LỖI` makes the exit code 1; `NHẮC` needs a look. `--all` lists every item.

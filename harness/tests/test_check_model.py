@@ -94,6 +94,18 @@ class CheckModelTest(unittest.TestCase):
         self.assertEqual(found("Compare", "Label", "A"), ["K2"])
         self.assertEqual(found("Title", "PY", "A"), [])
 
+    def test_rows_of_another_measure_and_circles(self):
+        def found(m, *rows):
+            return [code for _, code, _, _ in check_card_rows(m, ReportRefs(card_rows=list(rows)))]
+
+        texts = {"A": "1", "B": "2", "BPY": "CALCULATE([B], T[x])", "BText": '"PY: " & [BPY]', "Label": "[A] - 1",
+                 "BLabel": "[B] - [BPY]", "Direct": '"LM: " & LastMonth([A])'}
+        own = CardRow("Trang", "B", "BText", "BLabel", set(), in_title=True)
+        self.assertEqual(found(model(**texts), own, CardRow("Trang", "A", "BText", "Label", set(), in_title=True)), ["K4"])
+        self.assertEqual(found(model(**texts), CardRow("Trang", "A", "Direct", "Label", set(), in_title=True)), [])
+        circle = model(A="IF([Color] = 1, 1)", PY="CALCULATE([A], T[x])", Label="DIVIDE([A] - [PY], [PY])", Color="1")
+        self.assertIn("K5", found(circle, CardRow("Trang", "A", "PY", "Label", {"Color"})))
+
     def test_leftover_card_settings_are_ignored(self):
         def field(name):
             return {"expr": {"Measure": {"Property": name}}}

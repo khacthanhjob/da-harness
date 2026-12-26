@@ -1,6 +1,6 @@
 # Quy tắc measure phụ của card
 
-Áp dụng khi tạo measure cho card KPI và mọi measure dạng nhãn đi kèm. Mục có mã (K1, K2...) được `harness/scripts/check_model.py` kiểm tra tự động. Chỉ số nào, so với kỳ nào là do project chọn (`cardPeriods`, `lowerIsBetter`...); file này chỉ nói cách tổ chức.
+Áp dụng khi tạo measure cho card KPI và mọi measure dạng nhãn đi kèm. Mục có mã (K1, K2...) được `check_model.py` và `check_card_values.py` kiểm tra tự động. Chỉ số nào, so với kỳ nào là do project chọn (`cardPeriods`, `lowerIsBetter`...); file này chỉ nói cách tổ chức.
 
 ## 1. Cấu trúc một card
 
@@ -90,7 +90,29 @@ Dòng so với kỳ trước luôn tạo bằng script, không viết tay:
 python harness\scripts\build_card.py --origin "Measure A=Chỉ số A" --validate-dax --apply
 ```
 
-## 6. Kiểm tra
+## 6. Kiểm tra ngữ nghĩa sau khi dựng card
+
+Dựng hoặc sửa card xong thì **luôn** kiểm tra dòng phụ có mâu thuẫn với measure chính không. Card chỉ được giao khi không còn mục K1–K8; K9 thì xem và quyết định.
+
+| Mã | Mâu thuẫn |
+| --- | --- |
+| K1–K3 | Nhãn, màu hoặc phép chia sai công thức (mục 4) |
+| K4 | Giá trị so sánh trên dòng phụ thuộc về chỉ số khác |
+| K5 | Measure chính phụ thuộc ngược vào nhãn, màu hoặc chữ của dòng phụ. Measure chính không bao giờ dùng measure phụ |
+| K6 | Thay đổi không khớp số chính và giá trị so sánh, ví dụ bên trái là tháng trước mà bên phải tính theo năm trước, hoặc khác đơn vị |
+| K7 | Mũi tên ngược chiều; tăng và giảm cùng màu; màu ngược với `lowerIsBetter` |
+| K8 | Có thay đổi mà không có giá trị so sánh, hoặc ngược lại |
+| K9 | (Nhắc) Hai dòng ghi kỳ khác nhau nhưng cùng một giá trị so sánh, ví dụ chọn cả năm thì dòng "tháng trước" lại hiện số năm trước. Tên kỳ phải đổi theo cách tính, hoặc để dòng đó trống |
+
+K1–K5 xem công thức. K6–K9 tính số thật ở năm khoảng ngày (tháng dở, trọn tháng, từ đầu năm, 7 ngày, một tháng năm trước), vì lỗi thường chỉ lộ ra ở một loại kỳ. `build_card.py --report` tự chạy sau khi thêm card; chạy lại bằng tay, cần báo cáo đang mở:
+
+```powershell
+python harness\scripts\check_card_values.py "source\<Tên báo cáo>.Report"
+```
+
+Script chỉ đọc, không áp dụng bộ lọc của báo cáo. Vẫn phải tự xem: tên chỉ số có đúng với measure không, và kỳ ghi trên dòng phụ có đúng với cách tính không. K6 chỉ biết hai bên khớp nhau, không đọc được chữ "Năm 2024".
+
+Chỉ có `.pbix`, không mở Power BI Desktop (K1–K5):
 
 ```powershell
 python harness\scripts\check_model.py "source\<Tên báo cáo>.pbix"

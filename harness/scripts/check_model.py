@@ -107,14 +107,26 @@ def check_card_rows(model: Dict[str, Any], report: ReportRefs) -> List[Finding]:
     labels: Dict[str, None] = {}
     colors: Dict[str, None] = {}
     percents: Dict[str, None] = {}
+    foreign: Dict[str, None] = {}
+    circular: Dict[str, None] = {}
+    mains = {row.main for row in report.card_rows}
     for row in report.card_rows:
         if not {row.main, row.value, row.label, *row.colors} <= set(by_measure):
             continue  # reported as M1
         value = row.value
+        display = {row.label, *row.colors} | ({value} if row.in_title else set())
+        used = sorted(display & reach(row.main))
+        if used:
+            circular[f"{row.place}: [{row.main}] dùng [{'], ['.join(used)}]"] = None
         if row.in_title:
-            # An ordinary title does not depend on the main measure: then the row compares nothing.
             value = next((n for n in sorted(by_measure[value]) if row.main in reach(n)), None)
+            if not value and row.main in by_measure[row.value]:
+                value = row.main  # the text calculates the compared value itself
             if not value:
+                # An ordinary title does not depend on any main measure: then the row compares nothing.
+                others = sorted(reach(row.value) & (mains - {row.main}))
+                if others:
+                    foreign[f"{row.place}: [{row.main}], bên trái [{row.value}] lấy từ [{'], ['.join(others)}]"] = None
                 continue
         where = f"{row.place}: [{row.main}] so với [{value}]"
         if not {row.main, value} <= reach(row.label):
@@ -125,13 +137,15 @@ def check_card_rows(model: Dict[str, Any], report: ReportRefs) -> List[Finding]:
                 colors[f"{where}, màu [{color}]"] = None
         steps = {row.label, *by_measure[row.label]} - {row.main, value}
         divided = [n for n in steps if re.search(r"\bDIVIDE\s*\(", codes[n], re.IGNORECASE)]
-        if divided and not any(value in by_measure[n] for n in divided):
+        if divided and value != row.main and not any(value in by_measure[n] for n in divided):
             percents[f"{where}, nhãn [{row.label}]"] = None
     return [
         (WARN, code, message, list(items)) for code, message, items in (
             ("K1", "nhãn trên card không tính từ chỉ số chính và giá trị so sánh của dòng đó", labels),
             ("K2", "màu của nhãn không lấy từ chênh lệch giữa hai số trên dòng đó", colors),
             ("K3", "phần trăm thay đổi không chia cho giá trị so sánh", percents),
+            ("K4", "giá trị so sánh trên dòng phụ thuộc về chỉ số khác", foreign),
+            ("K5", "measure chính phụ thuộc ngược vào nhãn, màu hoặc chữ của dòng phụ", circular),
         ) if items
     ]
 
@@ -255,7 +269,7 @@ def main() -> int:
         for finding in findings:
             print_finding(finding, args.all)
         if not report:
-            print("  Bỏ qua M1, M7, K1-K3: chưa có báo cáo (thêm --report)")
+            print("  Bỏ qua M1, M7, K1-K5: chưa có báo cáo (thêm --report)")
         elif any(c.get("isCalculated") and not c.get("expression") for c in model["columns"]):
             print("  Lưu ý M7: model này không kèm công thức cột tính toán, nên có thể báo thừa nhầm")
 
