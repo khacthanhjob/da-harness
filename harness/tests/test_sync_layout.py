@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from check_report_design import Page, Visual, check_consistency, check_page, load_pbir  # noqa: E402
 from project_config import DEFAULTS, ProjectConfig  # noqa: E402
 from report_fonts import Text  # noqa: E402
-from sync_layout import literal, register_image, snap_values, sync_fonts, sync_page, sync_space  # noqa: E402
+from sync_layout import literal, register_image, snap_values, sync_corners, sync_fonts, sync_page, sync_space  # noqa: E402
 
 CONFIG = ProjectConfig({"fontFamily": "Arial"})
 
@@ -66,6 +66,40 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(items[0].data["visual"]["visualContainerObjects"]["subTitle"][0]["properties"]["show"], literal(False))
         chart = Visual("lineChart", 0, 0, 10, 10, "Chỉ số A theo nhóm", texts=[Text("chartSubtitle", 11, None)])
         self.assertEqual([code for _, code, _ in check_page(Page("P", 1920, 900, [chart]))], ["T5"])
+
+    def test_corners(self):
+        radius = DEFAULTS["cornerRadius"]
+        kinds = ("lineChart", "cardVisual", "advancedSlicerVisual", "pageNavigator", "slicer")
+        data = {kind: {"visualType": kind} for kind in kinds}
+        for item in data.values():
+            sync_corners(item, radius)
+        self.assertEqual(data["lineChart"]["visualContainerObjects"]["border"][0]["properties"], {"radius": literal(10)})
+        for kind, value in (("cardVisual", 10), ("advancedSlicerVisual", 6)):
+            tile = data[kind]["objects"]["shapeCustomRectangle"][0]
+            self.assertEqual(tile["properties"]["rectangleRoundedCurve"], literal(value))
+            self.assertEqual(tile["properties"]["tileShape"], literal("rectangleRoundedByPixel"))
+            self.assertEqual(tile["selector"], {"id": "default"})
+        self.assertEqual(data["slicer"]["objects"]["dropdown"][0]["properties"], {"borderRadius": literal(6)})
+
+        pill = {"visualType": "actionButton", "objects": {"shape": [{"properties": {"tileShape": literal("pill")}}]}}
+        image, off = {"visualType": "image"}, {"visualType": "lineChart"}
+        before = json.dumps([pill, image, off])
+        for item in (pill, image):
+            sync_corners(item, radius)
+        sync_corners(off, {"panel": None, "control": None})
+        self.assertEqual(json.dumps([pill, image, off]), before)
+
+    def test_checker_reports_corners(self):
+        page = self.page("A", visual("cardVisual", 24, 100, 300, 100, "T.M", objects={"shapeCustomRectangle": [
+            {"properties": {"tileShape": literal("rectangleRounded"), "rectangleRoundedCurve": literal(10)},
+             "selector": {"id": "default"}}]}))
+        (self.report / "definition/report.json").write_text("{}")
+
+        def codes():
+            return [code for _, code, _ in check_page(load_pbir(self.report)[1][0]) if code == "L12"]
+        self.assertEqual(codes(), ["L12"])
+        self.sync(page)
+        self.assertEqual(codes(), [])
 
     def test_titles_and_content_have_their_own_font(self):
         data = {"visualType": "cardVisual"}

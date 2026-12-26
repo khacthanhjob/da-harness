@@ -20,8 +20,8 @@ from header_rows import KINDS, date_table, filter_kind, rows_of  # noqa: E402
 from header_gap import header_and_body  # noqa: E402
 from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
 from project_config import DEFAULTS  # noqa: E402
-from report_fonts import Text, load_themes, visual_texts  # noqa: E402
-from sync_layout import FILTER_TYPES, MIN_PAGE_WIDTH, TITLE_ROLES  # noqa: E402
+from report_fonts import Text, literal_value, load_themes, theme_value, visual_texts  # noqa: E402
+from sync_layout import FILTER_TYPES, MIN_PAGE_WIDTH, TITLE_ROLES, corner_parts  # noqa: E402
 
 ERROR, WARN = "LỖI", "NHẮC"
 MISALIGN_PX = 4
@@ -58,6 +58,8 @@ class Visual:
     filter_field: str = ""
     fields: List[str] = field(default_factory=list)
     filter_kind: str = ""  # one of header_rows.KINDS
+    # {(where, object, property): value} of the corners, from the visual itself or else the theme
+    corners: Dict[Tuple[str, str, str], Any] = field(default_factory=dict)
 
     @property
     def is_chart(self) -> bool:
@@ -98,6 +100,25 @@ def filter_field(visual_type: str, projections: List[Dict[str, Any]]) -> str:
     return projections[0].get("queryRef", "") if visual_type in FILTER_TYPES and projections else ""
 
 
+def read_corners(
+    kind: str, objects: Dict[str, Any], containers: Dict[str, Any], themes: List[Dict[str, Any]]
+) -> Dict[Tuple[str, str, str], Any]:
+    found = {}
+    for where, name, prop, _, _ in corner_parts(kind, DEFAULTS["cornerRadius"]):
+        items = (objects if where == "objects" else containers).get(name, [])
+        own = [literal_value(i["properties"][prop]) for i in items
+               if prop in i.get("properties", {}) and i.get("selector") in (None, {"id": "default"})]
+        found[where, name, prop] = own[-1] if own else theme_value(themes, kind, name, prop)
+    return found
+
+
+def wrong_corners(visual: Visual, radius: Dict[str, Optional[float]]) -> bool:
+    shape = visual.corners.get(("objects", "shape", "tileShape"))
+    return any((visual.corners[where, name, prop] or False) != (value or False)
+               for where, name, prop, value, _ in corner_parts(visual.type, radius, shape)
+               if (where, name, prop) in visual.corners)
+
+
 def load_pbix(path: Path) -> Tuple[str, List[Page]]:
     with zipfile.ZipFile(path) as archive:
         if "Report/Layout" not in archive.namelist():
@@ -126,6 +147,7 @@ def load_pbix(path: Path) -> Tuple[str, List[Page]]:
                 filter_field(visual["visualType"], [p for role in visual.get("projections", {}).values() for p in role]),
                 [p.get("queryRef", "") for role in visual.get("projections", {}).values() for p in role],
                 filter_kind(visual["visualType"], visual.get("objects", {}), "") if visual["visualType"] in FILTER_TYPES else "",
+                read_corners(visual["visualType"], visual.get("objects", {}), visual.get("vcObjects", {}), themes),
             ))
         pages.append(page)
     return theme.get("customTheme", {}).get("name", ""), pages
@@ -166,6 +188,8 @@ def load_pbir(folder: Path) -> Tuple[str, List[Page]]:
                 [p.get("queryRef", "") for state in visual.get("query", {}).get("queryState", {}).values()
                  for p in state.get("projections", [])],
                 filter_kind(visual["visualType"], visual.get("objects", {}), "") if visual["visualType"] in FILTER_TYPES else "",
+                read_corners(
+                    visual["visualType"], visual.get("objects", {}), visual.get("visualContainerObjects", {}), themes),
             ))
         pages.append(page)
     return theme.get("customTheme", {}).get("name", ""), pages
@@ -232,6 +256,12 @@ def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple
     subtitles = sum(1 for v in charts if any(t.role == "chartSubtitle" for t in v.texts))
     if subtitles and not config["chartSubtitles"]:
         found.append((ERROR, "T5", f"{subtitles} chart đang bật tên phụ (sub title)"))
+
+    radius = {**DEFAULTS["cornerRadius"], **config["cornerRadius"]}
+    corners = sum(1 for v in page.visuals if not v.hidden and wrong_corners(v, radius)
+                  and not (len(v.fields) == 1 and v.fields[0] in config.update_measures()))
+    if corners:
+        found.append((ERROR, "L12", f"{corners} đối tượng có góc bo khác quy tắc"))
 
     placed_charts = [v for v in placed if v.is_chart]
     for a, b in combinations(placed_charts, 2):

@@ -68,6 +68,17 @@ Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung
   - mỗi nhóm có **nhãn ở trên**, cùng kiểu chữ với nhãn của dropdown, nói rõ nhóm lọc theo gì;
   - trong một nhóm các nút sát nhau 8 px, **hai nhóm cách nhau 32 px**;
   - mọi nhóm dùng chung một kiểu nút. Không phân biệt bằng màu nền, vì màu dùng để chỉ nút đang chọn.
+- **L12.** Mọi đối tượng cùng loại có **góc bo bằng nhau** (đổi ở `cornerRadius`):
+
+  | Loại | Đối tượng | Góc bo |
+  | --- | --- | --- |
+  | Khung (`panel`) | Chart, bảng, ma trận, bản đồ, card | 10 px |
+  | Điều khiển (`control`) | Nút lọc, nút bấm, thanh chọn trang, dropdown | 6 px |
+
+  - Đối tượng nhỏ bo ít hơn đối tượng lớn, để nhìn cùng độ mềm. Bo cả bốn góc như nhau.
+  - Dùng kiểu **Rounded rectangle (px)**, không dùng kiểu **(%)**: tính theo % thì card cao thấp khác nhau sẽ bo khác nhau.
+  - Logo, ảnh, đường kẻ và nút có hình riêng (tròn, mũi tên) giữ nguyên. Ô nhập của bộ lọc ngày luôn vuông: Power BI chưa có chỗ chỉnh.
+  - `sync_layout.py` áp dụng cho cả báo cáo; card mới tạo cũng chạy lại script này.
 - Lề trang 24 px. Trang cao hơn màn hình thì đặt **View > Page view > Fit to width** để cuộn dọc mà chữ không bị thu nhỏ.
 - Các KPI cùng hàng có cùng kích thước. Bộ lọc nằm cùng một chỗ trên mọi trang.
 - Mỗi trang trả lời một câu hỏi chính; chart quan trọng nhất lớn nhất và nằm phía trên bên trái.

@@ -176,7 +176,7 @@ Settings in `harness.json`: `cardPeriods` (periods on the card), `cardColors` (`
 
 ## Header, Font Sizes and Visual Sizes
 
-`sync_layout.py` gives every page of a `.pbip` report (PBIR format) one font size per kind of text, little empty space inside charts, tables and cards, and equal sizes for visuals whose edges almost line up. Keep a copy or a commit first. If the report is open in Power BI Desktop, save it before running with `--apply`; the changes then appear there right away.
+`sync_layout.py` gives every page of a `.pbip` report (PBIR format) one font size per kind of text, little empty space inside charts, tables and cards, the same rounded corners (rule L12), and equal sizes for visuals whose edges almost line up. Keep a copy or a commit first. If the report is open in Power BI Desktop, save it before running with `--apply`; the changes then appear there right away.
 
 ```powershell
 python harness\scripts\sync_layout.py "source\<report>.Report"          # list the changes
@@ -238,11 +238,12 @@ python harness\scripts\pair_columns.py "source\<report>.Report" --apply  # write
 },
 "fontSizes": {"chartTitle": 14, "cardValue": 24},
 "chartSpace": {"barGap": null},
+"cornerRadius": {"panel": 10, "control": 6},
 "titleFontFamily": "<font for titles and labels>",
 "fontFamily": "<font for numbers and everything else>"
 ```
 
-Subtitles of charts are turned off; `"chartSubtitles": true` keeps them. `null` in `fontSizes` or `chartSpace` leaves that property alone; `"compactCards": false` leaves cards alone.
+Subtitles of charts are turned off; `"chartSubtitles": true` keeps them. `cornerRadius` is in px: `panel` for charts, tables and cards, `control` for buttons, dropdowns and page navigation. `null` in `fontSizes`, `chartSpace` or `cornerRadius` leaves that property alone; `"compactCards": false` leaves cards alone.
 
 Leave `logo` out when a page already has one, or when the page background contains it. All settings and defaults are in `scripts/project_config.py`.
 
