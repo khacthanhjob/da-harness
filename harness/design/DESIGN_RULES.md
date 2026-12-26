@@ -92,10 +92,8 @@ Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung
   3. trường có nhiều giá trị, nhất là ngày, đặt ở **hàng**, không trải theo cột. Cuộn dọc thì được.
 
   Script ước lượng theo tiêu đề và cỡ chữ, không đọc số liệu; sau khi chạy thì chụp lại trang để nhìn.
-- **L15.** Nhóm nút lọc đang **không lọc gì thì mọi nút đều sáng**, để người xem hiểu là đang tính tất cả. `header_rows.py` làm sẵn, kèm nút **All** ở đầu nhóm (đổi chữ ở `header.selectAllButton`):
-  - đang sáng hết, bấm một nút là **bỏ** nút đó ra;
-  - muốn xem riêng một nút: bấm All để tắt hết, rồi bấm nút đó. Bấm All lần nữa để quay lại tất cả;
-  - nhóm nút luôn bắt buộc chọn một (Force selection) thì giữ nguyên.
+- **L15.** Nhóm nút lọc: **bấm một nút là lọc ngay nút đó**, bấm lại để bỏ lọc. Khi không lọc, các nút không sáng; nút sáng luôn là nút đang lọc.
+  - Báo cáo nào cần mọi nút sáng khi không lọc thì đặt `header.selectAllButton` thành chữ của nút chọn tất cả, ví dụ `"All"`. Đổi lại, muốn xem riêng một nút phải bấm hai lần: bấm All để tắt hết, rồi bấm nút đó. Vì vậy chỉ bật khi được yêu cầu.
 - Lề trang 24 px. Trang cao hơn màn hình thì đặt **View > Page view > Fit to width** để cuộn dọc mà chữ không bị thu nhỏ.
 - Các KPI cùng hàng có cùng kích thước. Bộ lọc nằm cùng một chỗ trên mọi trang.
 - Mỗi trang trả lời một câu hỏi chính; chart quan trọng nhất lớn nhất và nằm phía trên bên trái.

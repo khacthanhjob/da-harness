@@ -4,8 +4,8 @@
   Row 2: button filters, dropdown filters                      date filters
 
 Every set of buttons shows its name above it and stands apart from the next set (rule L11). Labels and boxes of all
-filters line up, without the empty space Power BI leaves around them (rule L13). While a set of buttons filters nothing,
-all its buttons look selected (rule L15).
+filters line up, without the empty space Power BI leaves around them (rule L13). A click on a button filters by
+that button (rule L15).
 
 Existing parts are moved and kept, with their selections. A missing title is created; a missing logo or page navigation
 is copied from another page (navigation only when the report has several pages). Everything below moves by the same
@@ -35,6 +35,7 @@ from sync_layout import (  # noqa: E402
 
 # Space between the name of a set of buttons and the buttons: they start at the same height as the box of a dropdown.
 LABEL_GAP = 7
+SELECT_ALL = {"id": "series:selectall"}  # the "select all" button of a set
 KINDS = ["button", "dropdown", "date"]  # left to right
 Template = Tuple[Dict[str, Any], float, float]  # visual, width, height
 
@@ -158,6 +159,19 @@ def shows_all(objects: Dict[str, Any]) -> bool:
             and (filtered or button_setting(objects, "data", "isInvertedSelectionMode") is True))
 
 
+def resize_buttons(item: Item, change: int) -> None:
+    """Make room for `change` more buttons of the same size, in a set with one row."""
+    objects = item.data["visual"]["objects"]
+    count, rows, space = (button_setting(objects, "layout", name) for name in ("columnCount", "rowCount", "cellPadding"))
+    if rows != 1 or not isinstance(count, (int, float)) or count < 1 or count + change < 1:
+        return
+    space = space if isinstance(space, (int, float)) else 8
+    item.position["width"] = round((item.position["width"] + space) * (count + change) / count - space)
+    base = next(entry for entry in objects["layout"] if not entry.get("selector"))["properties"]
+    for name in ("columnCount", "maxTiles"):
+        base[name] = {"expr": {"Literal": {"Value": f"{int(count) + change}L"}}}
+
+
 def show_all_buttons(item: Item, text: str) -> None:
     """Show every button as selected while nothing is filtered, and add the "select all" button, called `text`.
 
@@ -167,23 +181,32 @@ def show_all_buttons(item: Item, text: str) -> None:
     objects = item.data["visual"].setdefault("objects", {})
     if button_setting(objects, "selection", "strictSingleSelect") is True:
         return
-    entries, selector = objects.setdefault("value", []), {"id": "series:selectall"}
-    if not any(entry.get("selector") == selector and "text" in entry["properties"] for entry in entries):
+    entries = objects.setdefault("value", [])
+    if not any(entry.get("selector") == SELECT_ALL and "text" in entry["properties"] for entry in entries):
         # Power BI's own text, "Deselect all", does not fit on a small button.
-        entries.append({"properties": {"text": literal(text)}, "selector": selector})
+        entries.append({"properties": {"text": literal(text)}, "selector": dict(SELECT_ALL)})
     if button_setting(objects, "selection", "selectAllCheckboxEnabled") is not True:
         set_property(objects, "selection", "selectAllCheckboxEnabled", True)
-        count, rows = (button_setting(objects, "layout", name) for name in ("columnCount", "rowCount"))
-        if isinstance(count, (int, float)) and count >= 1 and rows == 1:  # one more button of the same size
-            space = button_setting(objects, "layout", "cellPadding")
-            space = space if isinstance(space, (int, float)) else 8
-            item.position["width"] = round((item.position["width"] + space) * (count + 1) / count - space)
-            for name in ("columnCount", "maxTiles"):
-                set_property(objects, "layout", name, 0)
-                next(e for e in objects["layout"] if not e.get("selector"))["properties"][name] = {
-                    "expr": {"Literal": {"Value": f"{int(count) + 1}L"}}}
+        resize_buttons(item, 1)
     if not any("filter" in entry.get("properties", {}) for entry in objects.get("general", [])):
         set_property(objects, "data", "isInvertedSelectionMode", True)
+
+
+def one_click_buttons(item: Item) -> None:
+    """Undo `show_all_buttons`: a click filters by the clicked button. Other sets of buttons stay as they are."""
+    objects = item.data["visual"].get("objects", {})
+    if not any(entry.get("selector") == SELECT_ALL for entry in objects.get("value", [])):
+        return
+    if button_setting(objects, "selection", "selectAllCheckboxEnabled") is True:
+        resize_buttons(item, -1)
+    objects["value"] = [entry for entry in objects["value"] if entry.get("selector") != SELECT_ALL]
+    for name, prop in (("selection", "selectAllCheckboxEnabled"), ("data", "isInvertedSelectionMode")):
+        for entry in objects.get(name, []):
+            entry.get("properties", {}).pop(prop, None)
+        objects[name] = [entry for entry in objects.get(name, []) if entry.get("properties")]
+    for name in ("value", "selection", "data"):
+        if not objects[name]:
+            del objects[name]
 
 
 def label_slicer(item: Item, size: Optional[float], family: Optional[str]) -> None:
@@ -307,10 +330,12 @@ def build_header(
         if item not in filters:
             filters.append(item)
     before = [(item, copy.deepcopy(item.data)) for item in filters]
-    if header["selectAllButton"]:
-        for item in filters:
-            if item.type == "advancedSlicerVisual":
+    for item in filters:
+        if item.type == "advancedSlicerVisual":
+            if header["selectAllButton"]:
                 show_all_buttons(item, header["selectAllButton"])
+            else:
+                one_click_buttons(item)
     places = filter_places(filters, margin, right, gap, date_table(config),
                            {**DEFAULTS["header"]["filterInset"], **header["filterInset"]})
     if places is None:

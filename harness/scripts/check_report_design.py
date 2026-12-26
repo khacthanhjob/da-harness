@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fit_tables import measure_table  # noqa: E402
-from header_rows import KINDS, date_table, filter_inset, filter_kind, rows_of, shows_all  # noqa: E402
+from header_rows import KINDS, SELECT_ALL, date_table, filter_inset, filter_kind, rows_of, shows_all  # noqa: E402
 from header_gap import header_and_body  # noqa: E402
 from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
 from project_config import DEFAULTS  # noqa: E402
@@ -312,6 +312,9 @@ def check_filter_order(page: Page, filters: List[Visual], config: ProjectConfig)
             return [(ERROR, "L11", f"hai nhóm nút quá sát nhau, cần ít nhất {2 * config['visualGap']:g} px")]
         if header["selectAllButton"] and not all(shows_all(v.filter_objects) for v in sets):
             return [(ERROR, "L15", "nhóm nút chưa hiện là chọn hết khi không lọc")]
+        if not header["selectAllButton"] and any(
+                entry.get("selector") == SELECT_ALL for v in sets for entry in v.filter_objects.get("value", [])):
+            return [(ERROR, "L15", "nhóm nút phải bấm hai lần mới lọc được một nút; chạy lại header_rows.py")]
         if max(v.y for v in row) - min(v.y for v in row) > TOLERANCE_PX:
             return [(ERROR, "L13", "các bộ lọc trong một hàng không thẳng mép trên")]
         if any(v.type == "slicer" and v.title and v.title_shown for v in row):
