@@ -64,6 +64,20 @@ def theme_value(themes: List[Dict[str, Any]], kind: str, name: str, prop: str) -
     return None
 
 
+def panel_radius(themes: List[Dict[str, Any]]) -> Any:
+    """How round the theme makes the frame of a chart or table."""
+    return next((r for r in (theme_value(themes, kind, "border", "radius") for kind in ("tableEx", "lineChart"))
+                 if r is not None), None)
+
+
+def report_themes(report: Path) -> List[Dict[str, Any]]:
+    """The themes of a .Report folder."""
+    file = report / "definition" / "report.json"
+    collection = json.loads(file.read_text(encoding="utf-8-sig")).get("themeCollection", {}) if file.is_file() else {}
+    return load_themes(collection, [str(p) for p in report.glob("StaticResources/**/*.json")],
+                       lambda name: Path(name).read_bytes())
+
+
 def theme_font(themes: List[Dict[str, Any]], role: str) -> Optional[str]:
     text_class = "title" if role in TITLE_ROLES else "label"
     return next((t["textClasses"][text_class]["fontFace"] for t in themes

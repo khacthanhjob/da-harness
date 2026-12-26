@@ -43,6 +43,8 @@ AXIS_CHARTS = {
 # The axis on the right has its own font settings, kept in a different place by each kind of chart.
 COMBO_CHARTS = {t for t in AXIS_CHARTS if t.endswith("ComboChart")}
 RIGHT_AXIS_CHARTS = {"lineChart", "areaChart", "stackedAreaChart"}
+DEFAULT_RADIUS = 10  # for a theme that does not say
+RADIUS_SHARES = {"control": 0.6, "input": 0.4}
 PLAIN_CARDS = {"card", "multiRowCard", "kpi"}
 SHARE_CHARTS = {"pieChart", "donutChart", "funnel"}
 TABLES = {"tableEx", "pivotTable"}
@@ -152,6 +154,19 @@ def sync_space(visual: Dict[str, Any], space: Dict[str, Optional[float]], compac
         set_property(visual.setdefault("objects", {}), "categoryAxis", "innerPadding", space["barGap"])
 
 
+def corner_radius(config: ProjectConfig, theme_radius: Any = None) -> Dict[str, Optional[float]]:
+    """`cornerRadius` in px. Small objects get less, or they would look rounder than the large ones."""
+    radius = {**DEFAULTS["cornerRadius"], **config["cornerRadius"]}
+    from_theme = theme_radius if isinstance(theme_radius, (int, float)) else DEFAULT_RADIUS
+    if radius["panel"] == "theme":
+        radius["panel"] = from_theme
+    base = from_theme if radius["panel"] is None else radius["panel"]
+    for kind, share in RADIUS_SHARES.items():
+        if radius[kind] == "auto":
+            radius[kind] = int(base * share + 0.5)
+    return radius
+
+
 def corner_parts(
     visual_type: str, radius: Dict[str, Optional[float]], shape: Any = None,
 ) -> List[Tuple[str, str, str, Any, bool]]:
@@ -176,7 +191,7 @@ def corner_parts(
         parts = [("objects", "shape", "rectangleRoundedCurve", control, True),
                  ("objects", "shape", "tileShape", "rectangleRoundedByPixel", True)]
     elif visual_type == "slicer":
-        parts = [("objects", "dropdown", "borderRadius", control, False)]
+        parts = [("objects", "dropdown", "borderRadius", radius["input"], False)]
     else:
         return []
     return parts if parts[0][3] is not None else []
@@ -337,12 +352,12 @@ def register_image(report: Path, image: Path, apply: bool) -> str:
 
 
 def sync_page(
-    page_dir: Path, page: Dict[str, Any], config: ProjectConfig, snap: float,
+    page_dir: Path, page: Dict[str, Any], config: ProjectConfig, snap: float, theme_radius: Any = None,
 ) -> Tuple[List[Item], List[str]]:
     """All visuals of a page after syncing, and notes for the user."""
     sizes = {**DEFAULTS["fontSizes"], **config["fontSizes"]}
     space = {**DEFAULTS["chartSpace"], **config["chartSpace"]}
-    radius = {**DEFAULTS["cornerRadius"], **config["cornerRadius"]}
+    radius = corner_radius(config, theme_radius)
     margin = {**DEFAULTS["header"], **config["header"]}["x"]
     items = [Item(path) for path in sorted(page_dir.glob("visuals/*/visual.json"))]
     notes: List[str] = []
@@ -395,8 +410,11 @@ def main() -> int:
         if not pages:
             raise ValueError("không tìm thấy trang nào; cần thư mục .Report định dạng PBIR và đúng tên trang")
         total = 0
+        from report_fonts import panel_radius, report_themes  # that module needs this one
+
+        theme_radius = panel_radius(report_themes(args.report))
         for page_dir, page in pages:
-            items, notes = sync_page(page_dir, page, config, args.snap)
+            items, notes = sync_page(page_dir, page, config, args.snap, theme_radius)
             changed = [item for item in items if item.data != item.original]
             total += len(changed)
             print(f"\n[{page['displayName']}] {len(changed)} visual thay đổi")

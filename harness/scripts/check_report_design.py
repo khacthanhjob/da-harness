@@ -20,8 +20,8 @@ from header_rows import KINDS, date_table, filter_kind, rows_of  # noqa: E402
 from header_gap import header_and_body  # noqa: E402
 from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
 from project_config import DEFAULTS  # noqa: E402
-from report_fonts import Text, literal_value, load_themes, theme_value, visual_texts  # noqa: E402
-from sync_layout import FILTER_TYPES, MIN_PAGE_WIDTH, TITLE_ROLES, corner_parts  # noqa: E402
+from report_fonts import Text, literal_value, load_themes, panel_radius, theme_value, visual_texts  # noqa: E402
+from sync_layout import FILTER_TYPES, MIN_PAGE_WIDTH, TITLE_ROLES, corner_parts, corner_radius  # noqa: E402
 
 ERROR, WARN = "LỖI", "NHẮC"
 MISALIGN_PX = 4
@@ -76,6 +76,7 @@ class Page:
     width: float
     height: float
     visuals: List[Visual] = field(default_factory=list)
+    theme_radius: Any = None
 
 
 def read_title(containers: Dict[str, Any]) -> Tuple[Optional[str], bool]:
@@ -104,7 +105,7 @@ def read_corners(
     kind: str, objects: Dict[str, Any], containers: Dict[str, Any], themes: List[Dict[str, Any]]
 ) -> Dict[Tuple[str, str, str], Any]:
     found = {}
-    for where, name, prop, _, _ in corner_parts(kind, DEFAULTS["cornerRadius"]):
+    for where, name, prop, _, _ in corner_parts(kind, corner_radius(ProjectConfig())):
         items = (objects if where == "objects" else containers).get(name, [])
         own = [literal_value(i["properties"][prop]) for i in items
                if prop in i.get("properties", {}) and i.get("selector") in (None, {"id": "default"})]
@@ -130,7 +131,7 @@ def load_pbix(path: Path) -> Tuple[str, List[Page]]:
     for section in layout["sections"]:
         if json.loads(section.get("config", "{}")).get("visibility") == 1:
             continue
-        page = Page(section["displayName"], section["width"], section["height"])
+        page = Page(section["displayName"], section["width"], section["height"], theme_radius=panel_radius(themes))
         for container in section["visualContainers"]:
             config = json.loads(container["config"])
             visual = config.get("singleVisual")
@@ -168,7 +169,7 @@ def load_pbir(folder: Path) -> Tuple[str, List[Page]]:
         data = read(page_file)
         if data.get("visibility") == "HiddenInViewMode":
             continue
-        page = Page(data["displayName"], data["width"], data["height"])
+        page = Page(data["displayName"], data["width"], data["height"], theme_radius=panel_radius(themes))
         for visual_file in sorted(page_file.parent.glob("visuals/*/visual.json")):
             container = read(visual_file)
             visual = container.get("visual")
@@ -257,7 +258,7 @@ def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple
     if subtitles and not config["chartSubtitles"]:
         found.append((ERROR, "T5", f"{subtitles} chart đang bật tên phụ (sub title)"))
 
-    radius = {**DEFAULTS["cornerRadius"], **config["cornerRadius"]}
+    radius = corner_radius(config, page.theme_radius)
     corners = sum(1 for v in page.visuals if not v.hidden and wrong_corners(v, radius)
                   and not (len(v.fields) == 1 and v.fields[0] in config.update_measures()))
     if corners:

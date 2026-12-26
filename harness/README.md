@@ -238,12 +238,11 @@ python harness\scripts\pair_columns.py "source\<report>.Report" --apply  # write
 },
 "fontSizes": {"chartTitle": 14, "cardValue": 24},
 "chartSpace": {"barGap": null},
-"cornerRadius": {"panel": 10, "control": 6},
 "titleFontFamily": "<font for titles and labels>",
 "fontFamily": "<font for numbers and everything else>"
 ```
 
-Subtitles of charts are turned off; `"chartSubtitles": true` keeps them. `cornerRadius` is in px: `panel` for charts, tables and cards, `control` for buttons, dropdowns and page navigation. `null` in `fontSizes`, `chartSpace` or `cornerRadius` leaves that property alone; `"compactCards": false` leaves cards alone.
+Subtitles of charts are turned off; `"chartSubtitles": true` keeps them. Corners follow the theme: `cornerRadius` has `panel` (charts, tables, cards; default `"theme"`), `control` (buttons, page navigation) and `input` (dropdowns); the last two default to `"auto"`, 60% and 40% of the panel. Give a number to set px yourself. `null` in `fontSizes`, `chartSpace` or `cornerRadius` leaves that property alone; `"compactCards": false` leaves cards alone.
 
 Leave `logo` out when a page already has one, or when the page background contains it. All settings and defaults are in `scripts/project_config.py`.
 

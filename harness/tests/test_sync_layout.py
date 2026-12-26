@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from check_report_design import Page, Visual, check_consistency, check_page, load_pbir  # noqa: E402
 from project_config import DEFAULTS, ProjectConfig  # noqa: E402
 from report_fonts import Text  # noqa: E402
-from sync_layout import literal, register_image, snap_values, sync_corners, sync_fonts, sync_page, sync_space  # noqa: E402
+from sync_layout import corner_radius, literal, register_image, snap_values, sync_corners, sync_fonts, sync_page, sync_space  # noqa: E402
 
 CONFIG = ProjectConfig({"fontFamily": "Arial"})
 
@@ -68,7 +68,7 @@ class SyncTest(unittest.TestCase):
         self.assertEqual([code for _, code, _ in check_page(Page("P", 1920, 900, [chart]))], ["T5"])
 
     def test_corners(self):
-        radius = DEFAULTS["cornerRadius"]
+        radius = corner_radius(ProjectConfig(), 10)
         kinds = ("lineChart", "cardVisual", "advancedSlicerVisual", "pageNavigator", "slicer")
         data = {kind: {"visualType": kind} for kind in kinds}
         for item in data.values():
@@ -79,15 +79,25 @@ class SyncTest(unittest.TestCase):
             self.assertEqual(tile["properties"]["rectangleRoundedCurve"], literal(value))
             self.assertEqual(tile["properties"]["tileShape"], literal("rectangleRoundedByPixel"))
             self.assertEqual(tile["selector"], {"id": "default"})
-        self.assertEqual(data["slicer"]["objects"]["dropdown"][0]["properties"], {"borderRadius": literal(6)})
+        self.assertEqual(data["slicer"]["objects"]["dropdown"][0]["properties"], {"borderRadius": literal(4)})
 
         pill = {"visualType": "actionButton", "objects": {"shape": [{"properties": {"tileShape": literal("pill")}}]}}
         image, off = {"visualType": "image"}, {"visualType": "lineChart"}
         before = json.dumps([pill, image, off])
         for item in (pill, image):
             sync_corners(item, radius)
-        sync_corners(off, {"panel": None, "control": None})
+        sync_corners(off, {"panel": None, "control": None, "input": None})
         self.assertEqual(json.dumps([pill, image, off]), before)
+
+    def test_corners_follow_the_theme(self):
+        def values(theme=None, **settings):
+            return tuple(corner_radius(ProjectConfig({"cornerRadius": settings}), theme)[k] for k in ("panel", "control", "input"))
+        self.assertEqual(values(10), (10, 6, 4))
+        self.assertEqual(values(5), (5, 3, 2))
+        self.assertEqual(values(0), (0, 0, 0))
+        self.assertEqual(values(), (10, 6, 4))
+        self.assertEqual(values(10, panel=20, input=3), (20, 12, 3))
+        self.assertEqual(values(10, panel=None), (None, 6, 4))
 
     def test_checker_reports_corners(self):
         page = self.page("A", visual("cardVisual", 24, 100, 300, 100, "T.M", objects={"shapeCustomRectangle": [

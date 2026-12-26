@@ -68,14 +68,15 @@ Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung
   - mỗi nhóm có **nhãn ở trên**, cùng kiểu chữ với nhãn của dropdown, nói rõ nhóm lọc theo gì;
   - trong một nhóm các nút sát nhau 8 px, **hai nhóm cách nhau 32 px**;
   - mọi nhóm dùng chung một kiểu nút. Không phân biệt bằng màu nền, vì màu dùng để chỉ nút đang chọn.
-- **L12.** Mọi đối tượng cùng loại có **góc bo bằng nhau** (đổi ở `cornerRadius`):
+- **L12.** Mọi đối tượng cùng loại có **góc bo bằng nhau**. Khung bo **theo theme**, đối tượng nhỏ bo ít hơn (đổi ở `cornerRadius`):
 
-  | Loại | Đối tượng | Góc bo |
-  | --- | --- | --- |
-  | Khung (`panel`) | Chart, bảng, ma trận, bản đồ, card | 10 px |
-  | Điều khiển (`control`) | Nút lọc, nút bấm, thanh chọn trang, dropdown | 6 px |
+  | Loại | Đối tượng | Góc bo | Ví dụ khi theme bo 10 px |
+  | --- | --- | --- | --- |
+  | Khung (`panel`) | Chart, bảng, ma trận, bản đồ, card | Như chart trong theme | 10 px |
+  | Điều khiển (`control`) | Nút lọc, nút bấm, thanh chọn trang | 60% của khung | 6 px |
+  | Ô nhập (`input`) | Dropdown | 40% của khung | 4 px |
 
-  - Đối tượng nhỏ bo ít hơn đối tượng lớn, để nhìn cùng độ mềm. Bo cả bốn góc như nhau.
+  - Cùng một số px, đối tượng nhỏ trông tròn hơn đối tượng lớn; bo ít lại thì cả trang nhìn cùng độ mềm. Bo cả bốn góc như nhau.
   - Dùng kiểu **Rounded rectangle (px)**, không dùng kiểu **(%)**: tính theo % thì card cao thấp khác nhau sẽ bo khác nhau.
   - Logo, ảnh, đường kẻ và nút có hình riêng (tròn, mũi tên) giữ nguyên. Ô nhập của bộ lọc ngày luôn vuông: Power BI chưa có chỗ chỉnh.
   - `sync_layout.py` áp dụng cho cả báo cáo; card mới tạo cũng chạy lại script này.

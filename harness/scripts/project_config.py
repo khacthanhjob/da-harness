@@ -85,9 +85,9 @@ DEFAULTS: Dict[str, Any] = {
     },
     # Empty space inside charts and tables, in px; barGap is the gap between bars in %. null = leave as it is.
     "chartSpace": {"top": 8, "side": 12, "bottom": 8, "titleGap": 4, "plotGap": 6, "barGap": 25},
-    # Rounded corners in px: panels are charts, tables and cards; controls are buttons, dropdowns and page navigation.
-    # null = leave as it is.
-    "cornerRadius": {"panel": 10, "control": 6},
+    # Rounded corners in px: panels are charts, tables and cards; controls are buttons and page navigation; inputs are
+    # dropdowns. "theme" = as the theme rounds its charts; "auto" = less than the panels, by size. null = leave as it is.
+    "cornerRadius": {"panel": "theme", "control": "auto", "input": "auto"},
     # Subtitles under chart titles: the title alone must say what the chart shows.
     "chartSubtitles": False,
     # Same small margins and gaps in every card.
