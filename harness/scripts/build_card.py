@@ -29,6 +29,7 @@ from automate_measures import (  # noqa: E402
     load_templates,
     validate_plan_dax_via_mcp,
 )
+from desktop_bridge import apply_changes  # noqa: E402
 from extract_model import connect_to_model, extract_full_model  # noqa: E402
 from pbi_mcp_client import PowerBIMCPClient  # noqa: E402
 from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
@@ -269,6 +270,8 @@ def main() -> int:
             place = {k: getattr(args, k) for k in ("x", "y", "width", "height") if getattr(args, k) is not None}
             path = add_card(args.report, args.page, plan, [label for _, label in args.origin], place)
             print(f"Đã ghi card vào {path}")
+            if config["autoReload"]:
+                print(apply_changes(args.report)[1])
             return 0
         if args.validate_dax or args.apply:
             run_in_desktop(plan, args.instance, args.validate_dax, args.apply)

@@ -47,6 +47,7 @@ Found from the current folder upwards. Every setting is optional; command-line f
 | `themeOverrides` | `null` | JSON with changes that `apply_theme_overrides.py` merges into a theme |
 | `designRules` | `null` | The project's own design rules, added to `design/DESIGN_RULES.md` |
 | `maxChartsPerPage`, `minTitleWords` | `8`, `4` | Limits of the design checker |
+| `autoReload` | `true` | Show changes written by harness scripts in the open Power BI Desktop |
 | `pageWidth`, `visualGap` | `1920`, `16` | Page width and smallest distance between visuals, in px. The page height is free |
 | `cardPeriods`, `cardColors`, `lowerIsBetter` | `[]`, green/red/gray, `[]` | See [KPI Cards](#kpi-cards) |
 | `header`, `fontSizes`, `fontFamily` | See `scripts/project_config.py` | See [Header, Font Sizes and Visual Sizes](#header-font-sizes-and-visual-sizes) |
@@ -152,7 +153,7 @@ Create the measures in the open report, then save with Ctrl+S (without `--apply`
 python harness\scripts\build_card.py --origin "Measure A=Label A" --origin "Measure B=Label B" --validate-dax --apply
 ```
 
-Then add the card to a page. This needs a `.pbip` project whose report is in PBIR format, closed in Power BI Desktop unless the auto-reload watcher is running:
+Then add the card to a page. This needs a `.pbip` project whose report is in PBIR format. If the report is open in Power BI Desktop, the card appears there right away:
 
 ```powershell
 python harness\scripts\build_card.py --origin "Measure A=Label A" --origin "Measure B=Label B" --model output\semantic_model.json --report "source\<report>.Report" --page "<page>"
@@ -166,7 +167,7 @@ Settings in `harness.json`: `cardPeriods` (periods on the card), `cardColors` (`
 
 ## Header, Font Sizes and Visual Sizes
 
-`sync_layout.py` gives every page of a `.pbip` report (PBIR format) the same header (logo, page title, date of the latest data, filters), one font size per kind of text, and equal sizes for visuals whose edges almost line up. Close the report in Power BI Desktop and keep a copy or a commit first.
+`sync_layout.py` gives every page of a `.pbip` report (PBIR format) the same header (logo, page title, date of the latest data, filters), one font size per kind of text, and equal sizes for visuals whose edges almost line up. Keep a copy or a commit first. If the report is open in Power BI Desktop, save it before running with `--apply`; the changes then appear there right away.
 
 ```powershell
 python harness\scripts\sync_layout.py "source\<report>.Report"          # list the changes
@@ -256,20 +257,26 @@ python harness\scripts\extract_model.py --pbix "source\<report>.pbix"
 | How the change is made | What Desktop does |
 | --- | --- |
 | Live MCP connection (`automate_measures.py --apply`, or the MCP server in `readwrite` mode) | Updates the open model directly; no files change on disk, so nothing to apply. Save with Ctrl+S. |
-| Editing PBIP files on disk (`.Report`, `.SemanticModel`) | Shows the external-changes banner. The watcher below reloads for you. |
+| Editing PBIP files on disk (`.Report`, `.SemanticModel`) | Shows the external-changes banner. The harness reloads for you, see below. |
 
-[`tools/pbi-auto-reload`](tools/pbi-auto-reload) uses Microsoft's `@microsoft/powerbi-desktop-bridge-cli`. It needs Windows, Node.js 20+, a Power BI Desktop version with Desktop Bridge, and a report saved as `.pbip` (**File > Save as**); `.pbix` files are not supported.
-
-Install once, open the `.pbip` in Power BI Desktop, then start the watcher **before** editing files:
+`sync_layout.py --apply` and `build_card.py --report` apply their changes to the open report themselves. Set `autoReload` to `false` in `harness.json` to turn this off. For edits made any other way, use [`scripts/desktop_bridge.py`](scripts/desktop_bridge.py):
 
 ```powershell
-npm install --prefix harness\tools\pbi-auto-reload
-node harness\tools\pbi-auto-reload\index.js "D:\path\to\<report>.Report"
+python harness\scripts\desktop_bridge.py status                                    # open reports, and whether they have unsaved changes
+python harness\scripts\desktop_bridge.py reload "source\<report>.Report"           # apply what is on disk now
+python harness\scripts\desktop_bridge.py watch "source\<report>.Report"            # apply every later edit, until Ctrl+C
+python harness\scripts\desktop_bridge.py screenshot "source\<report>.Report" output\pages  # save each page as an image
 ```
 
-- A reload discards unsaved changes in Desktop, so the watcher does not reload while Desktop reports any. Measures created over a live connection count until you press Ctrl+S.
+It needs Windows, Python, a Power BI Desktop version with Desktop Bridge, and a report saved as `.pbip` (**File > Save as**); `.pbix` files are not supported. Nothing has to be installed.
+
+- A reload discards unsaved changes in Desktop, so nothing is reloaded while Desktop reports any. Measures created over a live connection count until you press Ctrl+S.
 - Some Desktop builds (2.157.627.0, for example) always report unsaved changes. Add `--discard-unsaved` there, and only when all edits are made on disk.
 - Files with invalid JSON are not reloaded until fixed.
+- `screenshot` needs the Desktop window open, not minimized. Other windows may cover it. On a page taller than the window it shows only the top part.
+- After editing `.SemanticModel` files, add `--model` to `reload`. `watch` does this by itself.
+
+[`tools/pbi-auto-reload`](tools/pbi-auto-reload) is the earlier watcher, built on Microsoft's `@microsoft/powerbi-desktop-bridge-cli`. It does the same as `watch` but needs Node.js 20+.
 
 ---
 

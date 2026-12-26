@@ -39,6 +39,8 @@ DEFAULTS: Dict[str, Any] = {
     # Page layout, in px. The page height is free: it follows the content.
     "pageWidth": 1920,
     "visualGap": 16,
+    # After a script writes a report, show the change in the open Power BI Desktop. See desktop_bridge.py.
+    "autoReload": True,
     "style": "modern",
     # Comparison periods are the project's choice; nothing is created for a period that is not listed.
     "periods": [],

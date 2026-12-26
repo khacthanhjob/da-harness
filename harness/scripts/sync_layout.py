@@ -8,7 +8,8 @@ snapped together, so neighbouring charts get equal sizes.
 
 Usage: python harness/scripts/sync_layout.py <Name.Report> [--apply] [--no-header] [--add-filters]
        [--page <page>] [--snap <px>]
-Without --apply it only lists the changes. Close the report in Power BI Desktop first.
+Without --apply it only lists the changes. If the report is open in Power BI Desktop, the changes show up there
+(setting `autoReload`), unless Desktop has unsaved work.
 Settings in harness.json: header, fontSizes, fontFamily.
 """
 from __future__ import annotations
@@ -25,6 +26,7 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_card import VISUAL_SCHEMA, literal  # noqa: E402
+from desktop_bridge import apply_changes  # noqa: E402
 from project_config import DEFAULTS, ConfigError, ProjectConfig, load_config  # noqa: E402
 
 FILTER_TYPES = {"slicer", "advancedSlicerVisual"}
@@ -492,6 +494,8 @@ def main() -> int:
         return 1
     print(f"\n{'Đã ghi' if args.apply else 'Mới xem trước, chưa ghi:'} {total} visual."
           + ("" if args.apply else " Thêm --apply để ghi."))
+    if args.apply and total and config["autoReload"]:
+        print(apply_changes(args.report)[1])
     return 0
 
 
