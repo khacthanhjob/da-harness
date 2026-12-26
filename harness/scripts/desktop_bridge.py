@@ -205,30 +205,63 @@ def connect(report: Path) -> Desktop:
 # --- "Refresh now" -----------------------------------------------------------
 
 # Desktop Bridge has no refresh command, so the button is pressed through Windows UI Automation. That moves neither the
-# mouse nor the focus. Every view of Desktop has its own copy of the bar; one press serves them all.
+# mouse nor the focus. Desktop can show several bars, each with its own message, and every view has its own copy of them:
+# one press per message, then wait until that message is gone.
 PRESS_REFRESH = r"""
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $element = [System.Windows.Automation.AutomationElement]
-function Get-Button {
-    $process = New-Object System.Windows.Automation.PropertyCondition($element::ProcessIdProperty, __PID__)
-    $named = New-Object System.Windows.Automation.PropertyCondition($element::NameProperty, '__TEXT__')
-    $button = New-Object System.Windows.Automation.PropertyCondition(
-        $element::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
-    $both = New-Object System.Windows.Automation.AndCondition($named, $button)
+$type = [System.Windows.Automation.ControlType]
+$walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
+$process = New-Object System.Windows.Automation.PropertyCondition($element::ProcessIdProperty, __PID__)
+$button = New-Object System.Windows.Automation.AndCondition(
+    (New-Object System.Windows.Automation.PropertyCondition($element::NameProperty, '__TEXT__')),
+    (New-Object System.Windows.Automation.PropertyCondition($element::ControlTypeProperty, $type::Button)))
+$text = New-Object System.Windows.Automation.PropertyCondition($element::ControlTypeProperty, $type::Text)
+function Get-Bars {
+    $bars = [ordered]@{}
     foreach ($window in $element::RootElement.FindAll('Children', $process)) {
-        $found = $window.FindFirst('Descendants', $both)
-        if ($found) { return $found }
+        foreach ($found in $window.FindAll('Descendants', $button)) {
+            try {
+                $box = $walker.GetParent($found)
+                $label = $null
+                for ($up = 0; $up -lt 3 -and $box -and -not $label; $up++) {
+                    $label = $box.FindFirst('Descendants', $text)
+                    $box = $walker.GetParent($box)
+                }
+                $message = if ($label) { $label.Current.Name.Trim() } else { '' }
+                if (-not $bars.Contains($message)) { $bars[$message] = $found }
+            } catch [System.Windows.Automation.ElementNotAvailableException] { }
+        }
     }
+    return $bars
 }
+$pressed = @{}
 $until = (Get-Date).AddSeconds(__WAIT__)
-while (-not ($target = Get-Button) -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 500 }
-if (-not $target) { 'none'; exit }
-$target.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+do {
+    $bars = Get-Bars
+    if ($bars.Count) { break }
+    Start-Sleep -Milliseconds 500
+} while ((Get-Date) -lt $until)
+if (-not $bars.Count) { 'none'; exit }
 $until = (Get-Date).AddSeconds(__TIMEOUT__)
+$quiet = 0
 while ((Get-Date) -lt $until) {
+    if ($bars.Count) {
+        $quiet = 0
+        $waiting = @($bars.Keys | Where-Object { $pressed[$_] })
+        if (-not $waiting) {
+            $message = @($bars.Keys)[0]
+            $pressed[$message] = $true
+            $bars[$message].GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        }
+    } else {
+        # The next bar can show up a moment after the last one is gone.
+        $quiet++
+        if ($quiet -ge 4) { 'done'; exit }
+    }
     Start-Sleep -Seconds 2
-    if (-not (Get-Button)) { 'done'; exit }
+    $bars = Get-Bars
 }
 'timeout'
 """
