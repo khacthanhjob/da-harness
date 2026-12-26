@@ -1,0 +1,43 @@
+{
+  "reportName": "Báo cáo bán hàng",
+  "language": "vi",
+  "theme": "design/thanh-theme.json",
+  "themeOverrides": "design/theme_overrides.json",
+  "designRules": "design/DESIGN_RULES.md",
+  "measureTable": "Measure",
+  "maxDateMeasure": "# MaxDate",
+  "periods": ["PY", "PM", "PD", "YoY Full", "YoY ToDate"],
+  "cardPeriods": ["YoY ToDate", "YoY Full"],
+  "cardColors": {"good": "#2BA84A", "bad": "#EC242C", "neutral": "#605E5C"},
+  "lowerIsBetter": ["# Sum Cost", "# Sum Value Return"],
+  "header": {
+    "x": 220,
+    "width": 1360,
+    "height": 70,
+    "updateMeasures": ["Label.# Label Update data"],
+    "filters": [
+      {"field": "Date.Year", "label": "Năm"},
+      {"field": "Date.Quarter", "label": "Quý"},
+      {"field": "Date.Month", "label": "Tháng"},
+      {"field": "Date.Day", "label": "Ngày"},
+      {"field": "Date.is valid upto latest", "label": "Hiện tại"}
+    ]
+  },
+  "fontSizes": {"pageTitle": 20},
+  "fontFamily": "Calibri",
+  "factTables": ["Sales", "DataPlan"],
+  "dynamicMeasureTables": ["Parameter"],
+  "helperMeasures": [
+    "# MaxDate",
+    "# Max year",
+    "# Min year",
+    "ZERO",
+    "Min Sales Date",
+    "IsNewCustomer",
+    "_Menu Sort Value"
+  ],
+  "measureRoles": {
+    "Sum Net Revenue Planning vs Actual": "diff",
+    "# Contribution in Sum Revenue of Traditional Channel": "ratio"
+  }
+}

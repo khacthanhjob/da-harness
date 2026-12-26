@@ -1,0 +1,235 @@
+{
+  "description": "Default DAX, naming and display-folder templates for derived measures.",
+  "defaultDateColumn": "'Date'[Date]",
+  "periods": {
+    "PY": {
+      "label": "Previous Year",
+      "daxFunction": "PREVIOUSYEAR",
+      "daxTemplate": "CALCULATE([{origin}], PREVIOUSYEAR({date_col}))",
+      "titleTemplates": {
+        "vi": "VAR d = MAXX(PREVIOUSYEAR({date_col}), {date_col})\nRETURN\nIF(NOT ISBLANK(d), \"Năm \" & FORMAT(d, \"yyyy\") & \":\")",
+        "en": "VAR d = MAXX(PREVIOUSYEAR({date_col}), {date_col})\nRETURN\nIF(NOT ISBLANK(d), \"Year \" & FORMAT(d, \"yyyy\") & \":\")"
+      }
+    },
+    "PM": {
+      "label": "Previous Month",
+      "daxFunction": "PREVIOUSMONTH",
+      "daxTemplate": "CALCULATE([{origin}], PREVIOUSMONTH({date_col}))",
+      "titleTemplates": {
+        "vi": "VAR d = MAXX(PREVIOUSMONTH({date_col}), {date_col})\nRETURN\nIF(NOT ISBLANK(d), \"Tháng \" & FORMAT(d, \"MM/yyyy\") & \":\")",
+        "en": "VAR d = MAXX(PREVIOUSMONTH({date_col}), {date_col})\nRETURN\nIF(NOT ISBLANK(d), \"Month \" & FORMAT(d, \"MM/yyyy\") & \":\")"
+      }
+    },
+    "PD": {
+      "label": "Previous Day",
+      "daxFunction": "PREVIOUSDAY",
+      "daxTemplate": "CALCULATE([{origin}], PREVIOUSDAY({date_col}))",
+      "titleTemplates": {
+        "vi": "VAR d = MAXX(PREVIOUSDAY({date_col}), {date_col})\nRETURN\nIF(NOT ISBLANK(d), \"Ngày \" & FORMAT(d, \"dd/MM/yyyy\") & \":\")",
+        "en": "VAR d = MAXX(PREVIOUSDAY({date_col}), {date_col})\nRETURN\nIF(NOT ISBLANK(d), \"Day \" & FORMAT(d, \"dd/MM/yyyy\") & \":\")"
+      }
+    },
+    "YoY": {
+      "label": "Same Period Last Year",
+      "daxFunction": "SAMEPERIODLASTYEAR",
+      "daxTemplate": "CALCULATE([{origin}], SAMEPERIODLASTYEAR({date_col}))",
+      "daxTemplateMaxDate": "VAR last_date = CALCULATE([{max_date_measure}], REMOVEFILTERS())\nRETURN\nIF(\n    NOT ISBLANK(last_date),\n    CALCULATE(\n        [{origin}],\n        FILTER(\n            SAMEPERIODLASTYEAR({date_col}),\n            {date_col} <= EDATE(last_date, -12)\n        )\n    )\n)",
+      "titleTemplates": {
+        "vi": "\"Cùng kỳ:\"",
+        "en": "\"Same period last year:\""
+      }
+    },
+    "YoY Full": {
+      "label": "Same Period Last Year, whole period",
+      "daxFunction": "SAMEPERIODLASTYEAR",
+      "daxTemplate": "CALCULATE([{origin}], SAMEPERIODLASTYEAR({date_col}))",
+      "titleTemplates": {
+        "vi": "\"Cùng kỳ (trọn kỳ):\"",
+        "en": "\"Same period last year (full):\""
+      }
+    },
+    "YoY ToDate": {
+      "label": "Same Period Last Year, up to the same date as the latest data",
+      "daxFunction": "SAMEPERIODLASTYEAR",
+      "daxTemplate": "VAR last_date = CALCULATE([{max_date_measure}], REMOVEFILTERS())\nRETURN\nIF(\n    NOT ISBLANK(last_date),\n    CALCULATE(\n        [{origin}],\n        FILTER(\n            SAMEPERIODLASTYEAR({date_col}),\n            {date_col} <= EDATE(last_date, -12)\n        )\n    )\n)",
+      "titleTemplates": {
+        "vi": "VAR last_date = CALCULATE([{max_date_measure}], REMOVEFILTERS())\nVAR d =\n    MAXX(\n        FILTER(SAMEPERIODLASTYEAR({date_col}), {date_col} <= EDATE(last_date, -12)),\n        {date_col}\n    )\nRETURN\nIF(NOT ISBLANK(d), \"Cùng kỳ đến \" & FORMAT(d, \"dd/MM/yyyy\") & \":\", \"Cùng kỳ đến ngày:\")",
+        "en": "VAR last_date = CALCULATE([{max_date_measure}], REMOVEFILTERS())\nVAR d =\n    MAXX(\n        FILTER(SAMEPERIODLASTYEAR({date_col}), {date_col} <= EDATE(last_date, -12)),\n        {date_col}\n    )\nRETURN\nIF(NOT ISBLANK(d), \"Same period last year to \" & FORMAT(d, \"dd/MM/yyyy\") & \":\", \"Same period last year to date:\")"
+      }
+    },
+    "YTD": {
+      "label": "Year to Date",
+      "daxFunction": "TOTALYTD",
+      "daxTemplate": "TOTALYTD([{origin}], {date_col})",
+      "titleTemplates": {
+        "vi": "\"Lũy kế từ đầu năm:\"",
+        "en": "\"Year to date:\""
+      }
+    },
+    "MTD": {
+      "label": "Month to Date",
+      "daxFunction": "TOTALMTD",
+      "daxTemplate": "TOTALMTD([{origin}], {date_col})",
+      "titleTemplates": {
+        "vi": "\"Lũy kế từ đầu tháng:\"",
+        "en": "\"Month to date:\""
+      }
+    },
+    "QTD": {
+      "label": "Quarter to Date",
+      "daxFunction": "TOTALQTD",
+      "daxTemplate": "TOTALQTD([{origin}], {date_col})",
+      "titleTemplates": {
+        "vi": "\"Lũy kế từ đầu quý:\"",
+        "en": "\"Quarter to date:\""
+      }
+    }
+  },
+  "styles": {
+    "modern": {
+      "description": "Period after the name: 'Measure A PY', 'Measure A Diff PY', 'Measure A Diff % PY'.",
+      "layers": {
+        "period": {
+          "step": 1,
+          "role": "period_shift",
+          "namePattern": "{base} {period}",
+          "displayFolderPattern": "{period}",
+          "formatString": "{origin_format}",
+          "dependsOn": [
+            "origin"
+          ]
+        },
+        "diff": {
+          "step": 2,
+          "role": "diff",
+          "namePattern": "{base} Diff {period}",
+          "displayFolderPattern": "Diff{period}",
+          "formatString": "{origin_format}",
+          "dependsOn": [
+            "origin",
+            "period"
+          ],
+          "daxTemplate": "VAR this_value = [{origin}]\nVAR vs_value   = [{period_measure}]\nRETURN\nIF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value))"
+        },
+        "diff_pct": {
+          "step": 3,
+          "role": "diff_pct",
+          "namePattern": "{base} Diff % {period}",
+          "displayFolderPattern": "Diff % {period}",
+          "formatString": "0.00%",
+          "dependsOn": [
+            "origin",
+            "period"
+          ],
+          "daxTemplateGrowth": "VAR this_value = [{origin}]\nVAR vs_value   = [{period_measure}]\nRETURN\nDIVIDE(this_value - vs_value, ABS(vs_value))",
+          "daxTemplateRatio": "VAR this_value = [{origin}]\nVAR vs_value   = [{period_measure}]\nRETURN\nDIVIDE(this_value, vs_value, 0)"
+        },
+        "label": {
+          "step": 4,
+          "role": "label",
+          "namePattern": "# Label {clean_base} Diff % {period}",
+          "displayFolderPattern": "Label Diff %{period}",
+          "formatString": "Text",
+          "dependsOn": [
+            "period",
+            "diff",
+            "diff_pct"
+          ],
+          "daxTemplate": "VAR up_arrow     = UNICHAR(9650)\nVAR down_arrow   = UNICHAR(9660)\nVAR diff         = [{diff_measure}]\nVAR diff_percent = [{diff_pct_measure}]\nVAR pct          = FORMAT(diff_percent, \"#,##0%\")\nRETURN\nSWITCH(\n    TRUE(),\n    ISBLANK(diff_percent), \"–\",\n    diff < 0, pct & \" \" & down_arrow,\n    diff > 0, pct & \" \" & up_arrow,\n    pct\n)"
+        },
+        "title": {
+          "step": 4,
+          "role": "title",
+          "namePattern": "# Title {period}",
+          "displayFolderPattern": "Card Title",
+          "formatString": "",
+          "dependsOn": []
+        },
+        "color": {
+          "step": 4,
+          "role": "color",
+          "namePattern": "# Color {clean_base} Diff {period}",
+          "displayFolderPattern": "Color {period}",
+          "formatString": "",
+          "dependsOn": [
+            "period",
+            "diff"
+          ],
+          "daxTemplate": "VAR target = [{period_measure}]\nVAR diff   = [{diff_measure}]\nRETURN\nSWITCH(\n    TRUE(),\n    ISBLANK(target) || diff = 0, \"{neutral_color}\",\n    diff > 0, \"{up_color}\",\n    \"{down_color}\"\n)"
+        }
+      }
+    },
+    "prefix": {
+      "description": "Period before the name: '# PY Measure A', '# Diff PY Measure A', '# Label Diff PY Measure A'.",
+      "layers": {
+        "period": {
+          "step": 1,
+          "role": "period_shift",
+          "namePattern": "# {period} {clean_base}",
+          "displayFolderPattern": "{period}",
+          "formatString": "{origin_format}",
+          "dependsOn": [
+            "origin"
+          ]
+        },
+        "diff": {
+          "step": 2,
+          "role": "diff",
+          "namePattern": "# Diff {period} {clean_base}",
+          "displayFolderPattern": "{period} Diff",
+          "formatString": "{origin_format}",
+          "dependsOn": [
+            "origin",
+            "period"
+          ],
+          "daxTemplate": "[{origin}] - [{period_measure}]"
+        },
+        "diff_pct": {
+          "step": 3,
+          "role": "diff_pct",
+          "namePattern": "# Diff % {period} {clean_base}",
+          "displayFolderPattern": "{period} Diff %",
+          "formatString": "0.00%",
+          "dependsOn": [
+            "diff",
+            "period"
+          ],
+          "daxTemplateGrowth": "DIVIDE([{diff_measure}], ABS([{period_measure}]))",
+          "daxTemplateRatio": "DIVIDE([{origin}], [{period_measure}], 0)"
+        },
+        "label": {
+          "step": 4,
+          "role": "label",
+          "namePattern": "# Label Diff {period} {clean_base}",
+          "displayFolderPattern": "{period} Label",
+          "formatString": "Text",
+          "dependsOn": [
+            "period",
+            "diff"
+          ],
+          "daxTemplate": "VAR up_arrow      = UNICHAR(9650)\nVAR down_arrow    = UNICHAR(9660)\nVAR diff          = [{diff_measure}]\nVAR targetpercent = DIVIDE(diff, ABS([{period_measure}]))\nVAR pct           = FORMAT(targetpercent, \"#,##0%\")\nRETURN\nSWITCH(\n    TRUE(),\n    ISBLANK(targetpercent), \"–\",\n    diff < 0, pct & \" \" & down_arrow,\n    diff > 0, pct & \" \" & up_arrow,\n    pct\n)"
+        },
+        "title": {
+          "step": 4,
+          "role": "title",
+          "namePattern": "# Title {period}",
+          "displayFolderPattern": "Card Title",
+          "formatString": "",
+          "dependsOn": []
+        },
+        "color": {
+          "step": 4,
+          "role": "color",
+          "namePattern": "# Color Diff {period} {clean_base}",
+          "displayFolderPattern": "{period} Color",
+          "formatString": "",
+          "dependsOn": [
+            "period",
+            "diff"
+          ],
+          "daxTemplate": "VAR target = [{period_measure}]\nVAR diff   = [{diff_measure}]\nRETURN\nSWITCH(\n    TRUE(),\n    ISBLANK(target) || diff = 0, \"{neutral_color}\",\n    diff > 0, \"{up_color}\",\n    \"{down_color}\"\n)"
+        }
+      }
+    }
+  }
+}

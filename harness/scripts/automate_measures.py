@@ -28,7 +28,6 @@ from rich.console import Console
 from rich.table import Table
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-ROOT_DIR = SCRIPT_DIR.parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
 from build_measure_graph import (  # noqa: E402
@@ -41,12 +40,9 @@ from build_measure_graph import (  # noqa: E402
 )
 from extract_model import connect_to_model, extract_full_model  # noqa: E402
 from pbi_mcp_client import PowerBIMCPClient  # noqa: E402
+from project_config import DEFAULTS, ConfigError, ProjectConfig, load_config  # noqa: E402
 
 console = Console()
-
-DEFAULT_TEMPLATES_PATH = ROOT_DIR / "config" / "measure_templates.json"
-DEFAULT_MODEL_JSON = ROOT_DIR / "output" / "semantic_model.json"
-DEFAULT_OUTPUT_DIR = ROOT_DIR / "output"
 
 
 def load_templates(path: Path) -> Dict[str, Any]:
@@ -54,7 +50,7 @@ def load_templates(path: Path) -> Dict[str, Any]:
 
 
 def clean_measure_base_name(name: str) -> str:
-    """Strip leading '#' and extra spaces for prefix-style naming (e.g. '# Sum Revenue' -> 'Sum Revenue')."""
+    """Strip leading '#' and extra spaces for prefix-style naming (e.g. '# Measure A' -> 'Measure A')."""
     return re.sub(r"^\s*#\s*", "", name).strip()
 
 
@@ -96,10 +92,20 @@ def generate_measure_plan(
     overwrite: bool = False,
     origin_dax: Optional[str] = None,
     origin_folder: Optional[str] = None,
+    max_date_measure: Optional[str] = None,
+    new_origin_table: Optional[str] = None,
+    colors: Optional[Dict[str, str]] = None,
+    lower_is_better: Set[str] = frozenset(),
+    language: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Build the complete dependency-ordered plan of measures to create/update from an origin measure.
     """
+    if not periods:
+        raise ValueError(
+            "No comparison period chosen: list them in harness.json (periods, or cardPeriods for cards) or pass "
+            f"--periods. Valid periods: {', '.join(templates['periods'])}"
+        )
     measures = model_data.get("measures", [])
     existing_map = {
         m["name"].lower(): m for m in measures if isinstance(m, dict) and m.get("name")
@@ -121,13 +127,15 @@ def generate_measure_plan(
                 f"Pass --origin-dax to create it first, or pick an existing measure. "
                 f"Similar matches: {similar}"
             )
-        resolved_table = target_table or "Measure"
+        resolved_table = target_table or new_origin_table
+        if not resolved_table:
+            raise ValueError("Set measureTable in harness.json or pass --table to create a new origin measure.")
         resolved_fmt = format_string if format_string is not None else "#,0.00"
         origin_def = {
             "tableName": resolved_table,
             "name": origin_name,
             "expression": origin_dax,
-            "displayFolder": origin_folder or "Sum",
+            "displayFolder": origin_folder or "",
             "formatString": resolved_fmt,
             "description": f"Origin measure created via automation.",
             "role": "origin",
@@ -140,7 +148,7 @@ def generate_measure_plan(
         canonical_origin = origin_name
     else:
         canonical_origin = origin_existing["name"]
-        resolved_table = target_table or origin_existing.get("tableName") or "Measure"
+        resolved_table = target_table or origin_existing["tableName"]
         resolved_fmt = (
             format_string
             if format_string is not None
@@ -161,6 +169,8 @@ def generate_measure_plan(
 
     ordered_layers = expand_required_layers(layers, style_cfg)
     period_defs = templates["periods"]
+    colors = {**DEFAULTS["cardColors"], **(colors or {})}
+    up, down = ("bad", "good") if canonical_origin.lower() in lower_is_better else ("good", "bad")
     clean_base = clean_measure_base_name(canonical_origin)
 
     # Generate derived measures per period in strict topological order (layer 1 -> 4)
@@ -177,6 +187,10 @@ def generate_measure_plan(
             "period": period,
             "date_col": date_col,
             "origin_format": resolved_fmt,
+            "max_date_measure": max_date_measure or "",
+            "up_color": colors[up],
+            "down_color": colors[down],
+            "neutral_color": colors["neutral"],
         }
 
         layer_measure_names: Dict[str, str] = {"origin": canonical_origin}
@@ -188,11 +202,19 @@ def generate_measure_plan(
             ctx[f"{layer_key}_measure"] = m_name
 
             # Choose DAX template
-            if layer_key == "period":
+            if layer_key == "title":
+                titles = p_cfg["titleTemplates"]
+                if language not in titles:
+                    raise ValueError(f"Set language in harness.json for card titles. Available: {', '.join(titles)}")
+                dax = titles[language].format(**ctx)
+            elif layer_key == "period":
                 if period == "YoY" and yoy_mode == "maxdate" and p_cfg.get("daxTemplateMaxDate"):
-                    dax = p_cfg["daxTemplateMaxDate"].format(**ctx)
+                    template = p_cfg["daxTemplateMaxDate"]
                 else:
-                    dax = p_cfg["daxTemplate"].format(**ctx)
+                    template = p_cfg["daxTemplate"]
+                if "{max_date_measure}" in template and not max_date_measure:
+                    raise ValueError(f"Set maxDateMeasure in harness.json to create period '{period}' up to a date.")
+                dax = template.format(**ctx)
             elif layer_key == "diff_pct":
                 tpl_key = "daxTemplateRatio" if pct_mode == "ratio" else "daxTemplateGrowth"
                 dax = l_cfg[tpl_key].format(**ctx)
@@ -203,7 +225,7 @@ def generate_measure_plan(
             fmt = l_cfg.get("formatString", "").format(**ctx)
             host_table = (
                 label_table
-                if (layer_key == "label" and label_table)
+                if (layer_key in ("label", "title", "color") and label_table)
                 else resolved_table
             )
 
@@ -228,7 +250,8 @@ def generate_measure_plan(
                     "expression": dax,
                     "displayFolder": folder,
                     "formatString": fmt,
-                    "description": f"Auto-generated {layer_key} ({period}) from [{canonical_origin}].",
+                    "description": f"Auto-generated {layer_key} ({period})"
+                    + ("." if layer_key == "title" else f" from [{canonical_origin}]."),
                     "role": l_cfg.get("role", layer_key),
                     "period": period,
                     "layerKey": layer_key,
@@ -357,13 +380,14 @@ def export_creation_graph(
     model_data: Dict[str, Any],
     plan: Dict[str, Any],
     out_dir: Path,
+    config: ProjectConfig,
 ) -> Dict[str, str]:
     """
     Build and save the Measure Creation Graph (JSON + Mermaid + Interactive HTML)
     highlighting existing upstream/downstream nodes vs planned NEW/UPDATE nodes.
     """
     planned_only = [m for m in plan["measures"] if m["action"] in ("create", "update")]
-    G_full, analysis = build_graph_from_model(model_data, planned_measures=planned_only)
+    G_full, analysis = build_graph_from_model(model_data, planned_measures=planned_only, config=config)
     origin_name = plan["originMeasure"]
     G_focus = extract_focused_subgraph(G_full, origin_name)
 
@@ -408,14 +432,15 @@ def export_creation_graph(
     }
 
 
-def print_origin_catalog(model_data: Dict[str, Any]) -> None:
-    _, analysis = build_graph_from_model(model_data)
-    tbl = Table(title="Origin Measures Coverage Matrix — Báo cáo bán hàng")
+def print_origin_catalog(model_data: Dict[str, Any], config: ProjectConfig) -> None:
+    _, analysis = build_graph_from_model(model_data, config=config)
+    tbl = Table(title=" — ".join(filter(None, ["Origin Measures Coverage Matrix", config["reportName"]])))
     tbl.add_column("Table", style="cyan")
     tbl.add_column("Origin Measure", style="bold white")
     tbl.add_column("Folder", style="dim")
     tbl.add_column("Downstream", justify="right")
-    for col in ("PY", "PM", "PD", "YoY", "Diff", "Diff%", "Label"):
+    checks = list(analysis["originCoverage"][0]["coverage"]) if analysis["originCoverage"] else []
+    for col in checks:
         tbl.add_column(col, justify="center")
 
     for row in analysis["originCoverage"]:
@@ -426,13 +451,7 @@ def print_origin_catalog(model_data: Dict[str, Any]) -> None:
             row["name"],
             row["displayFolder"] or "-",
             str(row["downstreamCount"]),
-            mark(cov["PY"]),
-            mark(cov["PM"]),
-            mark(cov["PD"]),
-            mark(cov["YoY"]),
-            mark(cov["Diff"]),
-            mark(cov["DiffPct"]),
-            mark(cov["Label"]),
+            *(mark(cov[col]) for col in checks),
         )
     console.print(tbl)
 
@@ -469,12 +488,16 @@ def print_plan_summary(plan: Dict[str, Any]) -> None:
 
 
 def main() -> None:
+    try:
+        config = load_config()
+    except ConfigError as error:
+        sys.exit(str(error))
     parser = argparse.ArgumentParser(
         description="Automate creating Power BI derived measures from an origin measure via Power BI Modeling MCP."
     )
     parser.add_argument(
         "--instance",
-        default="Báo cáo bán hàng",
+        default=config["reportName"],
         help="Power BI Desktop window/model name substring.",
     )
     parser.add_argument("--connection-string", default=None)
@@ -487,34 +510,34 @@ def main() -> None:
     parser.add_argument(
         "--list-origins",
         action="store_true",
-        help="List all detected origin measures and their current PY/PM/PD/YoY coverage.",
+        help="List all detected origin measures and the periods and layers they already have.",
     )
     parser.add_argument(
         "--origin",
         default=None,
-        help="Exact name of the origin measure (e.g. '# Average Order Value' or '# Sum Net Revenue').",
+        help="Exact name of the origin measure (e.g. 'Measure A').",
     )
     parser.add_argument(
         "--origin-dax",
         default=None,
         help="Optional DAX expression if creating a brand-new origin measure first.",
     )
-    parser.add_argument("--origin-folder", default="Sum")
+    parser.add_argument("--origin-folder", default="")
     parser.add_argument(
         "--periods",
-        default="PY,PM,PD,YoY",
-        help="Comma-separated periods to generate (e.g. PY,PM,PD,YoY,YTD,MTD,QTD).",
+        default=",".join(config["periods"]),
+        help="Comma-separated periods: PY, PM, PD, YoY, 'YoY Full', 'YoY ToDate', YTD, MTD, QTD. Required unless set in harness.json.",
     )
     parser.add_argument(
         "--layers",
         default="period,diff,diff_pct,label",
-        help="Comma-separated layers: period,diff,diff_pct,label.",
+        help="Comma-separated layers: period,diff,diff_pct,label,title,color.",
     )
     parser.add_argument(
         "--style",
         choices=["modern", "prefix"],
-        default="modern",
-        help="Naming/DAX convention: 'modern' (Sum Lost Revenue pattern) or 'prefix' (# PY ... pattern).",
+        default=config["style"],
+        help="Naming/DAX convention: 'modern' (Measure A PY) or 'prefix' (# PY ... pattern).",
     )
     parser.add_argument(
         "--pct-mode",
@@ -525,15 +548,15 @@ def main() -> None:
     parser.add_argument(
         "--yoy-mode",
         choices=["standard", "maxdate"],
-        default="standard",
-        help="'standard' = SAMEPERIODLASTYEAR('Date'[Date]); 'maxdate' = filtered by [# MaxDate]-365.",
+        default=config["yoyMode"],
+        help="'standard' = SAMEPERIODLASTYEAR('Date'[Date]); 'maxdate' = only up to the same date last year (maxDateMeasure).",
     )
     parser.add_argument("--table", default=None, help="Target table for derived measures (default: origin's table).")
-    parser.add_argument("--label-table", default=None, help="Optional separate table for Label measures (e.g. 'Label').")
-    parser.add_argument("--date-col", default=None, help="Date column DAX reference (auto-detected if omitted).")
+    parser.add_argument("--label-table", default=config["labelTable"], help="Optional separate table for Label measures (e.g. 'Label').")
+    parser.add_argument("--date-col", default=config["dateColumn"], help="Date column DAX reference (auto-detected if omitted).")
     parser.add_argument("--format-string", default=None, help="Override base formatString.")
-    parser.add_argument("--templates", default=str(DEFAULT_TEMPLATES_PATH))
-    parser.add_argument("--out-dir", default=str(DEFAULT_OUTPUT_DIR))
+    parser.add_argument("--templates", default=str(config.templates_path))
+    parser.add_argument("--out-dir", default=str(config.output_dir))
     parser.add_argument("--overwrite", action="store_true", help="Update existing derived measures.")
     parser.add_argument("--validate-dax", action="store_true", help="Validate generated DAX against live model via MCP.")
     parser.add_argument(
@@ -559,7 +582,7 @@ def main() -> None:
         )
 
     if args.list_origins:
-        print_origin_catalog(model_data)
+        print_origin_catalog(model_data, config)
         return
 
     if not args.origin:
@@ -570,28 +593,36 @@ def main() -> None:
     layers = [l.strip() for l in args.layers.split(",") if l.strip()]
 
     # 2. Generate dependency-ordered plan
-    plan = generate_measure_plan(
-        model_data=model_data,
-        origin_name=args.origin,
-        templates=templates,
-        periods=periods,
-        layers=layers,
-        style=args.style,
-        target_table=args.table,
-        label_table=args.label_table,
-        date_col=args.date_col,
-        format_string=args.format_string,
-        pct_mode=args.pct_mode,
-        yoy_mode=args.yoy_mode,
-        overwrite=args.overwrite,
-        origin_dax=args.origin_dax,
-        origin_folder=args.origin_folder,
-    )
+    try:
+        plan = generate_measure_plan(
+            model_data=model_data,
+            origin_name=args.origin,
+            templates=templates,
+            periods=periods,
+            layers=layers,
+            style=args.style,
+            target_table=args.table,
+            new_origin_table=config["measureTable"],
+            label_table=args.label_table,
+            date_col=args.date_col,
+            format_string=args.format_string,
+            pct_mode=args.pct_mode,
+            yoy_mode=args.yoy_mode,
+            overwrite=args.overwrite,
+            origin_dax=args.origin_dax,
+            origin_folder=args.origin_folder,
+            max_date_measure=config["maxDateMeasure"],
+            colors=config["cardColors"],
+            lower_is_better=config.names("lowerIsBetter"),
+            language=config["language"],
+        )
+    except ValueError as error:
+        parser.error(str(error))
 
     print_plan_summary(plan)
 
     # 3. Always generate the Measure Creation Graph (Mermaid + Interactive HTML + JSON)
-    graph_files = export_creation_graph(model_data, plan, out_dir)
+    graph_files = export_creation_graph(model_data, plan, out_dir, config)
     console.print("\n[bold green]Generated Measure Creation Graph & Plan:[/bold green]")
     for k, v in graph_files.items():
         console.print(f"  - {k}: {v}")

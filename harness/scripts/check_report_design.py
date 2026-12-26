@@ -1,0 +1,264 @@
+"""Check a Power BI report against design/DESIGN_RULES.md (read-only).
+
+Usage: python harness/scripts/check_report_design.py <report.pbix | Name.Report>
+Exit code: 0 = no errors, 1 = errors found, 2 = report cannot be read.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+import zipfile
+from collections import Counter
+from dataclasses import dataclass, field
+from itertools import combinations
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
+from sync_layout import FILTER_TYPES, font_sizes  # noqa: E402
+
+ERROR, WARN = "LỖI", "NHẮC"
+MISALIGN_PX = 4
+FONT_ROLES = {
+    "filterLabel": "Nhãn bộ lọc", "filterValue": "Giá trị bộ lọc", "chartTitle": "Tên chart",
+    "chartText": "Chữ trong chart", "tableText": "Chữ trong bảng", "cardText": "Chữ phụ trong card",
+}
+TOLERANCE_PX = 1
+
+# Not data visuals that need a title: decoration, filters, navigation and KPI cards.
+UNTITLED_TYPES = {
+    "image", "shape", "basicShape", "textbox", "actionButton", "pageNavigator", "bookmarkNavigator",
+    "slicer", "advancedSlicerVisual", "listSlicer", "textSlicer",
+    "card", "cardVisual", "multiRowCard", "kpi",
+}
+
+
+@dataclass
+class Visual:
+    type: str
+    x: float
+    y: float
+    width: float
+    height: float
+    title: Optional[str]  # None = not set by the author; "" = blank
+    title_shown: bool = True
+    grouped: bool = False  # position is relative to the group
+    hidden: bool = False
+    has_alt_text: bool = True
+    fonts: List[Tuple[str, float]] = field(default_factory=list)  # (role, size) set on the visual
+    filter_field: str = ""
+
+    @property
+    def is_chart(self) -> bool:
+        return self.type not in UNTITLED_TYPES
+
+    @property
+    def label(self) -> str:
+        return f'"{self.title}"' if self.title else f"{self.type} tại ({self.x:.0f}, {self.y:.0f})"
+
+
+@dataclass
+class Page:
+    name: str
+    width: float
+    height: float
+    visuals: List[Visual] = field(default_factory=list)
+
+
+def read_title(containers: Dict[str, Any]) -> Tuple[Optional[str], bool]:
+    props: Dict[str, Any] = {}
+    for item in containers.get("title", []):
+        props.update(item.get("properties", {}))
+    show = props.get("show", {}).get("expr", {}).get("Literal", {}).get("Value")
+    text = props.get("text")
+    title: Optional[str] = None
+    if text is not None:
+        literal = text.get("expr", {}).get("Literal", {}).get("Value")
+        # A title bound to a measure has no literal text.
+        title = "(tiêu đề động)" if literal is None else literal[1:-1].replace("''", "'").strip()
+    return title, show != "false"
+
+
+def has_alt_text(containers: Dict[str, Any]) -> bool:
+    return any("altText" in item.get("properties", {}) for item in containers.get("general", []))
+
+
+def filter_field(visual_type: str, projections: List[Dict[str, Any]]) -> str:
+    return projections[0].get("queryRef", "") if visual_type in FILTER_TYPES and projections else ""
+
+
+def load_pbix(path: Path) -> Tuple[str, List[Page]]:
+    with zipfile.ZipFile(path) as archive:
+        if "Report/Layout" not in archive.namelist():
+            raise ValueError("file .pbix này dùng định dạng PBIR; hãy lưu thành .pbip rồi kiểm tra thư mục .Report")
+        layout = json.loads(archive.read("Report/Layout").decode("utf-16-le").lstrip("\ufeff"))
+    theme = json.loads(layout.get("config", "{}")).get("themeCollection", {})
+    pages = []
+    for section in layout["sections"]:
+        if json.loads(section.get("config", "{}")).get("visibility") == 1:
+            continue
+        page = Page(section["displayName"], section["width"], section["height"])
+        for container in section["visualContainers"]:
+            config = json.loads(container["config"])
+            visual = config.get("singleVisual")
+            if not visual:
+                continue
+            title, shown = read_title(visual.get("vcObjects", {}))
+            page.visuals.append(Visual(
+                visual["visualType"], container["x"], container["y"], container["width"], container["height"],
+                title, shown, "parentGroupName" in config,
+                visual.get("display", {}).get("mode") == "hidden",
+                has_alt_text(visual.get("vcObjects", {})),
+                list(font_sizes(visual["visualType"], visual.get("objects", {}), visual.get("vcObjects", {}))),
+                filter_field(visual["visualType"], [p for role in visual.get("projections", {}).values() for p in role]),
+            ))
+        pages.append(page)
+    return theme.get("customTheme", {}).get("name", ""), pages
+
+
+def load_pbir(folder: Path) -> Tuple[str, List[Page]]:
+    def read(path: Path) -> Dict[str, Any]:
+        return json.loads(path.read_text(encoding="utf-8-sig"))
+
+    definition = folder / "definition"
+    if not (definition / "pages").is_dir():
+        raise ValueError("không tìm thấy definition/pages; thư mục .Report phải ở định dạng PBIR")
+    pages = []
+    for page_file in sorted((definition / "pages").glob("*/page.json")):
+        data = read(page_file)
+        if data.get("visibility") == "HiddenInViewMode":
+            continue
+        page = Page(data["displayName"], data["width"], data["height"])
+        for visual_file in sorted(page_file.parent.glob("visuals/*/visual.json")):
+            container = read(visual_file)
+            visual = container.get("visual")
+            if not visual:
+                continue
+            pos = container["position"]
+            title, shown = read_title(visual.get("visualContainerObjects", {}))
+            page.visuals.append(Visual(
+                visual["visualType"], pos["x"], pos["y"], pos["width"], pos["height"],
+                title, shown, "parentGroupName" in container, container.get("isHidden", False),
+                has_alt_text(visual.get("visualContainerObjects", {})),
+                list(font_sizes(
+                    visual["visualType"], visual.get("objects", {}), visual.get("visualContainerObjects", {}))),
+                filter_field(visual["visualType"], [
+                    p for state in visual.get("query", {}).get("queryState", {}).values()
+                    for p in state.get("projections", [])]),
+            ))
+        pages.append(page)
+    theme = read(definition / "report.json").get("themeCollection", {})
+    return theme.get("customTheme", {}).get("name", ""), pages
+
+
+def overlaps(a: Visual, b: Visual) -> bool:
+    dx = min(a.x + a.width, b.x + b.width) - max(a.x, b.x)
+    dy = min(a.y + a.height, b.y + b.height) - max(a.y, b.y)
+    return dx > MISALIGN_PX and dy > MISALIGN_PX
+
+
+def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple[str, str, str]]:
+    config = config or ProjectConfig()
+    max_charts = config["maxChartsPerPage"]
+    found: List[Tuple[str, str, str]] = []
+    charts = [v for v in page.visuals if v.is_chart and not v.hidden]
+    placed = [v for v in page.visuals if not v.hidden and not v.grouped]
+
+    for v in charts:
+        if not v.title_shown:
+            found.append((ERROR, "T1", f"{v.label}: tiêu đề đang tắt"))
+        elif not v.title:
+            found.append((ERROR, "T1", f"{v.label}: chưa đặt tên chart"))
+        elif len(v.title.split()) < config["minTitleWords"] and v.title != "(tiêu đề động)":
+            found.append((WARN, "T2", f"{v.label}: tên quá ngắn, cần nêu chỉ số và chiều phân tích"))
+        if v.title and re.search(r"\b(\w+)\s+\1\b", v.title, re.IGNORECASE):
+            found.append((ERROR, "T4", f"{v.label}: lặp từ"))
+
+    titles = Counter(v.title.casefold() for v in charts if v.title and v.title != "(tiêu đề động)")
+    for title, count in titles.items():
+        if count > 1:
+            found.append((WARN, "T3", f'"{title}": {count} chart trùng tên'))
+
+    for v in placed:
+        if (v.x < -TOLERANCE_PX or v.y < -TOLERANCE_PX
+                or v.x + v.width > page.width + TOLERANCE_PX or v.y + v.height > page.height + TOLERANCE_PX):
+            found.append((ERROR, "L1", f"{v.label}: tràn ra ngoài trang"))
+
+    placed_charts = [v for v in placed if v.is_chart]
+    for a, b in combinations(placed_charts, 2):
+        if overlaps(a, b):
+            found.append((WARN, "L2", f"{a.label} đè lên {b.label}"))
+            continue
+        for edge, name in (("x", "mép trái"), ("y", "mép trên")):
+            gap = abs(getattr(a, edge) - getattr(b, edge))
+            if TOLERANCE_PX <= gap <= MISALIGN_PX:
+                found.append((WARN, "L3", f"{a.label} và {b.label}: {name} lệch {gap:.1f} px"))
+
+    if len(charts) > max_charts:
+        found.append((WARN, "L4", f"{len(charts)} chart trên một trang (nên tối đa {max_charts})"))
+    silent = sum(1 for v in charts if not v.has_alt_text)
+    if silent:
+        found.append((WARN, "A1", f"{silent}/{len(charts)} chart chưa có văn bản thay thế (alt text)"))
+    return sorted(found, key=lambda f: f[0] != ERROR)
+
+
+def check_consistency(pages: List[Page]) -> List[Tuple[str, str, str]]:
+    """Differences between pages: font sizes, and filters that move or change size."""
+    found = []
+    sizes: Dict[str, Counter[float]] = {}
+    places: Dict[str, Counter[Tuple[int, ...]]] = {}
+    for page in pages:
+        for v in page.visuals:
+            for role, size in set(v.fonts):
+                sizes.setdefault(role, Counter())[size] += 1
+            if v.filter_field and not v.grouped and not v.hidden:
+                places.setdefault(v.filter_field, Counter())[
+                    (round(v.x), round(v.y), round(v.width), round(v.height))] += 1
+    for role, counts in sizes.items():
+        # The main number of a card may be larger on purpose.
+        if len(counts) > 1 and role != "cardValue":
+            used = ", ".join(f"{size:g}pt ({count})" for size, count in sorted(counts.items()))
+            found.append((WARN, "F1", f"{FONT_ROLES[role]} dùng {len(counts)} cỡ chữ: {used}"))
+    moved = [name for name, counts in places.items() if len(counts) > 1]
+    if moved:
+        found.append((WARN, "F2", f"bộ lọc khác vị trí hoặc kích thước giữa các trang: {', '.join(moved)}"))
+    return found
+
+
+def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
+    if len(sys.argv) != 2:
+        print(__doc__, file=sys.stderr)
+        return 2
+    path = Path(sys.argv[1])
+    try:
+        config = load_config()
+        theme, pages = load_pbir(path) if path.is_dir() else load_pbix(path)
+    except (OSError, ConfigError, ValueError, KeyError, zipfile.BadZipFile) as error:
+        print(f"Không đọc được báo cáo {path}: {error}", file=sys.stderr)
+        return 2
+
+    totals: Counter[str] = Counter()
+    print(f"Báo cáo: {path.name}\nTheme:   {theme or '(chưa gắn theme riêng)'}")
+    for page in pages:
+        findings = check_page(page, config)
+        print(f"\n[{page.name}] {'đạt' if not findings else ''}".rstrip())
+        for level, code, message in findings:
+            totals[level] += 1
+            print(f"  {level:<4} {code}  {message}")
+    shared = check_consistency(pages)
+    if shared:
+        print("\n[Giữa các trang]")
+    for level, code, message in shared:
+        totals[level] += 1
+        print(f"  {level:<4} {code}  {message}")
+    print(f"\nTổng: {totals[ERROR]} lỗi, {totals[WARN]} nhắc trên {len(pages)} trang")
+    return 1 if totals[ERROR] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

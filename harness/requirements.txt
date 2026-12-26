@@ -1,0 +1,4 @@
+networkx>=3.0
+rich>=13.0
+# Reads .pbix files. Pinned: read_pbix.py uses its internal metadata connection.
+pbixray==0.15.6

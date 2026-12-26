@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "powerbi-modeling-mcp": {
+      "command": "python",
+      "args": [
+        "${CLAUDE_PROJECT_DIR:-.}/harness/scripts/pbi_mcp_launcher.py",
+        "--${PBI_MCP_MODE:-readonly}",
+        "--accepteula"
+      ]
+    }
+  }
+}

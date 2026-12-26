@@ -3,10 +3,10 @@ Extract full semantic model metadata from Power BI Desktop (or TMDL/BIM)
 using Microsoft Power BI Modeling MCP Server (powerbi-modeling-mcp.exe).
 
 Outputs:
-  - output/semantic_model.json : Complete structured metadata (tables, columns,
+  - <outputDir>/semantic_model.json : Complete structured metadata (tables, columns,
                                  measures with DAX expressions, relationships,
                                  calculation groups, calendars, model stats)
-  - output/tmdl_export/        : Optional TMDL export of the semantic model
+  - --export-tmdl folder           : Optional TMDL export of the semantic model
 """
 from __future__ import annotations
 
@@ -20,6 +20,8 @@ from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pbi_mcp_client import PowerBIMCPClient  # noqa: E402
+from project_config import ConfigError, load_config  # noqa: E402
+from read_pbix import read_pbix  # noqa: E402
 
 
 def normalize_text(text: str) -> str:
@@ -35,7 +37,8 @@ def find_matching_instance(
     if not instances:
         return None
     if not target_name:
-        return instances[0]
+        # Never guess between open reports: the caller may be about to write to one.
+        return instances[0] if len(instances) == 1 else None
 
     target_norm = normalize_text(target_name)
     for inst in instances:
@@ -69,7 +72,7 @@ def find_matching_instance(
 
 def connect_to_model(
     client: PowerBIMCPClient,
-    target_name: str = "Báo cáo bán hàng",
+    target_name: str = "",
     connection_string: Optional[str] = None,
     tmdl_folder: Optional[str] = None,
     wait_seconds: int = 30,
@@ -127,6 +130,7 @@ def connect_to_model(
 
     raise RuntimeError(
         f"Could not find running Power BI Desktop instance matching '{target_name}'. "
+        "Set reportName in harness.json or pass --instance. "
         f"Available local instances: {json.dumps(last_instances, ensure_ascii=False)}"
     )
 
@@ -314,21 +318,24 @@ def extract_full_model(
 
 
 def main() -> None:
+    try:
+        config = load_config()
+    except ConfigError as error:
+        sys.exit(str(error))
     parser = argparse.ArgumentParser(
         description="Extract Power BI semantic model metadata via Power BI Modeling MCP."
     )
     parser.add_argument(
         "--instance",
-        default="Báo cáo bán hàng",
+        default=config["reportName"],
         help="Substring of Power BI Desktop window/model name to connect to.",
     )
+    parser.add_argument("--pbix", type=Path, default=None, help="Read this .pbix directly, without Power BI Desktop.")
     parser.add_argument("--connection-string", default=None)
     parser.add_argument("--tmdl-folder", default=None)
     parser.add_argument(
         "--output",
-        default=str(
-            Path(__file__).resolve().parent.parent / "output" / "semantic_model.json"
-        ),
+        default=str(config.output_dir / "semantic_model.json"),
     )
     parser.add_argument(
         "--export-tmdl",
@@ -338,14 +345,25 @@ def main() -> None:
     parser.add_argument("--wait", type=int, default=30)
     args = parser.parse_args()
 
-    payload = extract_full_model(
-        target_name=args.instance,
-        output_json=Path(args.output),
-        connection_string=args.connection_string,
-        tmdl_folder=args.tmdl_folder,
-        export_tmdl_dir=Path(args.export_tmdl) if args.export_tmdl else None,
-        wait_seconds=args.wait,
-    )
+    if args.pbix:
+        if args.export_tmdl:
+            parser.error("--export-tmdl needs Power BI Desktop; it cannot be used with --pbix.")
+        try:
+            payload = read_pbix(args.pbix)
+        except (OSError, ValueError) as error:
+            sys.exit(f"Cannot read {args.pbix}: {error}")
+        output = Path(args.output)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    else:
+        payload = extract_full_model(
+            target_name=args.instance,
+            output_json=Path(args.output),
+            connection_string=args.connection_string,
+            tmdl_folder=args.tmdl_folder,
+            export_tmdl_dir=Path(args.export_tmdl) if args.export_tmdl else None,
+            wait_seconds=args.wait,
+        )
     print(
         json.dumps(
             {

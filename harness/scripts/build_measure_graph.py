@@ -5,7 +5,7 @@ Reads extracted semantic model metadata (from Power BI Modeling MCP Server) and 
   1. Full Measure Dependency & Lineage Graph (Tables -> Columns -> Origin Measures -> Derived Measures)
   2. Focused Creation Preview Graph for a specific Origin Measure (showing Existing vs New planned measures
      and topological creation order)
-  3. Coverage Matrix showing which Origin Measures already have PY/PM/PD/YoY/Diff/Diff%/Label variants
+  3. Coverage Matrix showing which periods and layers (Diff/Diff%/Label) each Origin Measure already has
   4. Exports:
      - JSON graph (node-link + analysis metadata)
      - Mermaid diagrams (.mmd) for Measure Lineage and Semantic Model Relationships
@@ -17,11 +17,15 @@ import argparse
 import html
 import json
 import re
+import sys
 from collections import defaultdict
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 import networkx as nx
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
 
 
 # Regexes for DAX parsing
@@ -115,7 +119,12 @@ def parse_dax_references(
     }
 
 
-def classify_table(table: Dict[str, Any], relationships: List[Dict[str, Any]], measure_counts: Dict[str, int]) -> str:
+def classify_table(
+    table: Dict[str, Any],
+    relationships: List[Dict[str, Any]],
+    measure_counts: Dict[str, int],
+    config: ProjectConfig,
+) -> str:
     name = table.get("name", "")
     lower = name.lower()
     if table.get("isHidden") and ("localdatetable" in lower or "datetabletemplate" in lower):
@@ -130,11 +139,22 @@ def classify_table(table: Dict[str, Any], relationships: List[Dict[str, Any]], m
     # Determine fact vs dim via relationship cardinality (fromTable = Many side -> Fact)
     is_many_side = any(r.get("fromTable") == name for r in relationships)
     is_one_side = any(r.get("toTable") == name for r in relationships)
-    if lower.startswith("fact") or lower in ("sales", "dataplan"):
+    if lower.startswith("fact") or lower in config.names("factTables"):
         return "fact"
     if is_many_side and not is_one_side:
         return "fact"
     return "dimension"
+
+
+MEASURE_ROLES = (
+    "origin", "period_shift", "diff", "diff_pct", "label", "ratio", "dynamic", "helper", "derived", "placeholder"
+)
+# Words of the harness's own naming patterns (config/measure_templates.json).
+RE_LABEL = re.compile(r"\blabel\b", re.IGNORECASE)
+RE_DIFF = re.compile(r"\bdiff\b", re.IGNORECASE)
+RE_DIFF_PCT = re.compile(r"\bdiff\s*%", re.IGNORECASE)
+RE_PERIOD = re.compile(r"\b(?:PY|PM|PD|YoY|YTD|MTD|QTD)\b", re.IGNORECASE)
+RE_DYNAMIC = re.compile(r"\bRANKX\s*\(|\bSELECTEDMEASURE\s*\(|\bSELECTEDVALUE\s*\(.*\bSWITCH\s*\(", re.DOTALL)
 
 
 def classify_measure_role(
@@ -144,50 +164,68 @@ def classify_measure_role(
     expression: str,
     measure_refs: List[str],
     time_functions: List[str],
+    config: ProjectConfig,
+    format_string: str = "",
 ) -> str:
-    lower_name = name.lower()
-    lower_folder = (display_folder or "").lower()
-    upper_expr = strip_dax_noise(expression).upper()
+    """Role from the formula, its format and the harness's naming patterns; never from business terms.
 
+    `measureRoles` in harness.json wins. `resolve_base_roles` then refines "origin" by what a measure refers to.
+    """
+    fixed = {k.lower(): v for k, v in config["measureRoles"].items()}.get(name.lower())
+    if fixed:
+        if fixed not in MEASURE_ROLES:
+            raise ConfigError(f"Unknown role '{fixed}' for measure '{name}'. Valid roles: {', '.join(MEASURE_ROLES)}")
+        return fixed
     if not expression or not expression.strip():
         return "placeholder"
-    if "label" in lower_name or "label" in lower_folder or "UNICHAR(" in upper_expr:
-        return "label"
-    if "diff %" in lower_name or "diff%" in lower_name or "diff %" in lower_folder:
-        return "diff_pct"
-    if "diff" in lower_name or "diff" in lower_folder or "vs actual" in lower_name:
-        return "diff"
-    if any(
-        tok in lower_name
-        for tok in (" yoy", "yoy ", " py", "py ", " pm", "pm ", " pd", "pd ", "last month", "previous year")
-    ) or any(fn in time_functions for fn in ("PREVIOUSYEAR", "PREVIOUSMONTH", "PREVIOUSDAY", "SAMEPERIODLASTYEAR")):
-        # Exclude origin measures like '# Count Churned Customers' or 'Sum Lost Revenue (Churned)'
-        if not any(kw in lower_name for kw in ("churned", "new customer")):
-            return "period_shift"
-        if any(fn in time_functions for fn in ("PREVIOUSYEAR", "PREVIOUSMONTH", "PREVIOUSDAY", "SAMEPERIODLASTYEAR")):
-            return "period_shift"
-    if "dynamic" in lower_name or "pareto" in lower_name or "cagr" in lower_name or "rank" in lower_name or table_name == "Parameter":
-        return "dynamic"
-    if "ratio" in lower_name or "contribution" in lower_name or "%" in lower_name:
-        return "ratio"
-    if lower_name in ("# maxdate", "# max year", "# min year", "zero", "min sales date", "isnewcustomer", "_menu sort value"):
+    if name.lower() in config.names("helperMeasures"):
         return "helper"
-    if not measure_refs:
-        return "origin"
-    # Composite origin (e.g. '# Sum Less Deduction', 'Sum Lost Revenue (Churned)', '# Count Customer')
-    if any(lower_name.startswith(p) for p in ("# sum ", "sum ", "# count ", "# average ")):
-        return "origin"
-    return "derived"
+    if table_name.lower() in config.names("dynamicMeasureTables"):
+        return "dynamic"
+    code = strip_dax_noise(expression).upper()
+    text = f"{name}\n{display_folder or ''}"
+    if RE_LABEL.search(text) or "UNICHAR(" in code:
+        return "label"
+    if RE_DIFF_PCT.search(text):
+        return "diff_pct"
+    if RE_DIFF.search(text):
+        return "diff"
+    if time_functions or (measure_refs and RE_PERIOD.search(name)):
+        return "period_shift"
+    if RE_DYNAMIC.search(code):
+        return "dynamic"
+    if "%" in (format_string or ""):
+        return "ratio"
+    return "origin"
+
+
+def resolve_base_roles(roles: Dict[str, str], refs: Dict[str, List[str]], config: ProjectConfig) -> None:
+    """A measure built on a dynamic one is dynamic; one built on a comparison is derived, not an origin."""
+    fixed = {k.lower() for k in config["measureRoles"]}
+    changed = True
+    while changed:
+        changed = False
+        for name, role in roles.items():
+            if role not in ("origin", "ratio") or name.lower() in fixed:
+                continue
+            used = {roles.get(ref) for ref in refs[name]}
+            if "dynamic" in used:
+                roles[name] = "dynamic"
+            elif role == "origin" and used & {"period_shift", "diff", "diff_pct", "derived"}:
+                roles[name] = "derived"
+            changed = changed or roles[name] != role
 
 
 def build_graph_from_model(
     model_data: Dict[str, Any],
     planned_measures: Optional[List[Dict[str, Any]]] = None,
+    config: Optional[ProjectConfig] = None,
 ) -> Tuple[nx.DiGraph, Dict[str, Any]]:
     """
     Build a NetworkX DiGraph representing the semantic model tables, referenced columns,
     existing measures, and (optionally) planned new measures.
     """
+    config = config or ProjectConfig()
     tables = model_data.get("tables", [])
     columns = model_data.get("columns", [])
     measures = list(model_data.get("measures", []))
@@ -253,7 +291,7 @@ def build_graph_from_model(
         tname = t["name"]
         t_enriched = dict(t)
         t_enriched["columnCount"] = t.get("columnCount") or col_counts.get(tname, 0)
-        trole = classify_table(t_enriched, relationships, measure_counts)
+        trole = classify_table(t_enriched, relationships, measure_counts, config)
         table_roles[tname] = trole
         if trole == "auto_date":
             continue
@@ -298,6 +336,7 @@ def build_graph_from_model(
 
     # First pass: add all Measure nodes
     parsed_refs: Dict[str, Dict[str, Any]] = {}
+    roles: Dict[str, str] = {}
     for m in all_measures:
         mname = m["name"]
         expr = m.get("expression") or ""
@@ -308,15 +347,15 @@ def build_graph_from_model(
         refs["measure_refs"] = [r for r in refs["measure_refs"] if r.lower() != mname.lower()]
         parsed_refs[mname] = refs
 
-        role = m.get("role") or classify_measure_role(
-            mname, tname, folder, expr, refs["measure_refs"], refs["time_functions"]
+        roles[mname] = m.get("role") or classify_measure_role(
+            mname, tname, folder, expr, refs["measure_refs"], refs["time_functions"], config,
+            m.get("formatString", "") or "",
         )
         G.add_node(
             f"measure:{mname}",
             id=f"measure:{mname}",
             label=mname,
             nodeType="measure",
-            role=role,
             tableName=tname,
             displayFolder=folder,
             formatString=m.get("formatString", "") or "",
@@ -326,6 +365,10 @@ def build_graph_from_model(
             status=m.get("status", "existing"),
             creationStep=m.get("creationStep"),
         )
+
+    resolve_base_roles(roles, {name: refs["measure_refs"] for name, refs in parsed_refs.items()}, config)
+    for mname, role in roles.items():
+        G.nodes[f"measure:{mname}"]["role"] = role
 
     # Second pass: add Column nodes (referenced by measures) and Dependency edges
     for m in all_measures:
@@ -376,7 +419,7 @@ def build_graph_from_model(
         G.nodes[n]["downstreamMeasureCount"] = len(list(measure_subgraph.successors(n)))
 
     # Build Origin Measure Coverage Matrix
-    origin_coverage = analyze_origin_coverage(G, measure_subgraph)
+    origin_coverage = analyze_origin_coverage(G, measure_subgraph, coverage_periods(config))
 
     analysis = {
         "totalTables": len([n for n, d in G.nodes(data=True) if d.get("nodeType") == "table"]),
@@ -411,25 +454,25 @@ def detect_date_table(tables: List[Dict[str, Any]], columns: List[Dict[str, Any]
     return {"table": "Date", "column": "Date", "daxRef": "'Date'[Date]"}
 
 
-def analyze_origin_coverage(G: nx.DiGraph, measure_subgraph: nx.DiGraph) -> List[Dict[str, Any]]:
-    """Inspect every origin measure and summarize its downstream PY/PM/PD/YoY/Diff/Diff%/Label tree."""
+def coverage_periods(config: ProjectConfig) -> List[str]:
+    """The project's periods, or every period the templates know when none are chosen."""
+    return config["periods"] or list(json.loads(config.templates_path.read_text(encoding="utf-8"))["periods"])
+
+
+def analyze_origin_coverage(G: nx.DiGraph, measure_subgraph: nx.DiGraph, periods: List[str]) -> List[Dict[str, Any]]:
+    """For every origin measure, which periods and derived layers already exist."""
     results = []
     for n, d in sorted(measure_subgraph.nodes(data=True), key=lambda x: (x[1].get("tableName", ""), x[1].get("label", ""))):
         if d.get("role") != "origin":
             continue
-        descendants = nx.descendants(measure_subgraph, n)
-        desc_names = [measure_subgraph.nodes[x]["label"] for x in descendants]
-        desc_lower = " | ".join(desc_names).lower()
-
+        descendants = [measure_subgraph.nodes[x] for x in nx.descendants(measure_subgraph, n)]
+        desc_names = [x["label"] for x in descendants]
+        roles = {x["role"] for x in descendants}
         coverage = {
-            "PY": any("py" in x.lower().split() or "py" in (measure_subgraph.nodes[k].get("displayFolder") or "").lower() for k, x in ((k, measure_subgraph.nodes[k]["label"]) for k in descendants)),
-            "PM": any("pm" in x.lower().split() or "last month" in x.lower() for x in desc_names),
-            "PD": any("pd" in x.lower().split() for x in desc_names),
-            "YoY": any("yoy" in x.lower() for x in desc_names),
-            "Diff": any("diff" in x.lower() for x in desc_names),
-            "DiffPct": any("diff %" in x.lower() or "diff%" in x.lower() for x in desc_names),
-            "Label": any("label" in x.lower() for x in desc_names),
+            period: any(re.search(rf"\b{re.escape(period)}\b", x, re.IGNORECASE) for x in desc_names)
+            for period in periods
         }
+        coverage |= {"Diff": "diff" in roles, "Diff%": "diff_pct" in roles, "Label": "label" in roles}
         results.append(
             {
                 "name": d["label"],
@@ -487,7 +530,7 @@ def extract_focused_subgraph(G: nx.DiGraph, origin_measure: str) -> nx.DiGraph:
     return G_dep.subgraph(keep).copy()
 
 
-def export_mermaid_erd(model_data: Dict[str, Any]) -> str:
+def export_mermaid_erd(model_data: Dict[str, Any], config: ProjectConfig) -> str:
     """Generate Mermaid flowchart for the Semantic Model table relationships."""
     lines = ["flowchart LR"]
     tables = model_data.get("tables", [])
@@ -512,7 +555,7 @@ def export_mermaid_erd(model_data: Dict[str, Any]) -> str:
             continue
         t_enriched = dict(t)
         t_enriched["columnCount"] = t.get("columnCount") or c_counts.get(t["name"], 0)
-        trole = classify_table(t_enriched, rels, m_counts)
+        trole = classify_table(t_enriched, rels, m_counts, config)
         if trole == "auto_date":
             continue
         visible_tables[t["name"]] = (t_enriched, trole)
@@ -780,7 +823,7 @@ def generate_interactive_html(
       <div class="legend-item"><span class="dot" style="background:#334155;border:1px solid #94a3b8"></span>Table</div>
       <div class="legend-item"><span class="dot" style="background:#0f766e"></span>Column</div>
       <div class="legend-item"><span class="dot" style="background:#2563eb"></span>Origin Measure</div>
-      <div class="legend-item"><span class="dot" style="background:#7c3aed"></span>Period (PY/PM/PD/YoY)</div>
+      <div class="legend-item"><span class="dot" style="background:#7c3aed"></span>Period</div>
       <div class="legend-item"><span class="dot" style="background:#d97706"></span>Diff</div>
       <div class="legend-item"><span class="dot" style="background:#db2777"></span>Diff % / Ratio</div>
       <div class="legend-item"><span class="dot" style="background:#059669"></span>Label</div>
@@ -795,7 +838,7 @@ def generate_interactive_html(
       <div style="color:var(--muted);font-size:12.5px;line-height:1.5;">
         Click any node in the graph to inspect its <b>DAX expression</b>, <b>format string</b>, <b>display folder</b>, and full <b>upstream / downstream lineage</b>.
         <br/><br/>
-        Use the <b>Origin Measure</b> dropdown above to isolate a single KPI family (e.g. <code># Sum Net Revenue</code> or <code>Sum Lost Revenue (Churned)</code>).
+        Use the <b>Origin Measure</b> dropdown above to isolate a single KPI family.
       </div>
     </div>
   </aside>
@@ -1195,18 +1238,20 @@ fitView();
 
 
 def main() -> None:
+    try:
+        config = load_config()
+    except ConfigError as error:
+        sys.exit(str(error))
     parser = argparse.ArgumentParser(
         description="Build Semantic Model & Measure Dependency Graph from extracted model JSON."
     )
     parser.add_argument(
         "--model-json",
-        default=str(
-            Path(__file__).resolve().parent.parent / "output" / "semantic_model.json"
-        ),
+        default=str(config.output_dir / "semantic_model.json"),
     )
     parser.add_argument(
         "--out-dir",
-        default=str(Path(__file__).resolve().parent.parent / "output"),
+        default=str(config.output_dir),
     )
     parser.add_argument(
         "--focus-origin",
@@ -1219,14 +1264,14 @@ def main() -> None:
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    G, analysis = build_graph_from_model(model_data)
+    G, analysis = build_graph_from_model(model_data, config=config)
     payload = graph_to_json_dict(G, analysis)
 
     (out_dir / "measure_graph.json").write_text(
         json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8"
     )
     (out_dir / "model_erd.mmd").write_text(
-        export_mermaid_erd(model_data), encoding="utf-8"
+        export_mermaid_erd(model_data, config), encoding="utf-8"
     )
     (out_dir / "measure_graph.mmd").write_text(
         export_mermaid_measures(G), encoding="utf-8"
@@ -1234,7 +1279,7 @@ def main() -> None:
     generate_interactive_html(
         payload,
         out_dir / "measure_dependency_graph.html",
-        title="Báo cáo bán hàng — Semantic Model & Measure Dependency Graph",
+        title=" — ".join(filter(None, [config["reportName"], "Semantic Model & Measure Dependency Graph"])),
         focus_origin=args.focus_origin,
     )
 

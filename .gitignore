@@ -10,3 +10,6 @@ venv/
 # OS / Editor files
 .DS_Store
 Thumbs.db
+
+# Node
+node_modules/
