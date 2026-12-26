@@ -1,14 +1,17 @@
-"""Apply on-disk PBIP changes to the open Power BI Desktop, without the "Apply external changes" click.
+"""Apply on-disk PBIP changes to the open Power BI Desktop, without the "Apply external changes" and "Refresh now" clicks.
 
 Talks to the Desktop Bridge of Power BI Desktop directly: Windows only, nothing to install.
 Scripts that write a report call `apply_changes()` themselves.
 
 Usage: python harness/scripts/desktop_bridge.py status
        python harness/scripts/desktop_bridge.py reload <Name.Report | Name.pbip> [--model] [--discard-unsaved]
+       python harness/scripts/desktop_bridge.py refresh <Name.Report | Name.pbip>
        python harness/scripts/desktop_bridge.py watch <Name.Report | Name.pbip> [--discard-unsaved]
        python harness/scripts/desktop_bridge.py screenshot <Name.Report | Name.pbip> <output folder> [--page <page>]
 
 reload: apply what is on disk now. --model also reloads the semantic model.
+        Then presses "Refresh now" if Desktop asks for it (setting `autoRefresh`).
+refresh: press "Refresh now" if Desktop shows it, and wait until it is done. The result is not saved: press Ctrl+S.
 watch:  apply every later edit, whatever program makes it. Stop with Ctrl+C.
 A reload drops unsaved work in Desktop, so nothing is reloaded while there is any, unless --discard-unsaved.
 """
@@ -19,6 +22,7 @@ import base64
 import json
 import os
 import re
+import subprocess
 import sys
 import threading
 import time
@@ -26,11 +30,16 @@ import uuid
 from pathlib import Path
 from typing import Any, BinaryIO, Callable, Dict, List, Optional, Tuple
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from project_config import DEFAULTS, ConfigError, load_config  # noqa: E402
+
 PIPE_DIR = "\\\\.\\pipe\\"
 PIPE_PREFIX = "pbi-desktop-bridge-"
 STATE, RELOAD, SNAPSHOT = "application.state.get/v1", "file.reload/v1", "report.snapshot.capture/v1"
 TIMEOUT_S = 60
 INTERVAL_S = 1
+BAR_WAIT_S = 10  # the "Refresh now" bar shows up a moment after a reload
+REFRESH_TIMEOUT_S = 900
 
 UNSAVED = (
     "Power BI Desktop đang có thay đổi chưa lưu, nạp lại sẽ làm mất chúng nên chưa áp dụng. "
@@ -193,18 +202,91 @@ def connect(report: Path) -> Desktop:
     return Desktop(pids[0])
 
 
+# --- "Refresh now" -----------------------------------------------------------
+
+# Desktop Bridge has no refresh command, so the button is pressed through Windows UI Automation. That moves neither the
+# mouse nor the focus. Every view of Desktop has its own copy of the bar; one press serves them all.
+PRESS_REFRESH = r"""
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$element = [System.Windows.Automation.AutomationElement]
+function Get-Button {
+    $process = New-Object System.Windows.Automation.PropertyCondition($element::ProcessIdProperty, __PID__)
+    $named = New-Object System.Windows.Automation.PropertyCondition($element::NameProperty, '__TEXT__')
+    $button = New-Object System.Windows.Automation.PropertyCondition(
+        $element::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+    $both = New-Object System.Windows.Automation.AndCondition($named, $button)
+    foreach ($window in $element::RootElement.FindAll('Children', $process)) {
+        $found = $window.FindFirst('Descendants', $both)
+        if ($found) { return $found }
+    }
+}
+$until = (Get-Date).AddSeconds(__WAIT__)
+while (-not ($target = Get-Button) -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 500 }
+if (-not $target) { 'none'; exit }
+$target.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+$until = (Get-Date).AddSeconds(__TIMEOUT__)
+while ((Get-Date) -lt $until) {
+    Start-Sleep -Seconds 2
+    if (-not (Get-Button)) { 'done'; exit }
+}
+'timeout'
+"""
+
+
+def press_refresh(pid: int, wait: float, timeout: float, text: str) -> str:
+    """Press the button in one Desktop window. Returns none (no button), done or timeout."""
+    script = PRESS_REFRESH
+    for key, value in (("PID", pid), ("WAIT", f"{wait:g}"), ("TIMEOUT", f"{timeout:g}"), ("TEXT", text.replace("'", "''"))):
+        script = script.replace(f"__{key}__", str(value))
+    encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
+    try:
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
+            capture_output=True, text=True, errors="replace", timeout=wait + timeout + 60)
+    except subprocess.TimeoutExpired:
+        return "timeout"
+    answer = result.stdout.strip().splitlines()[-1:] or [""]
+    if answer[0] not in ("none", "done", "timeout"):
+        raise BridgeError("không đọc được cửa sổ Power BI Desktop")
+    return answer[0]
+
+
+def refresh_now(pid: int, wait: float = BAR_WAIT_S, timeout: float = REFRESH_TIMEOUT_S,
+                text: str = DEFAULTS["refreshButton"]) -> Tuple[bool, str]:
+    """Press "Refresh now" if Desktop asks for it. Returns (nothing left to refresh, message)."""
+    try:
+        answer = press_refresh(pid, wait, timeout, text)
+    except (OSError, BridgeError) as error:
+        return False, f"Chưa tự bấm {text}: {error}."
+    if answer == "none":
+        return True, ""
+    if answer == "done":
+        return True, f"Đã bấm {text} và tính lại xong. Nhấn Ctrl+S để giữ kết quả."
+    return False, f"Đã bấm {text} nhưng sau {timeout:g} giây chưa xong; hãy xem Power BI Desktop có báo lỗi không."
+
+
 # --- Reloading ---------------------------------------------------------------
 
-def apply_changes(report: Path, model: bool = False, discard_unsaved: bool = False) -> Tuple[bool, str]:
-    """Show the files on disk in the open report. Returns (applied, message); never raises, as the files are written."""
+def apply_changes(report: Path, model: bool = False, discard_unsaved: bool = False,
+                  refresh_button: str = "") -> Tuple[bool, str]:
+    """Show the files on disk in the open report. Returns (applied, message); never raises, as the files are written.
+
+    After a model reload, also presses `refresh_button` if Desktop shows it.
+    """
     try:
         with connect(report) as desktop:
             if desktop.state().get("hasUnsavedChanges") is True and not discard_unsaved:
                 return False, UNSAVED
             desktop.reload(model)
+            pid = desktop.pid
     except (OSError, BridgeError) as error:
         return False, f"Chưa tự áp dụng vào Power BI Desktop: {error}."
-    return True, "Đã áp dụng vào Power BI Desktop đang mở."
+    message = "Đã áp dụng vào Power BI Desktop đang mở."
+    if not (model and refresh_button):
+        return True, message
+    refreshed, note = refresh_now(pid, text=refresh_button)
+    return refreshed, f"{message}\n{note}".rstrip()
 
 
 def snapshot(*folders: Path) -> Dict[Path, Tuple[int, int]]:
@@ -240,9 +322,10 @@ class Watcher:
     """
 
     def __init__(self, desktop: Any, report: Path, model: Path, discard_unsaved: bool = False,
-                 log: Callable[[str], None] = print) -> None:
+                 log: Callable[[str], None] = print, refresh: Optional[Callable[[], str]] = None) -> None:
         self.desktop, self.folders, self.model = desktop, (report, model), model
         self.discard_unsaved, self.log = discard_unsaved, log
+        self.refresh = refresh  # called after a model reload, returns what to tell
         self.applied = self.previous = snapshot(*self.folders)
         self.was_unsaved = False
         self.last_notice = ""
@@ -282,13 +365,17 @@ class Watcher:
         with_model = any(self.model in path.parents for path in changed)
         self.desktop.reload(with_model)
         self.log(f"Đã áp dụng {len(changed)} file{' (cả semantic model)' if with_model else ''}")
+        note = self.refresh() if with_model and self.refresh else ""
+        if note:
+            self.log(note)
         return "reloaded"
 
 
-def watch(report: Path, discard_unsaved: bool) -> None:
+def watch(report: Path, discard_unsaved: bool, refresh_button: str = "") -> None:
     with connect(report) as desktop:
         model = desktop.state().get("semanticModelDir") or report.with_suffix(".SemanticModel")
-        watcher = Watcher(desktop, report, Path(model), discard_unsaved)
+        refresh = (lambda: refresh_now(desktop.pid, text=refresh_button)[1]) if refresh_button else None
+        watcher = Watcher(desktop, report, Path(model), discard_unsaved, refresh=refresh)
         print(f"Đang theo dõi {report}\nBấm Ctrl+C để dừng.")
         while True:
             try:
@@ -339,13 +426,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("status")
-    for name in ("reload", "watch", "screenshot"):
+    for name in ("reload", "refresh", "watch", "screenshot"):
         command = commands.add_parser(name)
         command.add_argument("report", type=Path)
         if name == "screenshot":
             command.add_argument("output", type=Path)
             command.add_argument("--page")
-        else:
+        elif name != "refresh":
             command.add_argument("--discard-unsaved", action="store_true")
         if name == "reload":
             command.add_argument("--model", action="store_true")
@@ -358,19 +445,27 @@ def main() -> int:
         print(f"Không phải thư mục .Report định dạng PBIR: {report}", file=sys.stderr)
         return 2
     try:
+        config = load_config()
+        button = config["refreshButton"] if config["autoRefresh"] else ""
+        if args.command == "refresh":
+            with connect(report) as desktop:
+                pid = desktop.pid
+            finished, message = refresh_now(pid, wait=0, text=config["refreshButton"])
+            print(message or "Power BI Desktop không yêu cầu refresh.", file=sys.stdout if finished else sys.stderr)
+            return 0 if finished else 1
         if args.command == "reload":
             broken = invalid_json(list(snapshot(report)))
             if broken:
                 raise BridgeError(f"JSON sai cú pháp trong {broken}")
-            applied, message = apply_changes(report, args.model, args.discard_unsaved)
+            applied, message = apply_changes(report, args.model, args.discard_unsaved, button)
             print(message, file=sys.stdout if applied else sys.stderr)
             return 0 if applied else 1
         if args.command == "watch":
-            watch(report, args.discard_unsaved)
+            watch(report, args.discard_unsaved, button)
         take_screenshots(report, args.output, args.page)
     except KeyboardInterrupt:
         return 0
-    except (OSError, BridgeError) as error:
+    except (OSError, BridgeError, ConfigError) as error:
         print(f"Lỗi: {error}", file=sys.stderr)
         return 1
     return 0

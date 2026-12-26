@@ -13,5 +13,6 @@ Uses the reusable harness in `harness/` (see `harness/README.md`). Project setti
 - Tables and matrices: after adding or moving columns, run `python harness/scripts/pair_columns.py <Name.Report>` (preview first, then `--apply`), so that a share or change stands right next to its measure, in the same color.
 - After changing a report, run `python harness/scripts/check_report_design.py <.pbix or .Report>` and fix every `LỖI`.
 - After editing `.Report` or `.SemanticModel` files yourself, run `python harness/scripts/desktop_bridge.py reload <Name.Report>` (`--model` for the semantic model), then check the pages with its `screenshot` command. Harness scripts reload by themselves. Never add `--discard-unsaved` without asking.
+- When Desktop shows a yellow "Refresh now" bar, run `python harness/scripts/desktop_bridge.py refresh <Name.Report>`; `reload --model` does it by itself. Make all model edits first and reload once: a refresh leaves unsaved work, so the user must press Ctrl+S before the next reload. Check numbers and screenshots only after the refresh is done.
 - After changing measures, run `python harness/scripts/check_model.py <.pbix> [<other .pbix>]`. Fix every `LỖI`; ask before deleting measures it calls unused.
 - Keep `harness/` free of anything specific to this report: put it in `harness.json`.

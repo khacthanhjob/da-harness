@@ -43,6 +43,9 @@ DEFAULTS: Dict[str, Any] = {
     "companionColumnWidth": 64,
     # After a script writes a report, show the change in the open Power BI Desktop. See desktop_bridge.py.
     "autoReload": True,
+    # After a model reload, press "Refresh now" if Desktop asks for it. The button text follows Desktop's language.
+    "autoRefresh": True,
+    "refreshButton": "Refresh now",
     "style": "modern",
     # Comparison periods are the project's choice; nothing is created for a period that is not listed.
     "periods": [],

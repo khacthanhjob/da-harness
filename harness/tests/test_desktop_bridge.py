@@ -13,6 +13,8 @@ from desktop_bridge import (  # noqa: E402
 
 
 class FakeDesktop:
+    pid = 7
+
     def __init__(self):
         self.unsaved = False
         self.reloads = []
@@ -90,6 +92,22 @@ class ProjectTest(unittest.TestCase):
 
     def watcher(self, **options):
         return Watcher(self.desktop, self.report, self.model, log=self.logs.append, **options)
+
+    def test_refresh_only_after_a_model_reload(self):
+        with patch.object(desktop_bridge, "connect", return_value=self.desktop), \
+                patch.object(desktop_bridge, "press_refresh", return_value="done") as press:
+            apply_changes(self.report, refresh_button="Refresh now")
+            apply_changes(self.report, model=True)
+            press.assert_not_called()
+            applied, message = apply_changes(self.report, model=True, refresh_button="Refresh now")
+            self.assertTrue(applied)
+            self.assertIn("Ctrl+S", message)
+            press.return_value = "timeout"
+            self.assertFalse(apply_changes(self.report, model=True, refresh_button="Refresh now")[0])
+            press.return_value = "none"
+            self.assertEqual(desktop_bridge.refresh_now(7), (True, ""))
+            press.side_effect = BridgeError("x")
+            self.assertFalse(desktop_bridge.refresh_now(7)[0])
 
     def test_opened_report(self):
         project = self.root / "Other name.pbip"

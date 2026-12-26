@@ -144,6 +144,8 @@ Khoảng cách **giữa** các visual luôn giữ (L6); khoảng trắng **bên 
 
 ## 6. Kiểm tra trước khi giao
 
+Nếu Power BI Desktop hiện thanh **Refresh now** thì phải refresh xong rồi mới kiểm tra số và chụp trang, vì các cột tính toán có thể đang là số cũ: `python harness\scripts\desktop_bridge.py refresh "source\<Tên báo cáo>.Report"`. `reload --model` tự làm việc này.
+
 ```powershell
 python harness\scripts\check_report_design.py "source\<Tên báo cáo>.pbix"
 ```

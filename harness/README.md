@@ -48,6 +48,8 @@ Found from the current folder upwards. Every setting is optional; command-line f
 | `designRules` | `null` | The project's own design rules, added to `design/DESIGN_RULES.md` |
 | `maxChartsPerPage`, `minTitleWords` | `8`, `4` | Limits of the design checker |
 | `autoReload` | `true` | Show changes written by harness scripts in the open Power BI Desktop |
+| `autoRefresh` | `true` | Press "Refresh now" after a model reload, if Desktop asks for it |
+| `refreshButton` | `"Refresh now"` | Text of that button in the language of your Desktop |
 | `pageWidth`, `visualGap` | `1920`, `16` | Page width and smallest distance between visuals, in px. The page height is free |
 | `companionColumnWidth` | `64` | Width in px of a table column that adds meaning to the measure before it (rule L7) |
 | `updateLine` | right corner, no lines | "Data updated" line of each page (rule D1) |
@@ -305,6 +307,7 @@ python harness\scripts\extract_model.py --pbix "source\<report>.pbix"
 ```powershell
 python harness\scripts\desktop_bridge.py status                                    # open reports, and whether they have unsaved changes
 python harness\scripts\desktop_bridge.py reload "source\<report>.Report"           # apply what is on disk now
+python harness\scripts\desktop_bridge.py refresh "source\<report>.Report"          # press "Refresh now" if Desktop shows it, and wait
 python harness\scripts\desktop_bridge.py watch "source\<report>.Report"            # apply every later edit, until Ctrl+C
 python harness\scripts\desktop_bridge.py screenshot "source\<report>.Report" output\pages  # save each page as an image
 ```
@@ -316,6 +319,7 @@ It needs Windows, Python, a Power BI Desktop version with Desktop Bridge, and a 
 - Files with invalid JSON are not reloaded until fixed.
 - `screenshot` needs the Desktop window open, not minimized. Other windows may cover it. On a page taller than the window it shows only the top part.
 - After editing `.SemanticModel` files, add `--model` to `reload`. `watch` does this by itself.
+- If Desktop then shows "Refresh now" (calculated columns or tables have to be calculated again), `reload --model` and `watch` press it and wait. The mouse and the focus stay where they are. Save with Ctrl+S afterwards: the refresh counts as an unsaved change, so the next reload waits for it. Set `autoRefresh` to `false` to press it yourself.
 
 [`tools/pbi-auto-reload`](tools/pbi-auto-reload) is the earlier watcher, built on Microsoft's `@microsoft/powerbi-desktop-bridge-cli`. It does the same as `watch` but needs Node.js 20+.
 
