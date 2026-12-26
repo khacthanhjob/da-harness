@@ -57,6 +57,11 @@ Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung
 - **L7.** Trong bảng và ma trận, cột **bổ nghĩa** cho measure ngay trước nó (tỷ trọng, % thay đổi của chính measure đó) phải đứng sát measure ấy: measure canh phải, cột bổ nghĩa canh trái và hẹp lại còn 64 px (đổi ở `companionColumnWidth`), tiêu đề cột canh theo số. Ví dụ: `528M` `80.9%` `-23.3%`.
   - Tỷ lệ tính từ hai chỉ số khác nhau là chỉ số riêng, không phải cột bổ nghĩa: giữ khoảng cách và cách canh như các cột khác.
   - Đặt cột bổ nghĩa ngay sau measure của nó, không xen cột khác vào giữa. Sửa và kiểm tra bằng `pair_columns.py`.
+- **L8.** Trong bảng và ma trận, **mỗi nhóm measure một tông màu** và các cột cùng nhóm đứng liền nhau. Nhóm và màu khai báo ở `measureGroups`; người dùng quyết định measure nào thuộc nhóm nào. Sửa và kiểm tra bằng `group_columns.py`.
+  - Cả nhóm dùng chung một dải nhạt đến đậm. Độ đậm cho biết số lớn hay nhỏ **trong cột đó**, không so được giữa các cột.
+  - Cột bổ nghĩa (L7) đi cùng và lấy màu của measure đứng trước nó.
+  - Ô trống không tô màu. Dùng màu nhạt để chữ vẫn dễ đọc, tối đa khoảng 4 nhóm.
+  - Không dùng xanh lá hoặc đỏ cho nhóm: người xem sẽ hiểu là tốt hoặc xấu.
 - Lề trang 24 px. Trang cao hơn màn hình thì đặt **View > Page view > Fit to width** để cuộn dọc mà chữ không bị thu nhỏ.
 - Các KPI cùng hàng có cùng kích thước. Bộ lọc nằm cùng một chỗ trên mọi trang.
 - Mỗi trang trả lời một câu hỏi chính; chart quan trọng nhất lớn nhất và nằm phía trên bên trái.

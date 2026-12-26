@@ -50,6 +50,7 @@ Found from the current folder upwards. Every setting is optional; command-line f
 | `autoReload` | `true` | Show changes written by harness scripts in the open Power BI Desktop |
 | `pageWidth`, `visualGap` | `1920`, `16` | Page width and smallest distance between visuals, in px. The page height is free |
 | `companionColumnWidth` | `64` | Width in px of a table column that adds meaning to the measure before it (rule L7) |
+| `measureGroups` | `[]` | Groups of measures that share a color in tables, with the lightest and darkest color (rule L8) |
 | `cardPeriods`, `cardColors`, `lowerIsBetter` | `[]`, green/red/gray, `[]` | See [KPI Cards](#kpi-cards) |
 | `header`, `fontSizes`, `fontFamily`, `titleFontFamily`, `chartSpace`, `compactCards` | See `scripts/project_config.py` | See [Header, Font Sizes and Visual Sizes](#header-font-sizes-and-visual-sizes) |
 | `yoyMode` | `"standard"` | `standard` or `maxdate` |
@@ -193,6 +194,15 @@ Pages narrower than 800 px and hidden pages get no header. A page is also left w
 ```powershell
 python harness\scripts\pair_columns.py "source\<report>.Report"          # list the columns
 python harness\scripts\pair_columns.py "source\<report>.Report" --apply  # write them
+```
+
+`group_columns.py` takes the same arguments and gives the columns one color per group of measures (rule L8). It also moves the columns of a group next to each other. Tables without a grouped measure, and colors set by a rule or a measure, are left alone. Declare the groups in `harness.json`:
+
+```json
+"measureGroups": [
+  {"name": "Group 1", "colors": ["#F1F4F8", "#BFCBDD"], "measures": ["Measure A", "Measure B"]},
+  {"name": "Group 2", "colors": ["#FEF9EC", "#FCEABE"], "measures": ["Measure C"]}
+]
 ```
 
 ```json

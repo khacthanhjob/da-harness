@@ -15,18 +15,21 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Set, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_model import dependencies  # noqa: E402
 from desktop_bridge import apply_changes  # noqa: E402
-from project_config import ConfigError, load_config  # noqa: E402
+from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
 from report_fonts import literal_value  # noqa: E402
 from report_refs import measure_names  # noqa: E402
 
 TABLES = {"tableEx", "pivotTable"}
 # Header and totals follow the alignment of the numbers.
 WHOLE_COLUMN = {"styleHeader": True, "styleTotal": True, "styleSubtotals": True}
+
+# Changes a visual and returns the query references of the columns it changed.
+Change = Callable[[Dict[str, Any]], Set[str]]
 
 
 class Model:
@@ -59,12 +62,15 @@ def is_companion(projection: Dict[str, Any], main: str, model: Model) -> bool:
     return name != main and percent and model.only_from(name, main)
 
 
+def values_of(visual: Dict[str, Any]) -> List[Dict[str, Any]]:
+    return visual.get("query", {}).get("queryState", {}).get("Values", {}).get("projections", [])
+
+
 def column_pairs(visual: Dict[str, Any], model: Model) -> Iterator[Tuple[str, List[str]]]:
     """(measure, its companions) as query references."""
-    projections = visual.get("query", {}).get("queryState", {}).get("Values", {}).get("projections", [])
     main: Optional[Tuple[str, str]] = None
     found: List[str] = []
-    for item in projections:
+    for item in values_of(visual):
         if item.get("hidden"):
             continue
         if main and is_companion(item, main[1], model):
@@ -113,32 +119,38 @@ def pair_columns(visual: Dict[str, Any], model: Model, width: float) -> Set[str]
     return changed
 
 
-def main() -> int:
+def run(description: str, rule: str, prepare: Callable[[ProjectConfig, Model], Change]) -> int:
+    """Command line of a script that changes the tables of a report; `prepare` returns what to do with each."""
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
         sys.stderr.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("report", type=Path)
     parser.add_argument("--model", type=Path, default=Path("output/semantic_model.json"))
     parser.add_argument("--apply", action="store_true", help="Write the changes.")
     args = parser.parse_args()
     try:
         config = load_config()
-        width = config["companionColumnWidth"]
-        model = Model(json.loads(args.model.read_text(encoding="utf-8")))
+        change = prepare(config, Model(json.loads(args.model.read_text(encoding="utf-8"))))
         files = sorted((args.report / "definition" / "pages").glob("*/visuals/*/visual.json"))
         if not files:
             raise ValueError("không tìm thấy visual nào; cần thư mục .Report ở định dạng PBIR")
         total = 0
         for path in files:
+            page = json.loads((path.parents[2] / "page.json").read_text(encoding="utf-8-sig"))
             text = path.read_bytes().decode("utf-8-sig")
             container = json.loads(text)
-            changed = pair_columns(container.get("visual", {}), model, width)
+            visual = container.get("visual", {})
+            if visual.get("visualType") not in TABLES or page.get("visibility") == "HiddenInViewMode":
+                continue
+            changed = change(visual)
             if not changed:
                 continue
             total += 1
-            page = json.loads((path.parents[2] / "page.json").read_text(encoding="utf-8-sig"))["displayName"]
-            print(f"  {page} / {path.parent.name}: {', '.join(sorted(c.split('.')[-1] for c in changed))}")
+            names = {p["queryRef"]: p.get("displayName") or p.get("nativeQueryRef") or p["queryRef"]
+                     for p in values_of(visual)}
+            print(f"  {page['displayName']} / {path.parent.name}: "
+                  + ", ".join(name for ref, name in names.items() if ref in changed))
             if args.apply:
                 new = json.dumps(container, indent=2, ensure_ascii=False)
                 path.write_bytes((new.replace("\n", "\r\n") if "\r\n" in text else new).encode("utf-8"))
@@ -146,15 +158,22 @@ def main() -> int:
         print(f"Không xử lý được báo cáo: {error}", file=sys.stderr)
         return 2
     if not total:
-        print("Các cột bổ nghĩa đều đúng quy tắc L7.")
+        print(f"Các bảng đều đúng quy tắc {rule}.")
         return 0
     if not args.apply:
-        print(f"{total} bảng có cột bổ nghĩa chưa đúng quy tắc L7. Thêm --apply để ghi.")
+        print(f"{total} bảng chưa đúng quy tắc {rule}. Thêm --apply để ghi.")
         return 1
     print(f"Đã ghi {total} bảng.")
     if config["autoReload"]:
         print(apply_changes(args.report)[1])
     return 0
+
+
+def main() -> int:
+    def prepare(config: ProjectConfig, model: Model) -> Change:
+        return lambda visual: pair_columns(visual, model, config["companionColumnWidth"])
+
+    return run(__doc__, "L7", prepare)
 
 
 if __name__ == "__main__":

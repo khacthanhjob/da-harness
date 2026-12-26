@@ -41,6 +41,9 @@ DEFAULTS: Dict[str, Any] = {
     "visualGap": 16,
     # Width of a table column that adds meaning to the measure before it. See pair_columns.py.
     "companionColumnWidth": 64,
+    # Groups of measures that share a color in tables: {"name", "colors": [lightest, darkest], "measures"}.
+    # See group_columns.py.
+    "measureGroups": [],
     # After a script writes a report, show the change in the open Power BI Desktop. See desktop_bridge.py.
     "autoReload": True,
     "style": "modern",
