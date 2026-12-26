@@ -10,6 +10,7 @@ Uses the reusable harness in `harness/` (see `harness/README.md`). Project setti
 - After building or changing a card, run `python harness/scripts/check_card_values.py <Name.Report>` with the report open (`build_card.py --report` does it by itself). Fix K1-K8 before handing over and look at K9: a sub-measure must not contradict its main measure.
 - Page header, font sizes and visual sizes: use `python harness/scripts/sync_layout.py <Name.Report>` (preview first, then `--apply`). Do not place them by hand.
 - Every page with data has a "data updated" line between the filters and the first chart (after `header_gap.py`): `python harness/scripts/update_line.py <Name.Report>`. If `updateLine.lines` is empty, ask which date column tells how recent each data source is.
+- After adding or moving filters, run `python harness/scripts/filter_row.py <Name.Report> --apply`: buttons first, then dropdowns, date filters in the right corner.
 - After placing the header, run `python harness/scripts/header_gap.py <Name.Report> --apply`: the gap below the title and filters is larger than the gap between charts.
 - Tables and matrices: after adding or moving columns, run `python harness/scripts/pair_columns.py <Name.Report>` (preview first, then `--apply`), so that a share or change stands right next to its measure, in the same color.
 - After changing a report, run `python harness/scripts/check_report_design.py <.pbix or .Report>` and fix every `LỖI`.

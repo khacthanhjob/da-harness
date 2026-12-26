@@ -59,6 +59,7 @@ Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung
   - **Mỗi chỉ số một màu nền:** measure và các cột bổ nghĩa của nó dùng chung một dải màu, vì cùng nói về một chỉ số. Chỉ số khác thì màu khác, nhất là khi đứng cạnh nhau. Ô không có giá trị ở cột bổ nghĩa thì không tô.
   - Đặt cột bổ nghĩa ngay sau measure của nó, không xen cột khác vào giữa. Sửa và kiểm tra bằng `pair_columns.py`.
 - **L8.** Phần tiêu đề và bộ lọc cách chart hoặc card đầu tiên **32 px** (đổi ở `headerGap`), gấp đôi khoảng cách giữa các chart, để mắt tách ngay phần điều khiển với phần số liệu. Tính từ mép dưới của bộ lọc; dòng cập nhật dữ liệu có thể nằm trong khoảng này. Chỉnh bằng `header_gap.py`: cả phần nội dung dời xuống cùng nhau và trang cao thêm, không ép nhỏ chart.
+- **L9.** Bộ lọc ở đầu trang xếp từ trái sang phải theo thứ tự: **nút bấm**, rồi **dropdown**, cuối cùng là **bộ lọc ngày ở góc phải**, sát lề trang. Hai nhóm cách nhau rộng hơn hai bộ lọc trong cùng một nhóm. Mọi bộ lọc theo bảng ngày (khoảng ngày, tháng, năm) đều là bộ lọc ngày. Thanh chuyển trang nằm cùng hàng thì đứng ngay trước bộ lọc ngày. Xếp bằng `filter_row.py`.
 - Lề trang 24 px. Trang cao hơn màn hình thì đặt **View > Page view > Fit to width** để cuộn dọc mà chữ không bị thu nhỏ.
 - Các KPI cùng hàng có cùng kích thước. Bộ lọc nằm cùng một chỗ trên mọi trang.
 - Mỗi trang trả lời một câu hỏi chính; chart quan trọng nhất lớn nhất và nằm phía trên bên trái.
@@ -69,7 +70,7 @@ Mọi trang có cùng một thanh tiêu đề, cùng vị trí và kích thướ
 
 ```text
 ┌────────┬──────────────────────────────┬──────┬──────┬──────┐
-│  Logo  │ Tên trang                    │ Lọc 1│ Lọc 2│ Lọc 3│
+│  Logo  │ Tên trang                    │ Nút  │ Lọc  │ Ngày │
 │        │ Dữ liệu mới nhất: dd/MM/yyyy │  ▾   │  ▾   │  ▾   │
 └────────┴──────────────────────────────┴──────┴──────┴──────┘
 ```

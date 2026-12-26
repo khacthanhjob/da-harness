@@ -210,6 +210,13 @@ python harness\scripts\update_line.py "source\<report>.Report" --measures  # cre
 python harness\scripts\update_line.py "source\<report>.Report" --apply     # add the line to the pages
 ```
 
+`filter_row.py` orders the filters at the top of every page (rule L9): buttons, then dropdowns, and date filters in the right corner. Set `dateColumn` so that every filter on the date table counts as a date filter. In `header.filters` of `sync_layout.py`, use the same order.
+
+```powershell
+python harness\scripts\filter_row.py "source\<report>.Report"          # preview
+python harness\scripts\filter_row.py "source\<report>.Report" --apply
+```
+
 `header_gap.py` keeps the title and filters clearly apart from the content (rule L8). All content moves down together and the page grows by the same distance.
 
 ```powershell

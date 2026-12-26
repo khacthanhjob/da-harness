@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from filter_row import KINDS, date_table, filter_kind, rows_of  # noqa: E402
 from header_gap import header_and_body  # noqa: E402
 from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
 from project_config import DEFAULTS  # noqa: E402
@@ -56,6 +57,7 @@ class Visual:
     texts: List[Text] = field(default_factory=list)
     filter_field: str = ""
     fields: List[str] = field(default_factory=list)
+    filter_kind: str = ""  # one of filter_row.KINDS
 
     @property
     def is_chart(self) -> bool:
@@ -123,6 +125,7 @@ def load_pbix(path: Path) -> Tuple[str, List[Page]]:
                     visual["visualType"], visual.get("objects", {}), visual.get("vcObjects", {}), themes)),
                 filter_field(visual["visualType"], [p for role in visual.get("projections", {}).values() for p in role]),
                 [p.get("queryRef", "") for role in visual.get("projections", {}).values() for p in role],
+                filter_kind(visual["visualType"], visual.get("objects", {}), "") if visual["visualType"] in FILTER_TYPES else "",
             ))
         pages.append(page)
     return theme.get("customTheme", {}).get("name", ""), pages
@@ -162,6 +165,7 @@ def load_pbir(folder: Path) -> Tuple[str, List[Page]]:
                     for p in state.get("projections", [])]),
                 [p.get("queryRef", "") for state in visual.get("query", {}).get("queryState", {}).values()
                  for p in state.get("projections", [])],
+                filter_kind(visual["visualType"], visual.get("objects", {}), "") if visual["visualType"] in FILTER_TYPES else "",
             ))
         pages.append(page)
     return theme.get("customTheme", {}).get("name", ""), pages
@@ -222,6 +226,9 @@ def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple
         found.append((ERROR, "L8", f"phần tiêu đề, bộ lọc cách nội dung {header[1] - header[0]:.0f} px, "
                                    f"cần ít nhất {config['headerGap']:g} px"))
 
+    if page.width >= MIN_PAGE_WIDTH and header:
+        found.extend(check_filter_order(page, [v for v in placed if v.filter_kind and v.y + v.height <= header[1] + 1], config))
+
     placed_charts = [v for v in placed if v.is_chart]
     for a, b in combinations(placed_charts, 2):
         if overlaps(a, b):
@@ -238,6 +245,20 @@ def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple
     if silent:
         found.append((WARN, "A1", f"{silent}/{len(charts)} chart chưa có văn bản thay thế (alt text)"))
     return sorted(found, key=lambda f: f[0] != ERROR)
+
+
+def check_filter_order(page: Page, filters: List[Visual], config: ProjectConfig) -> List[Tuple[str, str, str]]:
+    """Buttons, then dropdowns, then date filters up to the right margin."""
+    dates = date_table(config).casefold()
+    right = page.width - {**DEFAULTS["header"], **config["header"]}["x"]
+    for row in rows_of(filters, lambda v: v.y, lambda v: v.height):
+        row.sort(key=lambda v: v.x)
+        kinds = ["date" if dates and v.filter_field.partition(".")[0].casefold() == dates else v.filter_kind for v in row]
+        if kinds != sorted(kinds, key=KINDS.index):
+            return [(ERROR, "L9", "bộ lọc sai thứ tự: cần nút bấm, rồi dropdown, cuối cùng là bộ lọc ngày")]
+        if kinds[-1] == "date" and abs(row[-1].x + row[-1].width - right) > MISALIGN_PX:
+            return [(ERROR, "L9", "bộ lọc ngày chưa nằm sát góc phải của trang")]
+    return []
 
 
 def split_update_lines(pages: List[Page], config: ProjectConfig) -> Tuple[List[Page], List[Tuple[str, str, str]]]:
