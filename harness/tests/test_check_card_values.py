@@ -4,7 +4,7 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-from check_card_values import check_rows, date_ranges, read_shown  # noqa: E402
+from check_card_values import FORMAT, check_rows, date_ranges, rate_shown, read_shown  # noqa: E402
 from project_config import ProjectConfig  # noqa: E402
 from report_refs import CardRow  # noqa: E402
 
@@ -49,6 +49,23 @@ class CardValuesTest(unittest.TestCase):
         self.assertEqual(codes(120, "PY: 100", "20% ▲", RED, lowerIsBetter=["A"]), [])
         self.assertEqual(codes(120, "PY: –", "20% ▲"), ["K8"])
         self.assertEqual(codes(120, "PY: 100", "–"), ["K8"])
+
+    def test_change_as_a_number_with_a_dynamic_format(self):
+        def text(rate):
+            return f'"(+"#,0" | {rate} ▲)";"(-"#,0" | {rate} ▼)";"("#,0" | {rate})"'
+
+        def found(main, compared, change, format_string):
+            values = {"A": main, "PY": compared, "Change": change, "Change" + FORMAT: format_string}
+            return [f[1] for f in check_rows([CardRow("Trang", "A", "PY", "Change", set())], {"kỳ": values})]
+
+        self.assertEqual(rate_shown(-20, text("20.0%"))[2:], ("percent", -1))
+        self.assertIsNone(rate_shown(20, text(">999%")))
+        self.assertEqual(found(80, 100, -20, text("20.0%")), [])
+        self.assertEqual(found(80, 100, -20, text("20,0%")), [])
+        self.assertEqual(found(80, 100, -20, text("35.0%")), ["K6"])  # rate of another period
+        self.assertEqual(found(80, 100, -35, text("20.0%")), ["K6"])
+        self.assertEqual(found(80, 100, -20, '"(+"#,0" | 20.0% ▲)"'), ["K7"])
+        self.assertEqual(found(80, None, None, None), [])
 
     def test_up_and_down_need_different_colors(self):
         row = CardRow("Trang", "A", "PY", "Label", {"Color"})

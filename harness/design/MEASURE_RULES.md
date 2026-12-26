@@ -10,17 +10,18 @@ Mỗi ô của card có một chỉ số chính và các dòng phụ bên dướ
 ┌─────────────────────────────────┐
 │ Chỉ số A                        │  Tên hiển thị
 │ 1.234                           │  Measure chính
-│ [Tiêu đề]      [Giá trị] [Nhãn] │  Dòng phụ 1
-│ [Tiêu đề]      [Giá trị] [Nhãn] │  Dòng phụ 2
+│ LM:   1.2 tỷ (+0.2 tỷ | 17% ▲)  │  Dòng phụ 1
+│ LY:   1.6 tỷ (-0.2 tỷ | 13% ▼)  │  Dòng phụ 2
 └─────────────────────────────────┘
-  └ bên trái      └ bên phải, sát nhau; nhãn có màu
+  └ kỳ  └ giá trị └ thay đổi, có màu
 ```
 
 | Phần | Lớp measure | Trả về |
 | --- | --- | --- |
 | Tiêu đề | `title` | Chữ, nêu rõ kỳ: "Năm 2024:" |
 | Giá trị | `period` | Số, cùng định dạng với measure chính |
-| Nhãn | `label` | Chữ: "17% ▲" |
+| Giá trị trên card | `compare` | Số, định dạng động: "1.2 tỷ" |
+| Thay đổi | `change` | Số (chênh lệch), định dạng động: "(+0.2 tỷ \| 17.0% ▲)" |
 | Màu | `color` | Mã màu |
 
 **Bố cục hai bên.** Bên trái chỉ có tên kỳ. Giá trị so sánh và thay đổi đứng **cạnh nhau** ở bên phải, vì người xem đọc hai số này cùng lúc. Không để giá trị dính vào tên kỳ. Các ô (Reference labels):
@@ -28,17 +29,19 @@ Mỗi ô của card có một chỉ số chính và các dòng phụ bên dướ
 | Ô | Đặt measure | Hiện ra |
 | --- | --- | --- |
 | Title | `title` | "Năm 2024:" |
-| Value | `compare` = `period` viết gọn thành chữ, màu trung tính | "1.2 tỷ" |
-| Detail | `label`, màu chữ theo `color`, nền trong suốt 100% | "17% ▲", ngay sau giá trị |
+| Value | `compare`, màu trung tính | "1.2 tỷ" |
+| Detail | `change`, màu chữ theo `color`, nền trong suốt 100% | "(+0.2 tỷ \| 17.0% ▲)", ngay sau giá trị |
 
-- Layout: Style **Tabular**, Arrangement **Rows**, Value area 42%. Các giá trị thẳng cột với nhau. Thay đổi bị cắt "..." thì giảm Value area, sau đó mới nới rộng ô hoặc bớt số ô trên một hàng.
-- `compare` tự rút gọn số theo tỷ, triệu (đổi ở `numberTexts` trong `measure_templates.json`). Đơn vị phải khớp với số chính của card.
+- Layout: Style **Tabular**, Arrangement **Rows**, Value area 15%. Power BI chia phần còn lại **đều** cho tên kỳ và thay đổi, nên Value area càng lớn thì thay đổi càng dễ bị cắt "...". Vẫn bị cắt thì nới rộng ô hoặc bớt số ô trên một hàng: mỗi ô cần khoảng 360 px. Display units để None, Show blank as "–" ở Value và một dấu cách ở Detail.
+- Dấu +/- nằm ở giá trị thay đổi. Tỉ lệ không lặp lại dấu, chiều đã có mũi tên. Tỉ lệ từ 1000% trở lên ghi ">999%".
+- `compare` và `change` tự rút gọn số theo đơn vị (đổi ở `numberFormats` trong `measure_templates.json`). Đơn vị phải khớp với số chính của card.
+- `label` là nhãn chữ, chỉ dùng ở nơi không nhận định dạng động.
 - `diff` (chênh lệch) và `diff_pct` (chênh lệch %) là measure trung gian, không đặt thẳng lên card.
 
 ## 2. Chuỗi phụ thuộc
 
 ```text
-Measure A ──► period ──► diff ──► diff_pct ──► label
+Measure A ──► period ──► diff ──► diff_pct ──► change (kèm diff, compare)
                            └────────────────► color
               period ──► compare
 title (dùng chung cho mọi card cùng kỳ)
@@ -60,6 +63,7 @@ Chọn một kiểu bằng `style` và dùng cho cả model. Model đã có sẵ
 | `diff_pct` | `Measure A Diff % PY` | `Diff % PY` | `# Diff % PY Measure A` | `PY Diff %` |
 | `label` | `# Label Measure A Diff % PY` | `Label Diff %PY` | `# Label Diff PY Measure A` | `PY Label` |
 | `compare` | `# Compare Measure A PY` | `Compare PY` | `# Compare PY Measure A` | `PY Compare` |
+| `change` | `# Change Measure A PY` | `Change PY` | `# Change PY Measure A` | `PY Change` |
 | `color` | `# Color Measure A Diff PY` | `Color PY` | `# Color Diff PY Measure A` | `PY Color` |
 | `title` | `# Title PY` | `Card Title` | `# Title PY` | `Card Title` |
 
@@ -67,13 +71,20 @@ Chọn một kiểu bằng `style` và dùng cho cả model. Model đã có sẵ
 - Chỉ measure trả về chữ mới mang tên "Label". Measure trả về số thì không, kể cả khi dùng để hiển thị.
 - `period`, `diff`, `diff_pct` nằm cùng bảng với measure chính. Các lớp hiển thị nằm ở `labelTable`; không đặt thì cũng cùng bảng.
 
-## 4. Measure nhãn
+## 4. Số trên card là số, không phải chữ
+
+- `FORMAT()` biến số thành chữ: dấu thập phân bị cố định, không đổi theo ngôn ngữ của người xem, không sắp xếp hay tính tiếp được. Vì vậy `compare` và `change` **trả về số**; đơn vị, dấu, tỉ lệ và mũi tên nằm trong **định dạng động** (Format: Dynamic).
+- Rút gọn số bằng dấu phẩy đặt **trước** dấu thập phân: `#,0,,,.0" tỷ"`. Viết `#,0.0,,,` thì số không được rút gọn trên card.
+- Tỉ lệ và điểm phần trăm buộc phải ghép vào chuỗi định dạng dưới dạng chữ. Khi đó dùng `FORMAT(…, …, USERCULTURE())` để dấu thập phân theo ngôn ngữ của người xem, không ghi cố định `"en-US"`.
+- Không bật Display units ở ô có định dạng động, vì số sẽ bị rút gọn hai lần.
+
+**Nội dung của thay đổi:**
 
 - **K1.** Nhãn tính từ đúng chỉ số chính và đúng giá trị so sánh của dòng đó.
 - **K2.** Màu cũng vậy: lấy từ chênh lệch giữa hai số đang hiện trên dòng, không lấy từ dấu của chính chỉ số hay của giá trị kỳ trước.
 - **K3.** Phần trăm thay đổi chia cho **giá trị so sánh**, không chia cho giá trị hiện tại: `DIVIDE(diff, ABS(kỳ so sánh))`. Có `ABS` để dấu vẫn đúng khi kỳ so sánh âm.
-- Chỉ số vốn là phần trăm thì nhãn ghi chênh lệch theo **điểm phần trăm** ("2.5 điểm % ▲"), không ghi phần trăm của phần trăm. Từ 20% lên 22% là tăng 2 điểm %, không phải 2% hay 10%.
-- Không có kỳ so sánh thì nhãn là "–" và màu trung tính, không hiện "0% ▲". Không đổi thì không có mũi tên.
+- Chỉ số vốn là phần trăm thì chênh lệch ghi theo **điểm phần trăm**: từ 20% lên 22% là "(+2.0 điểm % | 10.0% ▲)", không ghi "+2%".
+- Không có kỳ so sánh thì giá trị là "–", bỏ trống thay đổi, không hiện "0% ▲". Không đổi thì không có mũi tên.
 - Luôn có mũi tên kèm màu. Chỉ số tăng là xấu thì khai báo ở `lowerIsBetter`: mũi tên giữ nguyên, chỉ đổi màu.
 - Tiêu đề khớp với cách tính của giá trị: lấy trọn kỳ hay chỉ đến ngày có dữ liệu. Tiêu đề có năm hoặc tháng thì suy ra từ bảng ngày, không lấy số tháng trừ 1 (tháng 1 sẽ thành tháng 0).
 

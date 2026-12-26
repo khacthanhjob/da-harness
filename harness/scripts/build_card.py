@@ -2,8 +2,9 @@
 
 For every main measure and every period, creates
   calculation: compared value, difference, difference %
-  display:     title of the period (left side of a row), compared value as short text and
-               label ("1.2 tỷ 17% ▲", next to each other on the right side), color of the label
+  display:     title of the period (left side of a row), compared value and change
+               ("1.2 tỷ (+0.2 tỷ | 17.0% ▲)", next to each other on the right side), color of the change
+Compared value and change are numbers: units, sign, rate and arrow come from their dynamic format string.
 How they are organized: harness/design/MEASURE_RULES.md
 
 1. Preview, then create the measures in the open report (save with Ctrl+S afterwards):
@@ -40,8 +41,7 @@ from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
 from read_pbix import load_model  # noqa: E402
 from report_refs import load_refs  # noqa: E402
 
-# Layers that these need, such as diff_pct, are added by themselves.
-CARD_LAYERS = ["period", "diff", "label", "title", "compare", "color"]
+CARD_LAYERS = ["period", "diff", "diff_pct", "title", "compare", "change", "color"]
 VISUAL_SCHEMA = "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json"
 MARGIN = 24
 # Fits the default font sizes: the main value with its name, then one row per period.
@@ -57,8 +57,9 @@ CARD_SPACE: Dict[str, Dict[str, Any]] = {
         "customizePadding": True, "paddingBeforeDivider": 2, "paddingAfterDivider": 4, "labelSpace": 2,
     },
 }
-# Moves the compared values, in %: lower leaves more room for the change behind them. Long changes are cut off at 60.
-VALUE_AREA = 42
+# Width of the compared value, in % of the row. Power BI gives the period and the change equal halves of the rest,
+# so a wider value cuts off the change.
+VALUE_AREA = 15
 
 
 def plan_cards(
@@ -127,7 +128,13 @@ def card_visual(
         "referenceLabel": [], "referenceLabelTitle": [],
         # Power BI puts the detail right next to the value. Without the transparency it gets a grey background.
         "referenceLabelDetail": [{
-            "properties": literals({"show": True, "detailTransparency": 100}), "selector": {"id": "default"},
+            # Display units would scale the numbers a second time.
+            "properties": literals(
+                {"show": True, "detailTransparency": 100, "detailDisplayUnits": 1, "showBlankAs": " "}),
+            "selector": {"id": "default"},
+        }],
+        "referenceLabelValue": [{
+            "properties": literals({"valueDisplayUnits": 1, "showBlankAs": "–"}), "selector": {"id": "default"},
         }],
     }
     for card, label in zip(cards, labels):
@@ -149,7 +156,7 @@ def card_visual(
             ]
             references["referenceLabelDetail"].append({
                 "properties": {
-                    "detailValue": bound(names["label"]),
+                    "detailValue": bound(names["change"]),
                     "detailFontColor": {"solid": {"color": bound(names["color"])}},
                 },
                 "selector": data,

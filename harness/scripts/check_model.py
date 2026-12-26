@@ -65,7 +65,10 @@ def dependencies(model: Dict[str, Any]) -> Tuple[Dict[str, Set[str]], Set[str]]:
     def refs(expression: str) -> Set[str]:
         return set(parse_dax_references(expression, known, {}, {})["measure_refs"])
 
-    by_measure = {m["name"]: refs(m.get("expression", "")) - {m["name"]} for m in model["measures"]}
+    by_measure = {
+        m["name"]: refs(f'{m.get("expression", "")}\n{m.get("formatStringExpression") or ""}') - {m["name"]}
+        for m in model["measures"]
+    }
     by_model: Set[str] = set()
     for column in model["columns"]:
         if column.get("isCalculated"):
@@ -94,7 +97,18 @@ def check_card_rows(model: Dict[str, Any], report: ReportRefs) -> List[Finding]:
     by_measure, _ = dependencies(model)
     codes = {m["name"]: clean(m.get("expression", "")) for m in model["measures"]}
     texts = {m["name"] for m in model["measures"]
-             if (m.get("formatString") or "Text") == "Text" and '"' in m.get("expression", "")}
+             if (m.get("formatString") or "Text") == "Text" and '"' in m.get("expression", "")
+             and not m.get("formatStringExpression")}
+
+    def same_number(name: str) -> str:
+        """The measure behind one that only shows it in another format."""
+        while re.fullmatch(r"\s*\[[^\]]+\]\s*", codes[name]) and len(by_measure[name]) == 1:
+            name = next(iter(by_measure[name]))
+        return name
+
+    def by_function(name: str, main: str) -> bool:
+        """Function([main]): what it compares with is inside the function; check_card_values.py checks the numbers."""
+        return re.fullmatch(r"\s*\w+\s*\(\s*\[" + re.escape(main) + r"\]\s*\)\s*", codes[name], re.IGNORECASE) is not None
 
     def reach(name: str) -> Set[str]:
         found: Set[str] = set()
@@ -138,7 +152,10 @@ def check_card_rows(model: Dict[str, Any], report: ReportRefs) -> List[Finding]:
         if not {row.main, value} <= reach(row.label):
             labels[f"{where}, nhãn [{row.label}]"] = None
             continue
+        value = same_number(value)
         for color in sorted(row.colors):
+            if color != value and by_function(color, row.main) and by_function(value, row.main):
+                continue
             if not {row.main, value} <= reach(color):
                 colors[f"{where}, màu [{color}]"] = None
         steps = {row.label, *by_measure[row.label]} - {row.main, value}

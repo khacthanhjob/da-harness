@@ -176,6 +176,8 @@ def generate_measure_plan(
     in_points = "%" in resolved_fmt
     point_unit = templates.get("pointUnits", {}).get(language, " pp")
 
+    number_format = templates.get("numberFormats", {}).get(language, 'VAR number = "#,0.##"')
+
     # Generate derived measures per period in strict topological order (layer 1 -> 4)
     for period in periods:
         if period not in period_defs:
@@ -195,8 +197,11 @@ def generate_measure_plan(
             "down_color": colors[down],
             "neutral_color": colors["neutral"],
             "point_unit": point_unit,
-            "number_text": f'VAR number = FORMAT(vs_value, "{resolved_fmt}")' if in_points
-            else templates.get("numberTexts", {}).get(language, ""),
+            # DAX that sets `number` to a format string for `amount`: the measure itself stays a number.
+            "number_format": number_format,
+            # Percentage points have to be text inside the format string, in the notation of the reader.
+            "change_number": 'VAR number = """" & FORMAT(ABS(amount) * 100, "#,0.0", USERCULTURE()) & '
+                             f'"{point_unit}"""' if in_points else number_format,
         }
 
         layer_measure_names: Dict[str, str] = {"origin": canonical_origin}
@@ -232,9 +237,12 @@ def generate_measure_plan(
 
             folder = l_cfg["displayFolderPattern"].format(**ctx)
             fmt = l_cfg.get("formatString", "").format(**ctx)
+            fmt_expression = l_cfg.get("formatExpression", "").format(**ctx)
+            if layer_key == "compare" and in_points:
+                fmt_expression = ""  # a percentage needs no unit
             host_table = (
                 label_table
-                if (layer_key in ("label", "title", "color") and label_table)
+                if (layer_key in ("label", "title", "compare", "change", "color") and label_table)
                 else resolved_table
             )
 
@@ -258,7 +266,8 @@ def generate_measure_plan(
                     "name": m_name,
                     "expression": dax,
                     "displayFolder": folder,
-                    "formatString": fmt,
+                    "formatString": "" if fmt_expression else fmt,
+                    "formatStringExpression": fmt_expression,
                     "description": f"Auto-generated {layer_key} ({period})"
                     + ("." if layer_key == "title" else f" from [{canonical_origin}]."),
                     "role": l_cfg.get("role", layer_key),
@@ -313,6 +322,8 @@ def validate_plan_dax_via_mcp(
         define_lines.append(f"  MEASURE '{tbl}'[{mname}] = {expr}")
         safe_col = mname.replace('"', '""')
         row_pairs.append(f'    "{safe_col}", [{mname}]')
+        if m.get("formatStringExpression"):
+            row_pairs.append(f'    "{safe_col} (format)", ({m["formatStringExpression"]})')
 
     dax_query = (
         "\n".join(define_lines)
@@ -347,7 +358,9 @@ def apply_plan_via_mcp(
             "displayFolder": m.get("displayFolder", ""),
             "description": m.get("description", ""),
         }
-        if m.get("formatString"):
+        if m.get("formatStringExpression"):
+            obj["formatStringExpression"] = m["formatStringExpression"]
+        elif m.get("formatString"):
             obj["formatString"] = m["formatString"]
         return obj
 

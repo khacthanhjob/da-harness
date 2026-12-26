@@ -35,6 +35,8 @@ UNITS = {
 }
 NUMBER = re.compile(r"[-+−]?\s?\d[\d.,]*")
 Values = Dict[str, Any]
+# Key, next to the value of a measure, for the format string that it gets from its dynamic format.
+FORMAT = " (format)"
 
 
 class Shown(NamedTuple):
@@ -78,6 +80,19 @@ def read_shown(value: Any) -> Optional[Shown]:
         kind, scale = "percent", 0.01
     arrow = 1 if any(c in text for c in UP) else -1 if any(c in text for c in DOWN) else 0
     return Shown(number * scale, 0.5 * 10 ** -decimals * scale, kind, arrow)
+
+
+def rate_shown(value: Any, format_string: Any) -> Optional[Shown]:
+    """The rate in a format string such as '"(+"#,0" | 6.2% ▲)";"(-"#,0" | 6.2% ▼)"', in the part for this value."""
+    if not isinstance(value, (int, float)) or not isinstance(format_string, str):
+        return None
+    parts = re.findall(r'(?:"[^"]*"|[^";])+', format_string)
+    index = 1 if value < 0 else 2 if value == 0 else 0
+    text = (parts[index] if index < len(parts) else parts[0] if parts else "").replace('"', "")
+    rate = text.rpartition("|")[2] if "|" in text else ""
+    if ">" in rate:
+        return None  # only says that the rate is very high
+    return read_shown(rate)
 
 
 def follows(main: float, compared: Shown, change: Shown) -> bool:
@@ -127,8 +142,12 @@ def check_rows(rows: List[CardRow], results: Dict[str, Values], config: Optional
             if not follows(current, old, new):
                 found["K6"][f"{where}, số chính {current:,.4g}"] = None
                 continue
+            rate = rate_shown(change, values.get(row.label + FORMAT))
+            if rate and not follows(current, old, rate):
+                found["K6"][f"{where}, số chính {current:,.4g}: tỉ lệ {rate.value:.1%} không khớp"] = None
+                continue
             direction = 1 if current > old.value + old.error else -1 if current < old.value - old.error else 0
-            if direction and new.arrow == -direction:
+            if direction and -direction in (new.arrow, rate.arrow if rate else 0):
                 found["K7"][f"{where}, số chính {current:,.4g}: mũi tên ngược chiều"] = None
             for name in row.colors:
                 color = values.get(name)
@@ -176,7 +195,10 @@ def query_rows(client: PowerBIMCPClient, query: str) -> List[Values]:
     return result["data"]["rows"]
 
 
-def measure_results(client: PowerBIMCPClient, rows: List[CardRow], date_column: str) -> Dict[str, Values]:
+def measure_results(
+    client: PowerBIMCPClient, rows: List[CardRow], date_column: str, formats: Dict[str, str]
+) -> Dict[str, Values]:
+    """`formats`: measure -> DAX of its dynamic format string."""
     names = sorted({name for row in rows for name in (row.main, row.value, row.label, *row.colors)})
 
     def ref(name: str) -> str:
@@ -188,14 +210,18 @@ def measure_results(client: PowerBIMCPClient, rows: List[CardRow], date_column: 
     if not text:
         raise RuntimeError("các chỉ số chính chưa có dữ liệu theo ngày nào")
     results = {}
-    columns = ", ".join(f'"m{i}", {ref(name)}' for i, name in enumerate(names))
+    keys = {f"m{i}": (name, ref(name)) for i, name in enumerate(names)}
+    for i, name in enumerate(sorted({row.label for row in rows})):
+        if formats.get(name) and "SELECTEDMEASURE" not in formats[name].upper():
+            keys[f"f{i}"] = (name + FORMAT, f"({formats[name]})")
+    columns = ", ".join(f'"{key}", {dax}' for key, (_, dax) in keys.items())
     for label, (start, end) in date_ranges(date.fromisoformat(str(text)[:10])).items():
         limits = [f"DATE({d.year}, {d.month}, {d.day})" for d in (start, end)]
         found = query_rows(client, f"EVALUATE CALCULATETABLE(ROW({columns}), "
                                    f"{date_column} >= {limits[0]} && {date_column} <= {limits[1]})")
         values = {key.strip("[]"): value for key, value in (found[0] if found else {}).items()}
         results[f"{label} ({start:%d/%m/%Y}-{end:%d/%m/%Y})"] = {
-            name: values.get(f"m{i}") for i, name in enumerate(names)}
+            name: values.get(key) for key, (name, _) in keys.items()}
     return results
 
 
@@ -213,9 +239,10 @@ def check_cards(
             f"{r.place}: [{r.main}]" for r in rows if r not in usable})))
     if usable:
         date_column = config["dateColumn"] or detect_date_table(model["tables"], model["columns"])["daxRef"]
+        formats = {m["name"]: m.get("formatStringExpression") or "" for m in model["measures"]}
         with PowerBIMCPClient(readonly=True) as client:
             connect_to_model(client, target_name=instance, wait_seconds=15)
-            findings += check_rows(usable, measure_results(client, usable, date_column), config)
+            findings += check_rows(usable, measure_results(client, usable, date_column, formats), config)
     return len(rows), findings
 
 

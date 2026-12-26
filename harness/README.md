@@ -144,11 +144,12 @@ python harness\scripts\build_measure_graph.py --model-json output\semantic_model
 | --- | --- | --- |
 | Calculation | `period`, `diff`, `diff_pct` | Last year's value, difference, difference % |
 | Display | `title` | `Cùng kỳ đến 11/10/2024:` (one per period, shared by all cards): left side of a row |
-| Display | `compare` | `1.2 tỷ`, the compared value as short text: right side of a row |
-| Display | `label` | `17% ▲`, or `–` when there is nothing to compare with: right behind the compared value |
+| Display | `compare` | `1.2 tỷ`, the compared value: right side of a row |
+| Display | `change` | `(+0.2 tỷ \| 17.0% ▲)`, difference and rate: right behind the compared value |
+| Display | `label` | `17% ▲`, or `–` when there is nothing to compare with. Text, not used on cards: ask for it with `--layers label` |
 | Display | `color` | Good, bad or neutral color, always from the same difference as the label |
 
-How the measures are organized, named and calculated: [`design/MEASURE_RULES.md`](design/MEASURE_RULES.md). The label of a measure that is itself a percentage (its format string contains `%`) shows percentage points, e.g. `2.5 điểm % ▲`.
+How the measures are organized, named and calculated: [`design/MEASURE_RULES.md`](design/MEASURE_RULES.md). `compare` and `change` return **numbers**. Units, sign, rate and arrow come from a dynamic format string (compatibility level 1601 or later), so decimal separators follow the language of the reader. For a measure that is itself a percentage (its format string contains `%`), the difference is in percentage points, e.g. `(+2.5 điểm % | 12.5% ▲)`.
 
 Create the measures in the open report, then save with Ctrl+S (without `--apply` nothing is written):
 

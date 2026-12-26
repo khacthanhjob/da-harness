@@ -95,6 +95,19 @@ class CheckModelTest(unittest.TestCase):
         self.assertEqual(found("OtherText"), ["K1"])
         self.assertEqual(found("OtherText", CardRow("Trang", "B", "B", "OtherText", set())), ["K4"])
 
+    def test_formats_and_functions_count_as_dependencies(self):
+        m = model(A="1", PY="LastYear([A])", Rate="Growth ([A])", Change="[A] - [PY]", Other="LastYear([B])", B="2")
+        m["measures"][3]["formatStringExpression"] = "Text([Rate])"
+
+        def found(value, color):
+            rows = [CardRow("Trang", "A", value, "Change", {color})]
+            return [code for _, code, _, _ in check_card_rows(m, ReportRefs(card_rows=rows))]
+
+        self.assertEqual(found("PY", "Rate"), [])
+        self.assertEqual(found("PY", "Other"), ["K2"])
+        self.assertEqual(found("PY", "PY"), ["K2"])
+        self.assertNotIn("Rate", unused_measures(m, ReportRefs(places={"Change": {"x"}})))
+
     def test_title_with_the_compared_value(self):
         m = model(A="1", PY="CALCULATE([A], T[x])", Diff="[A] - [PY]", Label="DIVIDE([Diff], [PY])", Title='"t"',
                   Compare="[Title] & [PY]", Other="2", OtherLabel="[Other] - 3")

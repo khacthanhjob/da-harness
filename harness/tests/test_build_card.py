@@ -38,7 +38,7 @@ class PlanTest(unittest.TestCase):
         for style, language in (("modern", "vi"), ("prefix", "en")):
             config = ProjectConfig({"style": style, "language": language, "cardPeriods": periods, "maxDateMeasure": "Last"})
             for measure in make_plan(new_model(), config)["measures"]:
-                self.assertNotRegex(measure["expression"], r"[{}]")
+                self.assertNotRegex(measure["expression"] + measure["formatStringExpression"], r"[{}]")
 
     def test_project_must_choose_periods_and_language(self):
         for missing in ({"language": "en"}, {"cardPeriods": ["PY"]}):
@@ -57,12 +57,21 @@ class PlanTest(unittest.TestCase):
             model["measures"][0]["formatString"] = "0.0%"
             config = ProjectConfig({"style": style, "language": "en", "cardPeriods": ["PY"]})
             measures = {(m["layerKey"], "Metric A" in m["name"]): m for m in make_plan(model, config)["measures"]}
-            self.assertIn('" pp"', measures["label", True]["expression"])
-            self.assertNotIn(("diff_pct", True), measures)
-            self.assertNotIn(" pp", measures["label", False]["expression"])
+            self.assertIn(' pp"""', measures["change", True]["formatStringExpression"])
+            self.assertNotIn(" pp", measures["change", False]["formatStringExpression"])
+            self.assertEqual(measures["compare", True]["formatString"], "0.0%")
             known = {m["name"] for m in measures.values()} | {"Metric A", "Metric B"}
             for measure in measures.values():
                 self.assertLessEqual(set(measure["dependsOnMeasures"]), known)
+
+    def test_compared_value_and_change_stay_numbers(self):
+        for language in ("vi", "en"):
+            config = ProjectConfig({"language": language, "cardPeriods": ["PY"]})
+            for measure in make_plan(new_model(), config)["measures"]:
+                if measure["layerKey"] in ("compare", "change"):
+                    self.assertNotIn('"', measure["expression"])
+                    self.assertEqual(measure["formatString"], "")
+                    self.assertIn("RETURN", measure["formatStringExpression"])
 
     def test_origin_label(self):
         self.assertEqual(parse_origin("# Metric B=Chỉ số B"), ("# Metric B", "Chỉ số B"))
@@ -96,7 +105,7 @@ class CardTest(unittest.TestCase):
         path = self.add(model)
         self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["position"]["x"], 50)
         used = set(load_refs(self.report).places)
-        self.assertLessEqual({"Metric A", "Metric B", "# Compare Metric A PY", "# Label Metric B Diff % YoY ToDate",
+        self.assertLessEqual({"Metric A", "Metric B", "# Compare Metric A PY", "# Change Metric B YoY ToDate",
                               "# Color Metric B Diff YoY ToDate"}, used)
         self.assertLessEqual(used, {m["name"] for m in model["measures"]})
         self.assertEqual(len(list(self.report.glob("definition/pages/p/visuals/*"))), 1)
@@ -113,7 +122,7 @@ class CardTest(unittest.TestCase):
             self.assertEqual(len(refs.card_rows), 4)
             # The period is alone on the left; the compared value and its change stand next to each other.
             self.assertFalse(any(row.in_title for row in refs.card_rows))
-            self.assertTrue(all("Compare" in row.value and "Label" in row.label for row in refs.card_rows))
+            self.assertTrue(all("Compare" in row.value and "Change" in row.label for row in refs.card_rows))
             self.assertEqual(check_card_rows(model, refs), [])
 
 
