@@ -47,6 +47,7 @@ Found from the current folder upwards. Every setting is optional; command-line f
 | `themeOverrides` | `null` | JSON with changes that `apply_theme_overrides.py` merges into a theme |
 | `designRules` | `null` | The project's own design rules, added to `design/DESIGN_RULES.md` |
 | `maxChartsPerPage`, `minTitleWords` | `8`, `4` | Limits of the design checker |
+| `pageWidth`, `visualGap` | `1920`, `16` | Page width and smallest distance between visuals, in px. The page height is free |
 | `cardPeriods`, `cardColors`, `lowerIsBetter` | `[]`, green/red/gray, `[]` | See [KPI Cards](#kpi-cards) |
 | `header`, `fontSizes`, `fontFamily` | See `scripts/project_config.py` | See [Header, Font Sizes and Visual Sizes](#header-font-sizes-and-visual-sizes) |
 | `yoyMode` | `"standard"` | `standard` or `maxdate` |

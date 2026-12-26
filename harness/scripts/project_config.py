@@ -36,6 +36,9 @@ DEFAULTS: Dict[str, Any] = {
     # Limits of check_report_design.py.
     "maxChartsPerPage": 8,
     "minTitleWords": 4,
+    # Page layout, in px. The page height is free: it follows the content.
+    "pageWidth": 1920,
+    "visualGap": 16,
     "style": "modern",
     # Comparison periods are the project's choice; nothing is created for a period that is not listed.
     "periods": [],

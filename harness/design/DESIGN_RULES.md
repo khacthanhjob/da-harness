@@ -52,7 +52,9 @@ Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung
 - **L2.** Các chart không đè lên nhau. Trường hợp cố ý chuyển qua lại bằng bookmark thì bỏ qua cảnh báo.
 - **L3.** Mép trái và mép trên phải thẳng hàng. Lệch 1–4 px là lỗi căn, không phải chủ ý.
 - **L4.** Tối đa 8 chart, bảng, bản đồ mỗi trang (đổi ở `maxChartsPerPage`). Nhiều hơn thì tách trang hoặc dùng drill-through.
-- Lề trang 24 px, khoảng cách giữa các visual 16 px, cỡ trang giống nhau trong cả báo cáo (mặc định 1600 × 900).
+- **L5.** Mọi trang rộng đúng 1920 px (đổi ở `pageWidth`). Chiều cao không cố định: đặt theo nội dung, bằng mép dưới của visual cuối cùng cộng lề 24 px. Thiếu chỗ thì tăng chiều cao, không ép nhỏ hay dồn sát chart. Trang tooltip (hẹp hơn 800 px) không áp dụng.
+- **L6.** Các chart, bảng và card cạnh nhau luôn cách nhau ít nhất 16 px, cả ngang lẫn dọc (đổi ở `visualGap`). Dùng cùng một khoảng cách trong cả báo cáo.
+- Lề trang 24 px. Trang cao hơn màn hình thì đặt **View > Page view > Fit to width** để cuộn dọc mà chữ không bị thu nhỏ.
 - Các KPI cùng hàng có cùng kích thước. Bộ lọc nằm cùng một chỗ trên mọi trang.
 - Mỗi trang trả lời một câu hỏi chính; chart quan trọng nhất lớn nhất và nằm phía trên bên trái.
 

@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
-from sync_layout import FILTER_TYPES, font_sizes  # noqa: E402
+from sync_layout import FILTER_TYPES, MIN_PAGE_WIDTH, font_sizes  # noqa: E402
 
 ERROR, WARN = "LỖI", "NHẮC"
 MISALIGN_PX = 4
@@ -33,6 +33,8 @@ UNTITLED_TYPES = {
     "slicer", "advancedSlicerVisual", "listSlicer", "textSlicer",
     "card", "cardVisual", "multiRowCard", "kpi",
 }
+
+CARD_TYPES = {"card", "cardVisual", "multiRowCard", "kpi"}
 
 
 @dataclass
@@ -159,6 +161,15 @@ def overlaps(a: Visual, b: Visual) -> bool:
     return dx > MISALIGN_PX and dy > MISALIGN_PX
 
 
+def gap_between(a: Visual, b: Visual) -> Optional[float]:
+    """Distance between two visuals side by side or one above the other; None if they are neither."""
+    dx = max(a.x, b.x) - min(a.x + a.width, b.x + b.width)
+    dy = max(a.y, b.y) - min(a.y + a.height, b.y + b.height)
+    if overlaps(a, b) or (dx > -MISALIGN_PX and dy > -MISALIGN_PX):
+        return None
+    return max(dx, dy)
+
+
 def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple[str, str, str]]:
     config = config or ProjectConfig()
     max_charts = config["maxChartsPerPage"]
@@ -185,6 +196,14 @@ def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple
         if (v.x < -TOLERANCE_PX or v.y < -TOLERANCE_PX
                 or v.x + v.width > page.width + TOLERANCE_PX or v.y + v.height > page.height + TOLERANCE_PX):
             found.append((ERROR, "L1", f"{v.label}: tràn ra ngoài trang"))
+
+    if page.width >= MIN_PAGE_WIDTH and abs(page.width - config["pageWidth"]) > TOLERANCE_PX:
+        found.append((ERROR, "L5", f"trang rộng {page.width:g} px, cần {config['pageWidth']:g} px"))
+
+    for a, b in combinations([v for v in placed if v.is_chart or v.type in CARD_TYPES], 2):
+        gap = gap_between(a, b)
+        if gap is not None and gap < config["visualGap"] - TOLERANCE_PX:
+            found.append((ERROR, "L6", f"{a.label} và {b.label}: cách nhau {gap:.1f} px, cần ít nhất {config['visualGap']:g} px"))
 
     placed_charts = [v for v in placed if v.is_chart]
     for a, b in combinations(placed_charts, 2):

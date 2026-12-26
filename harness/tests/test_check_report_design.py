@@ -13,7 +13,7 @@ def chart(title="Chỉ số A theo nhóm", x=0, y=0, **kwargs):
 
 
 def codes(*visuals):
-    return [code for _, code, _ in check_page(Page("P", 1600, 900, list(visuals)))]
+    return [code for _, code, _ in check_page(Page("P", 1920, 900, list(visuals)))]
 
 
 class CheckPageTest(unittest.TestCase):
@@ -33,11 +33,29 @@ class CheckPageTest(unittest.TestCase):
 
     def test_layout(self):
         other = "Chỉ số A theo tháng"
-        self.assertEqual(codes(chart(x=1550)), ["L1"])
+        self.assertEqual(codes(chart(x=1850)), ["L1"])
         self.assertEqual(codes(chart(), chart(other, x=50)), ["L2"])
         self.assertEqual(codes(chart(), chart(other, x=200, y=3)), ["L3"])
         many = [chart(f"Chỉ số A theo nhóm {i}", x=i * 150) for i in range(9)]
         self.assertEqual(codes(*many), ["L4"])
+
+    def test_page_width_is_fixed_and_height_is_free(self):
+        def page_codes(width, height):
+            return [code for _, code, _ in check_page(Page("P", width, height, [chart()]))]
+        self.assertEqual(page_codes(1920, 900), [])
+        self.assertEqual(page_codes(1920, 2400), [])
+        self.assertEqual(page_codes(1600, 900), ["L5"])
+        self.assertEqual(page_codes(400, 300), [])  # tooltip page
+
+    def test_gap_between_visuals(self):
+        other = "Chỉ số A theo tháng"
+        self.assertEqual(codes(chart(), chart(other, x=116)), [])
+        self.assertEqual(codes(chart(), chart(other, x=110)), ["L6"])
+        self.assertEqual(codes(chart(), chart(other, y=100)), ["L6"])
+        self.assertEqual(codes(chart(), chart(other, x=98)), ["L6"])
+        self.assertEqual(codes(chart(), Visual("cardVisual", 0, 105, 100, 50, None)), ["L6"])
+        self.assertEqual(codes(chart(), Visual("slicer", 0, 105, 100, 50, None)), [])
+        self.assertEqual(codes(chart(), chart(other, x=105, y=105)), [])  # only the corners are close
 
     def test_alt_text(self):
         self.assertEqual(codes(chart(has_alt_text=False)), ["A1"])
