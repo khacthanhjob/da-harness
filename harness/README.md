@@ -48,7 +48,7 @@ Found from the current folder upwards. Every setting is optional; command-line f
 | `designRules` | `null` | The project's own design rules, added to `design/DESIGN_RULES.md` |
 | `maxChartsPerPage`, `minTitleWords` | `8`, `4` | Limits of the design checker |
 | `autoReload` | `true` | Show changes written by harness scripts in the open Power BI Desktop |
-| `autoRefresh` | `true` | Press "Refresh now" after a model reload, if Desktop asks for it |
+| `autoRefresh` | `false` | Press "Refresh now" after every model reload. Off by default: refresh only when it is needed |
 | `refreshButton` | `"Refresh now"` | Text of that button in the language of your Desktop |
 | `pageWidth`, `visualGap` | `1920`, `16` | Page width and smallest distance between visuals, in px. The page height is free |
 | `headerGap` | `32` | Distance from the title and filters to the first chart or card, in px (rule L8) |
@@ -188,7 +188,7 @@ python harness\scripts\sync_layout.py "source\<report>.Report" --apply  # write 
 | `--page "<page>"` | Only this page |
 | `--snap <px>` | Align edges up to this far apart (default 4) |
 
-`header_rows.py` gives every page the same header in two rows (rules L9 and L10): logo, page title and page navigation (right corner) in the first; button filters, dropdowns and date filters (right corner) in the second. Missing titles are created; a missing logo or page navigation is copied from another page. All content moves down together and the page grows by the same distance. Set `dateColumn` so that every filter on the date table counts as a date filter.
+`header_rows.py` gives every page the same header in two rows (rules L9 and L10): logo, page title and page navigation (right corner) in the first; button filters, dropdowns and date filters (right corner) in the second. Missing titles are created; a missing logo or page navigation is copied from another page. All content moves down together and the page grows by the same distance. Set `dateColumn` so that every filter on the date table counts as a date filter. If the logo picture has empty margins, move it with `header.logoOffset` (`{"x": -4, "y": -1}`), then check a screenshot.
 
 ```powershell
 python harness\scripts\header_rows.py "source\<report>.Report"          # preview
@@ -242,7 +242,7 @@ python harness\scripts\pair_columns.py "source\<report>.Report" --apply  # write
 "fontFamily": "<font for numbers and everything else>"
 ```
 
-`null` in `fontSizes` or `chartSpace` leaves that property alone; `"compactCards": false` leaves cards alone.
+Subtitles of charts are turned off; `"chartSubtitles": true` keeps them. `null` in `fontSizes` or `chartSpace` leaves that property alone; `"compactCards": false` leaves cards alone.
 
 Leave `logo` out when a page already has one, or when the page background contains it. All settings and defaults are in `scripts/project_config.py`.
 
@@ -320,7 +320,7 @@ python harness\scripts\extract_model.py --pbix "source\<report>.pbix"
 ```powershell
 python harness\scripts\desktop_bridge.py status                                    # open reports, and whether they have unsaved changes
 python harness\scripts\desktop_bridge.py reload "source\<report>.Report"           # apply what is on disk now
-python harness\scripts\desktop_bridge.py refresh "source\<report>.Report"          # press "Refresh now" if Desktop shows it, and wait
+python harness\scripts\desktop_bridge.py refresh "source\<report>.Report"          # only when needed: press "Refresh now" if Desktop shows it, and wait
 python harness\scripts\desktop_bridge.py watch "source\<report>.Report"            # apply every later edit, until Ctrl+C
 python harness\scripts\desktop_bridge.py screenshot "source\<report>.Report" output\pages  # save each page as an image
 ```
@@ -332,7 +332,7 @@ It needs Windows, Python, a Power BI Desktop version with Desktop Bridge, and a 
 - Files with invalid JSON are not reloaded until fixed.
 - `screenshot` needs the Desktop window open, not minimized. Other windows may cover it. On a page taller than the window it shows only the top part.
 - After editing `.SemanticModel` files, add `--model` to `reload`. `watch` does this by itself.
-- If Desktop then shows "Refresh now" (calculated columns or tables have to be calculated again), `reload --model` and `watch` press it and wait. The mouse and the focus stay where they are. Save with Ctrl+S afterwards: the refresh counts as an unsaved change, so the next reload waits for it. Set `autoRefresh` to `false` to press it yourself.
+- No script refreshes data by itself. A "Refresh now" bar is no reason to refresh: do it (`refresh`) only when the newest data is needed, or after changing a calculated column, a calculated table or a source query, because those values are old until then. Layout, format and measure changes need no refresh. The mouse and the focus stay where they are; save with Ctrl+S afterwards. `autoRefresh: true` refreshes after every model reload.
 
 [`tools/pbi-auto-reload`](tools/pbi-auto-reload) is the earlier watcher, built on Microsoft's `@microsoft/powerbi-desktop-bridge-cli`. It does the same as `watch` but needs Node.js 20+.
 

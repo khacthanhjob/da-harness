@@ -10,8 +10,8 @@ Usage: python harness/scripts/desktop_bridge.py status
        python harness/scripts/desktop_bridge.py screenshot <Name.Report | Name.pbip> <output folder> [--page <page>]
 
 reload: apply what is on disk now. --model also reloads the semantic model.
-        Then presses "Refresh now" if Desktop asks for it (setting `autoRefresh`).
-refresh: press "Refresh now" if Desktop shows it, and wait until it is done. The result is not saved: press Ctrl+S.
+        Does not refresh data, unless the setting `autoRefresh` is on.
+refresh: only when new data or new calculated values are needed. Presses "Refresh now" if Desktop shows it, and wait until it is done. The result is not saved: press Ctrl+S.
 watch:  apply every later edit, whatever program makes it. Stop with Ctrl+C.
 A reload drops unsaved work in Desktop, so nothing is reloaded while there is any, unless --discard-unsaved.
 """
@@ -40,6 +40,8 @@ TIMEOUT_S = 60
 INTERVAL_S = 1
 BAR_WAIT_S = 10  # the "Refresh now" bar shows up a moment after a reload
 REFRESH_TIMEOUT_S = 900
+NO_REFRESH = ("Không refresh dữ liệu. Chỉ chạy lệnh refresh khi cần dữ liệu mới, "
+              "hoặc vừa đổi cột tính toán, bảng tính toán hay truy vấn nguồn.")
 
 UNSAVED = (
     "Power BI Desktop đang có thay đổi chưa lưu, nạp lại sẽ làm mất chúng nên chưa áp dụng. "
@@ -316,8 +318,10 @@ def apply_changes(report: Path, model: bool = False, discard_unsaved: bool = Fal
     except (OSError, BridgeError) as error:
         return False, f"Chưa tự áp dụng vào Power BI Desktop: {error}."
     message = "Đã áp dụng vào Power BI Desktop đang mở."
-    if not (model and refresh_button):
+    if not model:
         return True, message
+    if not refresh_button:
+        return True, f"{message}\n{NO_REFRESH}"
     refreshed, note = refresh_now(pid, text=refresh_button)
     return refreshed, f"{message}\n{note}".rstrip()
 

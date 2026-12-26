@@ -5,8 +5,9 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-from check_report_design import check_consistency, load_pbir  # noqa: E402
+from check_report_design import Page, Visual, check_consistency, check_page, load_pbir  # noqa: E402
 from project_config import DEFAULTS, ProjectConfig  # noqa: E402
+from report_fonts import Text  # noqa: E402
 from sync_layout import literal, register_image, snap_values, sync_fonts, sync_page, sync_space  # noqa: E402
 
 CONFIG = ProjectConfig({"fontFamily": "Arial"})
@@ -57,6 +58,14 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(data["objects"]["y2Axis"][0]["properties"]["secFontSize"], size("11D")["fontSize"])
         title = data["visualContainerObjects"]["title"][0]["properties"]
         self.assertEqual(title["fontSize"], size("12D")["fontSize"])
+
+    def test_no_subtitles(self):
+        shown = [{"properties": {"show": literal(True)}}]
+        page = self.page("A", visual("lineChart", 100, 100, 500, 300, visualContainerObjects={"subTitle": shown}))
+        items, _ = self.sync(page)
+        self.assertEqual(items[0].data["visual"]["visualContainerObjects"]["subTitle"][0]["properties"]["show"], literal(False))
+        chart = Visual("lineChart", 0, 0, 10, 10, "Chỉ số A theo nhóm", texts=[Text("chartSubtitle", 11, None)])
+        self.assertEqual([code for _, code, _ in check_page(Page("P", 1920, 900, [chart]))], ["T5"])
 
     def test_titles_and_content_have_their_own_font(self):
         data = {"visualType": "cardVisual"}

@@ -2,12 +2,12 @@
 
 Fonts follow `fontSizes`. Edges that are almost aligned are snapped together, so neighbouring charts get equal sizes.
 Empty space inside charts, tables and cards is reduced to `chartSpace` and `compactCards`, which leaves more room for
-the data. The page header is placed by header_rows.py.
+the data. Subtitles of charts are turned off (`chartSubtitles`). The page header is placed by header_rows.py.
 
 Usage: python harness/scripts/sync_layout.py <Name.Report> [--apply] [--page <page>] [--snap <px>]
 Without --apply it only lists the changes. If the report is open in Power BI Desktop, the changes show up there
 (setting `autoReload`), unless Desktop has unsaved work.
-Settings in harness.json: fontSizes, fontFamily, titleFontFamily, chartSpace, compactCards.
+Settings in harness.json: fontSizes, fontFamily, titleFontFamily, chartSpace, chartSubtitles, compactCards.
 """
 from __future__ import annotations
 
@@ -310,6 +310,9 @@ def sync_page(
         if "visual" in item.data and item not in update_lines:
             sync_fonts(item.data["visual"], sizes, config["fontFamily"], config["titleFontFamily"])
             sync_space(item.data["visual"], space, config["compactCards"])
+            if not config["chartSubtitles"] and has_chart_title(item.type):
+                # Set it even when nothing is there: some themes turn the subtitle on by default.
+                set_property(item.data["visual"].setdefault("visualContainerObjects", {}), "subTitle", "show", False)
     controls = FILTER_TYPES | NAVIGATION_TYPES | BACKGROUND_TYPES
     top = min((i.position["y"] for i in items if i.free and i not in update_lines and i.type not in controls), default=0)
     # header_rows.py places what stands above the content.

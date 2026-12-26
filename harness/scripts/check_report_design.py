@@ -229,6 +229,10 @@ def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple
     if page.width >= MIN_PAGE_WIDTH and header:
         found.extend(check_filter_order(page, [v for v in placed if v.filter_kind and v.y + v.height <= header[1] + 1], config))
 
+    subtitles = sum(1 for v in charts if any(t.role == "chartSubtitle" for t in v.texts))
+    if subtitles and not config["chartSubtitles"]:
+        found.append((ERROR, "T5", f"{subtitles} chart đang bật tên phụ (sub title)"))
+
     placed_charts = [v for v in placed if v.is_chart]
     for a, b in combinations(placed_charts, 2):
         if overlaps(a, b):
@@ -284,7 +288,8 @@ def split_update_lines(pages: List[Page], config: ProjectConfig) -> Tuple[List[P
 def check_headers(pages: List[Page], config: ProjectConfig) -> List[Tuple[str, str, str]]:
     """First row: page title, and page navigation up to the right margin. Second row: the filters."""
     problems: Dict[str, List[str]] = {}
-    margin = {**DEFAULTS["header"], **config["header"]}["x"]
+    header = {**DEFAULTS["header"], **config["header"]}
+    margin, size = header["x"], {**DEFAULTS["fontSizes"], **config["fontSizes"]}["pageTitle"]
     for page in pages:
         shown = [v for v in page.visuals if not v.hidden and not v.grouped]
         top = min((v.y for v in shown if v.is_chart or v.type in CARD_TYPES), default=None)
@@ -298,6 +303,12 @@ def check_headers(pages: List[Page], config: ProjectConfig) -> List[Tuple[str, s
             problems.setdefault("thiếu tên trang ở hàng đầu", []).append(page.name)
         if len(pages) > 1 and not any(abs(v.x + v.width - page.width + margin) <= MISALIGN_PX for v in navigation):
             problems.setdefault("thiếu thanh chọn trang ở góc phải hàng đầu", []).append(page.name)
+        logos = [v for v in above if v.type == "image" and v.width < page.width / 3]
+        middles = [v.y + v.height / 2 for v in navigation[:1]]
+        middles += [v.y + v.height / 2 - header["logoOffset"].get("y", 0) for v in logos[:1]]
+        middles += [v.y + 5 + 0.5 * size * 4 / 3 for v in titles[:1] if size]
+        if middles and max(middles) - min(middles) > 2:
+            problems.setdefault("logo, tên trang và thanh chọn trang không thẳng hàng", []).append(page.name)
         first_row = max((v.y + v.height for v in titles[:1] + navigation), default=0)
         if any(v.y < first_row - TOLERANCE_PX for v in filters):
             problems.setdefault("bộ lọc phải nằm ở hàng thứ hai", []).append(page.name)

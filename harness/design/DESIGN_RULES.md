@@ -21,6 +21,7 @@ Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung
 - **T2.** Tên phải đủ để hiểu khi chụp riêng chart đó gửi đi: **[Chỉ số] theo [chiều phân tích] [phạm vi/so sánh] (đơn vị)**. Script nhắc khi tên ngắn hơn 4 từ (đổi ở `minTitleWords`).
 - **T3.** Không có hai chart trùng tên trên cùng một trang.
 - **T4.** Không lặp từ liền nhau ("theo theo"). Script không bắt được lỗi chính tả khác, cần đọc lại.
+- **T5.** Không dùng tên phụ (sub title) dưới tên chart: tên chart tự nói đủ. Power BI hay tự sinh tên phụ và một số theme bật sẵn, nên `sync_layout.py` tắt hẳn ở từng chart (đổi ở `chartSubtitles`).
 - Viết bằng ngôn ngữ ở mục `language`. Viết hoa chữ đầu câu, không viết tắt nội bộ, dùng thống nhất một thuật ngữ.
 - Chart có so sánh phải nói rõ so với kỳ nào, trọn kỳ hay chỉ đến ngày có dữ liệu.
 - Thẻ KPI phải có nhãn chỉ số, đơn vị và kỳ so sánh (nếu có so sánh).
@@ -61,6 +62,8 @@ Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung
 - **L8.** Phần tiêu đề và bộ lọc cách chart hoặc card đầu tiên **32 px** (đổi ở `headerGap`), gấp đôi khoảng cách giữa các chart, để mắt tách ngay phần điều khiển với phần số liệu. Tính từ mép dưới của bộ lọc; dòng cập nhật dữ liệu có thể nằm trong khoảng này. Chỉnh bằng `header_gap.py`: cả phần nội dung dời xuống cùng nhau và trang cao thêm, không ép nhỏ chart.
 - **L9.** Hàng bộ lọc xếp từ trái sang phải theo thứ tự: **nút bấm**, rồi **dropdown**, cuối cùng là **bộ lọc ngày ở góc phải**, sát lề trang. Hai nhóm cách nhau rộng hơn hai bộ lọc trong cùng một nhóm. Mọi bộ lọc theo bảng ngày (khoảng ngày, tháng, năm) đều là bộ lọc ngày.
 - **L10.** Đầu trang có **hai hàng**. Hàng một: logo, tên trang, thanh chọn trang ở góc phải. Hàng hai: bộ lọc. Không đặt bộ lọc lên hàng một. Báo cáo chỉ có một trang thì bỏ thanh chọn trang.
+  - Logo, tên trang và thanh chọn trang nằm **giữa cùng một đường ngang**; logo thẳng lề trái với card đầu tiên. Canh theo **hình và chữ nhìn thấy**, không theo khung: ảnh logo thường có viền trống, bù bằng `header.logoOffset`.
+  - Sau khi dựng hoặc sửa đầu trang, chụp lại trang (`desktop_bridge.py screenshot`) và nhìn tận mắt logo, chữ, bộ lọc; script chỉ kiểm tra được vị trí khung.
 - Lề trang 24 px. Trang cao hơn màn hình thì đặt **View > Page view > Fit to width** để cuộn dọc mà chữ không bị thu nhỏ.
 - Các KPI cùng hàng có cùng kích thước. Bộ lọc nằm cùng một chỗ trên mọi trang.
 - Mỗi trang trả lời một câu hỏi chính; chart quan trọng nhất lớn nhất và nằm phía trên bên trái.
@@ -103,7 +106,7 @@ Mọi trang có cùng một phần đầu trang, cùng vị trí và kích thư�
 | Tên chart, tên bảng | `chartTitle` | 12 | Tiêu đề | Có |
 | Tên chỉ số trong card | `cardLabel` | 12 | Tiêu đề | Không |
 | Dòng phụ của card | `cardText` | 11 | Nội dung | Chỉ phần thay đổi |
-| Trục, chú giải, nhãn số, tên phụ của chart | `chartText`, `chartSubtitle` | 11 | Nội dung | Không |
+| Trục, chú giải, nhãn số, tên phụ của chart (nếu dùng) | `chartText`, `chartSubtitle` | 11 | Nội dung | Không |
 | Chữ trong bảng | `tableText` | 11 | Nội dung | Tiêu đề cột và dòng tổng |
 | Dòng cập nhật dữ liệu | `updateText` | 10 | Nội dung | Không |
 
@@ -150,7 +153,12 @@ Khoảng cách **giữa** các visual luôn giữ (L6); khoảng trắng **bên 
 
 ## 6. Kiểm tra trước khi giao
 
-Nếu Power BI Desktop hiện thanh **Refresh now** thì phải refresh xong rồi mới kiểm tra số và chụp trang, vì các cột tính toán có thể đang là số cũ: `python harness\scripts\desktop_bridge.py refresh "source\<Tên báo cáo>.Report"`. `reload --model` tự làm việc này.
+**Không refresh dữ liệu khi không cần.** Chỉ refresh khi:
+
+- cần lấy dữ liệu mới nhất, hoặc
+- vừa đổi cột tính toán, bảng tính toán hay truy vấn nguồn, vì số của các phần đó còn cũ cho tới khi refresh.
+
+Sửa bố cục, định dạng hoặc measure thì không refresh, kể cả khi Power BI Desktop hiện thanh **Refresh now**: refresh tốn thời gian, làm nặng nguồn dữ liệu và để lại thay đổi chưa lưu. Khi thật sự cần, chạy `python harness\scripts\desktop_bridge.py refresh "source\<report>.Report"`, chờ xong rồi mới kiểm tra số và chụp trang.
 
 ```powershell
 python harness\scripts\check_report_design.py "source\<Tên báo cáo>.pbix"

@@ -95,6 +95,11 @@ def filter_places(filters: List[Item], left: float, right: float, gap: float, da
     return places
 
 
+def text_drop(row: float, size: Optional[float]) -> int:
+    """How far to lower the title: a text box writes from its top, after 5 px of padding, not in the middle."""
+    return max(0, round(row / 2 - 5 - 0.5 * size * 4 / 3)) if size else 0
+
+
 # --- Header ----------------------------------------------------------------
 
 def title_visual(text: str) -> Dict[str, Any]:
@@ -207,7 +212,8 @@ def build_header(
     title_left, title_right = margin, right
     if logo_item:
         p = logo_item.position
-        logo_item.place(margin, y + round((row - p["height"]) / 2), p["width"], p["height"])
+        offset = {**DEFAULTS["header"]["logoOffset"], **header["logoOffset"]}
+        logo_item.place(margin + offset["x"], y + (row - p["height"]) / 2 + offset["y"], p["width"], p["height"])
         title_left += p["width"] + gap
         order.append(logo_item)
     title = found["title"] or add("title", title_visual(page["displayName"]))
@@ -221,8 +227,7 @@ def build_header(
     if title_right - title_left < 100:
         return [], "hàng đầu không đủ chỗ cho tên trang; giảm header.navigationTabWidth", missing
     size = {**DEFAULTS["fontSizes"], **config["fontSizes"]}["pageTitle"]
-    # A text box writes from its top: 5 px of padding, then the line. Lower it so the text is level with the logo.
-    drop = max(0, round(row / 2 - 5 - 0.45 * size * 4 / 3)) if size else 0
+    drop = text_drop(row, size)
     title.place(title_left, y + drop, title_right - title_left, row - drop)
     if size:
         set_text_style(title.data["visual"], size, config["titleFontFamily"] or config["fontFamily"])

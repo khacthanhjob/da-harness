@@ -64,11 +64,12 @@ class HeaderRowsTest(unittest.TestCase):
         line = self.add("line", "cardVisual", 24, 500, y=90, height=20, field="KPI.Updated")
         chart = self.add("chart", "lineChart", 24, 800, y=116)
         for _ in range(2):  # the second run changes nothing
-            self.assertEqual(self.build(tabs=3, header={"updateMeasures": ["KPI.Updated"]}), ("", []))
+            self.assertEqual(self.build(tabs=3, header={"updateMeasures": ["KPI.Updated"], "logoOffset": {"x": -4, "y": -1.5}}), ("", []))
             title, navigation = self.of("textbox"), self.of("pageNavigator")
-            self.assertEqual(self.xs(logo, title, navigation), [24, 166, 1476])
+            self.assertEqual(self.xs(logo, title, navigation), [20, 166, 1476])
+            self.assertEqual(logo.position["y"], 12)
             self.assertEqual(title.position["width"], 1476 - 16 - 166)
-            self.assertEqual((title.position["y"], title.position["height"]), (19, 45))
+            self.assertEqual((title.position["y"], title.position["height"]), (17, 47))
             self.assertEqual(self.xs(button, drop, date), [24, 556, 1626])
             self.assertEqual({i.position["y"] for i in (button, drop, date)}, {76})
             self.assertEqual((chart.position["y"], line.position["y"]), (180, 154))
@@ -109,9 +110,10 @@ class HeaderRowsTest(unittest.TestCase):
             visuals.append(Visual("cardVisual", 24, 200, 100, 50, None))
             page = Page("P", 1920, 900, visuals)
             return [message.partition(":")[0] for _, _, message in check_headers([page, Page("Q", 1920, 900)], ProjectConfig())]
-        title, navigation = ("textbox", 200, 12, 900), ("pageNavigator", 1196, 12, 700)
+        title, navigation = ("textbox", 200, 17, 900), ("pageNavigator", 1196, 12, 700)
         self.assertEqual(codes(title, navigation, ("slicer", 24, 76, 168)), [])
         self.assertEqual(codes(title, navigation, ("slicer", 24, 12, 168)), ["bộ lọc phải nằm ở hàng thứ hai"])
+        self.assertEqual(codes(("image", 24, 30, 126), title, navigation), ["logo, tên trang và thanh chọn trang không thẳng hàng"])
         self.assertEqual(len(codes(("slicer", 24, 12, 168))), 2)
 
     def test_check(self):
