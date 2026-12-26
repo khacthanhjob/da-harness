@@ -188,7 +188,7 @@ python harness\scripts\sync_layout.py "source\<report>.Report" --apply  # write 
 | `--page "<page>"` | Only this page |
 | `--snap <px>` | Align edges up to this far apart (default 4) |
 
-`header_rows.py` gives every page the same header in two rows (rules L9 to L11): logo, page title and page navigation (right corner) in the first; button filters, dropdowns and date filters (right corner) in the second. Every set of buttons shows its name above it (the title of the visual, or else its column name) and stands apart from the next set. Missing titles are created; a missing logo or page navigation is copied from another page. All content moves down together and the page grows by the same distance. Set `dateColumn` so that every filter on the date table counts as a date filter. If the logo picture has empty margins, move it with `header.logoOffset` (`{"x": -4, "y": -1}`), then check a screenshot.
+`header_rows.py` gives every page the same header in two rows (rules L9 to L11 and L13): logo, page title and page navigation (right corner) in the first; button filters, dropdowns and date filters (right corner) in the second. Every set of buttons shows its name above it (the title of the visual, or else its column name) and stands apart from the next set. Labels and boxes of all filters line up, and the empty space Power BI leaves around them is taken away (`header.filterInset`, in px). Missing titles are created; a missing logo or page navigation is copied from another page. All content moves down together and the page grows by the same distance. Set `dateColumn` so that every filter on the date table counts as a date filter. If the logo picture has empty margins, move it with `header.logoOffset` (`{"x": -4, "y": -1}`), then check a screenshot.
 
 ```powershell
 python harness\scripts\header_rows.py "source\<report>.Report"          # preview
@@ -231,7 +231,7 @@ python harness\scripts\pair_columns.py "source\<report>.Report" --apply  # write
 
 ```json
 "header": {
-  "x": 24, "y": 12, "height": 52, "filterHeight": 72, "buttonHeight": 104, "navigationTabWidth": 140,
+  "x": 24, "y": 12, "height": 52, "filterHeight": 64, "buttonHeight": 92, "navigationTabWidth": 140,
   "logo": {"path": "assets/logo.png", "width": 126, "height": 49},
   "updateMeasures": ["<Table>.<Measure>"],
   "filters": [{"field": "<Table>.<Column>", "label": "<label>"}]

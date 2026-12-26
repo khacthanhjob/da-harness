@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from header_rows import KINDS, date_table, filter_kind, rows_of  # noqa: E402
+from header_rows import KINDS, date_table, filter_inset, filter_kind, rows_of  # noqa: E402
 from header_gap import header_and_body  # noqa: E402
 from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
 from project_config import DEFAULTS  # noqa: E402
@@ -60,6 +60,7 @@ class Visual:
     filter_kind: str = ""  # one of header_rows.KINDS
     # {(where, object, property): value} of the corners, from the visual itself or else the theme
     corners: Dict[Tuple[str, str, str], Any] = field(default_factory=dict)
+    filter_objects: Dict[str, Any] = field(default_factory=dict)  # `objects` of a filter
 
     @property
     def is_chart(self) -> bool:
@@ -149,6 +150,7 @@ def load_pbix(path: Path) -> Tuple[str, List[Page]]:
                 [p.get("queryRef", "") for role in visual.get("projections", {}).values() for p in role],
                 filter_kind(visual["visualType"], visual.get("objects", {}), "") if visual["visualType"] in FILTER_TYPES else "",
                 read_corners(visual["visualType"], visual.get("objects", {}), visual.get("vcObjects", {}), themes),
+                visual.get("objects", {}) if visual["visualType"] in FILTER_TYPES else {},
             ))
         pages.append(page)
     return theme.get("customTheme", {}).get("name", ""), pages
@@ -191,6 +193,7 @@ def load_pbir(folder: Path) -> Tuple[str, List[Page]]:
                 filter_kind(visual["visualType"], visual.get("objects", {}), "") if visual["visualType"] in FILTER_TYPES else "",
                 read_corners(
                     visual["visualType"], visual.get("objects", {}), visual.get("visualContainerObjects", {}), themes),
+                visual.get("objects", {}) if visual["visualType"] in FILTER_TYPES else {},
             ))
         pages.append(page)
     return theme.get("customTheme", {}).get("name", ""), pages
@@ -285,7 +288,8 @@ def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple
 def check_filter_order(page: Page, filters: List[Visual], config: ProjectConfig) -> List[Tuple[str, str, str]]:
     """Buttons, then dropdowns, then date filters up to the right margin."""
     dates = date_table(config).casefold()
-    right = page.width - {**DEFAULTS["header"], **config["header"]}["x"]
+    header = {**DEFAULTS["header"], **config["header"]}
+    right, insets = page.width - header["x"], {**DEFAULTS["header"]["filterInset"], **header["filterInset"]}
     for row in rows_of(filters, lambda v: v.y, lambda v: v.height):
         row.sort(key=lambda v: v.x)
         kinds = ["date" if dates and v.filter_field.partition(".")[0].casefold() == dates else v.filter_kind for v in row]
@@ -296,7 +300,13 @@ def check_filter_order(page: Page, filters: List[Visual], config: ProjectConfig)
             return [(ERROR, "L11", "nhóm nút chưa có nhãn ở trên")]
         if any(b.x - a.x - a.width < 2 * config["visualGap"] - TOLERANCE_PX for a, b in zip(sets, sets[1:])):
             return [(ERROR, "L11", f"hai nhóm nút quá sát nhau, cần ít nhất {2 * config['visualGap']:g} px")]
-        if kinds[-1] == "date" and abs(row[-1].x + row[-1].width - right) > MISALIGN_PX:
+        if max(v.y for v in row) - min(v.y for v in row) > TOLERANCE_PX:
+            return [(ERROR, "L13", "các bộ lọc trong một hàng không thẳng mép trên")]
+        if any(v.type == "slicer" and v.title and v.title_shown for v in row):
+            return [(ERROR, "L13", "nhãn bộ lọc dùng tiêu đề của visual nên lệch với ô và thừa khoảng trống; dùng nhãn của slicer")]
+        last = row[-1]
+        edge = last.x + last.width - filter_inset(last.type, last.filter_objects, insets)[1]
+        if kinds[-1] == "date" and abs(edge - right) > MISALIGN_PX:
             return [(ERROR, "L9", "bộ lọc ngày chưa nằm sát góc phải của trang")]
     return []
 

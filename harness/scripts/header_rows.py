@@ -3,7 +3,8 @@
   Row 1: logo | page title                                  page navigation
   Row 2: button filters, dropdown filters                      date filters
 
-Every set of buttons shows its name above it and stands apart from the next set (rule L11).
+Every set of buttons shows its name above it and stands apart from the next set (rule L11). Labels and boxes of all
+filters line up, without the empty space Power BI leaves around them (rule L13).
 
 Existing parts are moved and kept, with their selections. A missing title is created; a missing logo or page navigation
 is copied from another page (navigation only when the report has several pages). Everything below moves by the same
@@ -30,6 +31,8 @@ from sync_layout import (  # noqa: E402
     logo_visual, new_item, register_image, set_property,
 )
 
+# Space between the name of a set of buttons and the buttons: they start at the same height as the box of a dropdown.
+LABEL_GAP = 7
 KINDS = ["button", "dropdown", "date"]  # left to right
 Template = Tuple[Dict[str, Any], float, float]  # visual, width, height
 
@@ -70,7 +73,19 @@ def rows_of(items: List[Any], top: Any, height: Any) -> List[List[Any]]:
     return rows
 
 
-def filter_places(filters: List[Item], left: float, right: float, gap: float, dates: str) -> Optional[List[Tuple[Item, float]]]:
+def filter_inset(visual_type: str, objects: Dict[str, Any], insets: Dict[str, List[float]]) -> Tuple[float, float]:
+    """Empty space left and right of the box a reader sees."""
+    mode = next((e["properties"]["mode"]["expr"]["Literal"]["Value"] for e in objects.get("data", [])
+                 if "expr" in e.get("properties", {}).get("mode", {})), "")
+    if visual_type != "slicer" or mode not in {"'Dropdown'", "'Between'"}:
+        return 0, 0
+    left, right = insets["dropdown" if mode == "'Dropdown'" else "date"]
+    return left, right
+
+
+def filter_places(
+    filters: List[Item], left: float, right: float, gap: float, dates: str, insets: Dict[str, List[float]],
+) -> Optional[List[Tuple[Item, float]]]:
     """(filter, x) in reading order, keeping the order inside each kind; None when they do not fit.
 
     Each set of buttons is a group of its own: buttons of two sets would look like one set otherwise.
@@ -80,8 +95,13 @@ def filter_places(filters: List[Item], left: float, right: float, gap: float, da
         kind = filter_kind(item.type, item.data["visual"].get("objects", {}), next(iter(item.fields), ""), dates)
         groups[kind].append(item)
 
+    inset = {id(i): filter_inset(i.type, i.data["visual"].get("objects", {}), insets) for i in filters}
+
+    def width(item: Item) -> float:
+        return item.position["width"] - sum(inset[id(item)])
+
     def size(group: List[Item]) -> float:
-        return sum(i.position["width"] for i in group) + gap * (len(group) - 1)
+        return sum(map(width, group)) + gap * (len(group) - 1)
 
     sets = [("button", [item]) for item in groups["button"]]
     used = [(kind, group) for kind, group in sets + [(kind, groups[kind]) for kind in KINDS[1:]] if group]
@@ -95,8 +115,8 @@ def filter_places(filters: List[Item], left: float, right: float, gap: float, da
         if kind == "date":
             x = right - size(group)
         for item in group:
-            places.append((item, round(x, 2)))
-            x += item.position["width"] + gap
+            places.append((item, round(x - inset[id(item)][0], 2)))
+            x += width(item) + gap
         x += between - gap
     return places
 
@@ -117,6 +137,26 @@ def label_buttons(item: Item, size: Optional[float], family: Optional[str]) -> N
     for name, value in (("show", True), ("bold", True), ("fontSize", size), ("fontFamily", family)):
         if value:
             set_property(containers, "title", name, value)
+    set_property(containers, "spacing", "customizeSpacing", True)
+    set_property(containers, "spacing", "spaceAbovePlotArea", LABEL_GAP)
+
+
+def label_slicer(item: Item, size: Optional[float], family: Optional[str]) -> None:
+    """Show the name in the slicer's own header: it lines up with the box, the title of the visual does not."""
+    visual = item.data["visual"]
+    containers, objects = visual.setdefault("visualContainerObjects", {}), visual.setdefault("objects", {})
+    title: Dict[str, Any] = {}
+    for entry in containers.get("title", []):
+        title.update(entry.get("properties", {}))
+    if title.get("show") == literal(True) and "text" in title:
+        for entry in objects.setdefault("header", [{"properties": {}}]):
+            entry.setdefault("properties", {})["text"] = copy.deepcopy(title["text"])
+    set_property(containers, "title", "show", False)
+    # Without `responsive` off, a low date filter shrinks its text and then turns into an icon.
+    set_property(objects, "general", "responsive", False)
+    for name, value in (("show", True), ("bold", True), ("textSize", size), ("fontFamily", family)):
+        if value:
+            set_property(objects, "header", name, value)
 
 
 # --- Header ----------------------------------------------------------------
@@ -221,7 +261,8 @@ def build_header(
             set_property(item.data["visual"].setdefault("objects", {}), "header", "text", entry["label"])
         if item not in filters:
             filters.append(item)
-    places = filter_places(filters, margin, right, gap, date_table(config))
+    places = filter_places(filters, margin, right, gap, date_table(config),
+                           {**DEFAULTS["header"]["filterInset"], **header["filterInset"]})
     if places is None:
         return [], "hàng bộ lọc không đủ chỗ; hãy bớt hoặc thu hẹp bộ lọc", missing
 
@@ -256,8 +297,9 @@ def build_header(
         sizes = {**DEFAULTS["fontSizes"], **config["fontSizes"]}
         for item, x in places:
             buttons = item.type == "advancedSlicerVisual"
-            if buttons:
-                label_buttons(item, sizes["filterLabel"], config["titleFontFamily"] or config["fontFamily"])
+            label = {"advancedSlicerVisual": label_buttons, "slicer": label_slicer}.get(item.type)
+            if label:
+                label(item, sizes["filterLabel"], config["titleFontFamily"] or config["fontFamily"])
             item.place(x, bottom + header["rowGap"], item.position["width"],
                        header["buttonHeight" if buttons else "filterHeight"])
             order.append(item)

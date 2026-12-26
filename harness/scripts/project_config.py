@@ -61,9 +61,12 @@ DEFAULTS: Dict[str, Any] = {
     # Page header in two rows, in px. See header_rows.py.
     "header": {
         # Side margin, top of the first row, its height, the space to the filters below it and their height.
-        "x": 24, "y": 12, "height": 52, "rowGap": 12, "filterHeight": 72,
+        "x": 24, "y": 12, "height": 52, "rowGap": 12, "filterHeight": 64,
         # Sets of buttons are taller: their name stands above them.
-        "buttonHeight": 104,
+        "buttonHeight": 92,
+        # Empty space that Power BI keeps left and right of the box of a dropdown and of the two boxes of a date range.
+        # Filters are placed by their boxes, so that these line up with the cards below and with one another.
+        "filterInset": {"dropdown": [6, 6], "date": [8, 16]},
         # Width of one page in the page navigation.
         "navigationTabWidth": 140,
         # {"path", "width", "height"}; null = the logo another page has, if any.

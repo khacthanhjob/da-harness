@@ -72,7 +72,7 @@ class HeaderRowsTest(unittest.TestCase):
             self.assertEqual((title.position["y"], title.position["height"]), (17, 47))
             self.assertEqual(self.xs(button, drop, date), [24, 556, 1626])
             self.assertEqual({i.position["y"] for i in (button, drop, date)}, {76})
-            self.assertEqual((chart.position["y"], line.position["y"]), (212, 186))
+            self.assertEqual((chart.position["y"], line.position["y"]), (200, 174))
             self.assertEqual(len(self.items), 8)
         self.assertEqual(self.page["height"], 1000)
         self.assertEqual([i.position["tabOrder"] for i in (logo, title, navigation, button, drop, date)], [0, 1, 2, 3, 4, 5])
@@ -84,10 +84,25 @@ class HeaderRowsTest(unittest.TestCase):
         drop = self.add("s", "slicer", 728, 168)
         self.build()
         self.assertEqual(self.xs(first, second, drop), [24, 224, 760])
-        self.assertEqual([i.position["height"] for i in (first, second, drop)], [104, 104, 72])
+        self.assertEqual([i.position["height"] for i in (first, second, drop)], [92, 92, 64])
         titles = [i.data["visual"]["visualContainerObjects"]["title"][0]["properties"] for i in (first, second)]
         self.assertEqual([t["text"]["expr"]["Literal"]["Value"] for t in titles], ["'Kind'", "'Nhóm'"])
         self.assertEqual([t["show"]["expr"]["Literal"]["Value"] for t in titles], ["true", "true"])
+
+    def test_filters_line_up_by_their_boxes(self):
+        drops = [self.add(name, "slicer", x, 168) for name, x in (("a", 24), ("b", 208))]
+        date = self.add("d", "slicer", 500, 270, field="Date.Date")
+        for item, mode in zip((*drops, date), ("'Dropdown'", "'Dropdown'", "'Between'")):
+            item.data["visual"]["objects"] = objects("data", mode=mode)
+            item.data["visual"]["visualContainerObjects"] = {"title": objects("title", show="true", text="'Nhóm'")["title"]}
+        for _ in range(2):
+            self.build()
+            # The boxes are at 24-180, 196-352 and ..-1896.
+            self.assertEqual(self.xs(*drops, date), [18, 190, 1642])
+        visual = date.data["visual"]
+        header = visual["objects"]["header"][0]["properties"]
+        self.assertEqual([header[k]["expr"]["Literal"]["Value"] for k in ("text", "show")], ["'Nhóm'", "true"])
+        self.assertEqual(visual["visualContainerObjects"]["title"][0]["properties"]["show"]["expr"]["Literal"]["Value"], "false")
 
     def test_check_sets_of_buttons(self):
         def codes(title, x):
@@ -116,7 +131,7 @@ class HeaderRowsTest(unittest.TestCase):
         self.groups = {"A.y": {"groupName": "g"}}
         self.assertEqual(self.build(header=wanted), ("", []))
         self.assertEqual(self.of("slicer").data["visual"]["syncGroup"], {"groupName": "g"})
-        self.assertEqual(self.xs(self.of("slicer")), [24])
+        self.assertEqual(self.xs(self.of("slicer")), [18])
 
     def test_too_many_filters(self):
         self.add("d", "slicer", 174, 270, field="Date.Date")
@@ -148,6 +163,13 @@ class HeaderRowsTest(unittest.TestCase):
         self.assertEqual(codes(("slicer", 174, 270, *date), ("slicer", 460, 168, *drop)), ["L9"])
         self.assertEqual(codes(("slicer", 174, 168, *drop), ("slicer", 390, 200, *button)), ["L9"])
         self.assertEqual(codes(("slicer", 174, 168, *drop)), [])
+
+        def alignment(y, title):
+            row = [Visual("slicer", x, top, 168, 64, title, filter_kind="dropdown") for x, top in ((24, 76), (208, y))]
+            return [code for _, code, _ in check_page(Page("P", 1920, 900, [*row, Visual("cardVisual", 24, 200, 100, 50, None)]))]
+        self.assertEqual(alignment(76, None), [])
+        self.assertEqual(alignment(80, None), ["L13"])
+        self.assertEqual(alignment(76, "Nhóm"), ["L13"])
 
 
 if __name__ == "__main__":

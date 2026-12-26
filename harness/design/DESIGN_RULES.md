@@ -80,6 +80,12 @@ Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung
   - Dùng kiểu **Rounded rectangle (px)**, không dùng kiểu **(%)**: tính theo % thì card cao thấp khác nhau sẽ bo khác nhau.
   - Logo, ảnh, đường kẻ và nút có hình riêng (tròn, mũi tên) giữ nguyên. Ô nhập của bộ lọc ngày luôn vuông: Power BI chưa có chỗ chỉnh.
   - `sync_layout.py` áp dụng cho cả báo cáo; card mới tạo cũng chạy lại script này.
+- **L13.** Hàng bộ lọc **gọn và thẳng hàng**:
+  - mọi nhãn trên một đường ngang, mọi ô chọn và nút bắt đầu trên một đường ngang; nhãn sát ngay trên ô của nó;
+  - canh theo **ô nhìn thấy**, không theo khung visual: ô đầu tiên thẳng mép trái của card, ô ngày cuối cùng thẳng mép phải. Power BI chừa sẵn vài px quanh ô, bù bằng `header.filterInset`;
+  - hai dropdown cách nhau 16 px, bằng khoảng cách giữa các chart;
+  - dùng nhãn có sẵn của slicer (**Slicer header**), không dùng tiêu đề của visual: tiêu đề lệch với ô và theme thường chèn thêm khoảng trống bên dưới.
+  - `header_rows.py` làm sẵn các việc này. Sau đó vẫn chụp lại trang để nhìn: ô ngày rộng theo cỡ chữ, nên đổi font có thể phải chỉnh `filterInset`.
 - Lề trang 24 px. Trang cao hơn màn hình thì đặt **View > Page view > Fit to width** để cuộn dọc mà chữ không bị thu nhỏ.
 - Các KPI cùng hàng có cùng kích thước. Bộ lọc nằm cùng một chỗ trên mọi trang.
 - Mỗi trang trả lời một câu hỏi chính; chart quan trọng nhất lớn nhất và nằm phía trên bên trái.
