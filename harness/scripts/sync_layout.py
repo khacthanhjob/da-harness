@@ -1,17 +1,13 @@
-"""Give every page the same header, font sizes, inner spacing and visual sizes (.pbip report in PBIR format).
+"""Give every page the same font sizes, inner spacing and visual sizes (.pbip report in PBIR format).
 
-Header: logo | page title over the "data updated" line | filters, at one place on every page.
-Existing titles, update cards and filters are moved and kept (with their selections).
-A missing title or update line is created; missing filters only with --add-filters,
-because a filter synced with other pages changes the numbers on this one. Fonts follow `fontSizes`. Edges that are almost aligned are
-snapped together, so neighbouring charts get equal sizes. Empty space inside charts, tables and cards is reduced to
-`chartSpace` and `compactCards`, which leaves more room for the data.
+Fonts follow `fontSizes`. Edges that are almost aligned are snapped together, so neighbouring charts get equal sizes.
+Empty space inside charts, tables and cards is reduced to `chartSpace` and `compactCards`, which leaves more room for
+the data. The page header is placed by header_rows.py.
 
-Usage: python harness/scripts/sync_layout.py <Name.Report> [--apply] [--no-header] [--add-filters]
-       [--page <page>] [--snap <px>]
+Usage: python harness/scripts/sync_layout.py <Name.Report> [--apply] [--page <page>] [--snap <px>]
 Without --apply it only lists the changes. If the report is open in Power BI Desktop, the changes show up there
 (setting `autoReload`), unless Desktop has unsaved work.
-Settings in harness.json: header, fontSizes, fontFamily, titleFontFamily, chartSpace, compactCards.
+Settings in harness.json: fontSizes, fontFamily, titleFontFamily, chartSpace, compactCards.
 """
 from __future__ import annotations
 
@@ -23,7 +19,7 @@ import shutil
 import sys
 from collections import Counter
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_card import CARD_SPACE, VISUAL_SCHEMA, literal  # noqa: E402
@@ -33,8 +29,8 @@ from project_config import DEFAULTS, ConfigError, ProjectConfig, load_config  # 
 FILTER_TYPES = {"slicer", "advancedSlicerVisual"}
 # Decoration may lie under the header; everything else would be covered by it.
 BACKGROUND_TYPES = {"image", "shape", "basicShape", "textbox", "actionButton"}
+NAVIGATION_TYPES = {"pageNavigator", "bookmarkNavigator"}
 MIN_PAGE_WIDTH = 800  # narrower pages are tooltips
-TITLE_HEIGHT_SHARE = 0.68
 # Text that names something uses the title font; numbers and everything else the content font.
 TITLE_ROLES = {"pageTitle", "chartTitle", "cardLabel", "filterLabel"}
 
@@ -217,43 +213,11 @@ def new_item(page_dir: Path, role: str, visual: Dict[str, Any], z: int) -> Item:
 
 
 def bare(alt_text: str) -> Dict[str, Any]:
-    """No title and no background, so the header reads as one strip."""
+    """No title and no background, so the header reads as one area."""
     return {
         "title": [{"properties": {"show": literal(False)}}],
         "background": [{"properties": {"show": literal(False)}}],
         "general": [{"properties": {"altText": literal(alt_text)}}],
-    }
-
-
-def title_visual(text: str) -> Dict[str, Any]:
-    run = {"value": text, "textStyle": {"fontWeight": "bold"}}
-    return {
-        "visualType": "textbox",
-        "objects": {"general": [{"properties": {"paragraphs": [{"textRuns": [run]}]}}]},
-        "visualContainerObjects": bare(text),
-    }
-
-
-def update_visual(measure: str) -> Dict[str, Any]:
-    return {
-        "visualType": "card",
-        "query": {"queryState": {"Values": {"projections": [field_of(measure, "Measure")]}}},
-        "objects": {"categoryLabels": [{"properties": {"show": literal(False)}}]},
-        "visualContainerObjects": bare(measure.partition(".")[2]),
-    }
-
-
-def filter_visual(field: str, label: str, sync_group: Dict[str, Any]) -> Dict[str, Any]:
-    return {
-        "visualType": "slicer",
-        "query": {"queryState": {"Values": {"projections": [field_of(field, "Column")]}}},
-        "objects": {
-            "data": [{"properties": {"mode": literal("Dropdown")}}],
-            "header": [{"properties": {"show": literal(True), "text": literal(label)}}],
-        },
-        "visualContainerObjects": bare(label),
-        # The same choice applies on every page.
-        "syncGroup": sync_group,
     }
 
 
@@ -266,103 +230,6 @@ def logo_visual(resource: str) -> Dict[str, Any]:
         "visualContainerObjects": bare("Logo"),
     }
 
-
-def set_text_style(visual: Dict[str, Any], size: float, family: Optional[str]) -> None:
-    for item in visual.get("objects", {}).get("general", []):
-        for paragraph in item.get("properties", {}).get("paragraphs", []):
-            for run in paragraph.get("textRuns", []):
-                style = run.setdefault("textStyle", {})
-                style["fontSize"] = f"{size:g}pt"
-                if family:
-                    style["fontFamily"] = family
-
-
-def set_update_style(visual: Dict[str, Any], size: float, family: Optional[str]) -> None:
-    names = {"card": ["labels"], "multiRowCard": ["dataLabels", "cardTitle"], "cardVisual": ["value"]}
-    for name in names.get(visual["visualType"], []):
-        by_default_id = visual["visualType"] == "cardVisual"
-        set_property(visual.setdefault("objects", {}), name, "fontSize", size, by_default_id)
-        if family:
-            set_property(visual["objects"], name, "fontFamily", family, by_default_id)
-
-
-def header_width(page: Dict[str, Any], header: Dict[str, Any]) -> float:
-    return header["width"] or page["width"] - 2 * header["x"]
-
-
-def build_header(
-    page_dir: Path, page: Dict[str, Any], items: List[Item], header: Dict[str, Any],
-    sizes: Dict[str, Any], family: Optional[str], logo_resource: Optional[str],
-    new_filters: Optional[Dict[str, Dict[str, Any]]], title_family: Optional[str] = None,
-) -> Tuple[List[Item], str, List[str]]:
-    """Place the header parts.
-
-    `new_filters` maps each filter field to the sync group of a new filter; None = create none.
-    Returns the parts (nothing if the page is skipped), the reason for skipping, and the missing filters.
-    """
-    x, y, height = header["x"], header["y"], header["height"]
-    width = header_width(page, header)
-    bottom = y + height
-    parts: List[Item] = []
-
-    def adopt(found: Iterator[Item], role: str, visual: Dict[str, Any]) -> Item:
-        item = next((i for i in found if i not in parts), None)
-        if item is None:
-            z = max((int(i.position.get("z", 0)) for i in items), default=0) + len(parts) + 1
-            item = new_item(page_dir, role, visual, z)
-        parts.append(item)
-        return item
-
-    free = sorted((i for i in items if i.free), key=lambda i: (i.position["y"], i.position["x"]))
-
-    if logo_resource:
-        name = new_item(page_dir, "logo", {}, 0).data["name"]
-        logo = adopt((i for i in free if i.data["name"] == name), "logo", logo_visual(logo_resource))
-        logo.place(**{k: header["logo"][k] for k in ("x", "y", "width", "height")})
-
-    gap, filter_width = header["filterGap"], header["filterWidth"]
-    filters = header["filters"]
-    filters_width = len(filters) * (filter_width + gap)
-    title_height = round(height * TITLE_HEIGHT_SHARE)
-    title = adopt(
-        (i for i in free if i.type == "textbox" and i.position["y"] < bottom), "title", title_visual(page["displayName"]))
-    title.place(x, y, width - filters_width, title_height)
-    set_text_style(title.data["visual"], sizes["pageTitle"], title_family or family)
-
-    measures = header["updateMeasures"]
-    if measures:
-        update = adopt(
-            (i for i in free if i.type in ("card", "multiRowCard", "cardVisual") and set(i.fields) & set(measures)
-             and len(i.fields) == 1),
-            "update", update_visual(measures[0]))
-        update.place(x, y + title_height, width - filters_width, height - title_height)
-        set_update_style(update.data["visual"], sizes["updateText"], family)
-
-    left = x + width - filters_width + gap
-    missing = []
-    for index, entry in enumerate(filters):
-        found = [i for i in free if i.type in FILTER_TYPES and i.fields == [entry["field"]]]
-        if not found and new_filters is None:
-            missing.append(entry["label"])
-            continue
-        group = (new_filters or {}).get(entry["field"], {})
-        item = adopt(iter(found), entry["field"], filter_visual(entry["field"], entry["label"], group))
-        item.place(left + index * (filter_width + gap), y, filter_width, height)
-        if item.type == "slicer":
-            set_property(item.data["visual"].setdefault("objects", {}), "header", "text", entry["label"])
-
-    blocked = [
-        i for i in free
-        if i not in parts and i.type not in BACKGROUND_TYPES
-        and i.position["y"] < bottom - 1 and i.position["y"] + i.position["height"] > y + 1
-        and i.position["x"] + i.position["width"] > x + 1 and i.position["x"] < x + width - 1
-    ]
-    if blocked:
-        return [], f"{len(blocked)} visual đang nằm trong vùng thanh tiêu đề (y {y:g}–{bottom:g})", []
-    return parts, "", missing
-
-
-# --- Sizes -----------------------------------------------------------------
 
 def snap_values(values: List[float], tolerance: float, anchor: Optional[float] = None) -> Dict[float, float]:
     """Map values at most `tolerance` apart to one value: the anchor, else a round one, else the most common."""
@@ -430,49 +297,27 @@ def register_image(report: Path, image: Path, apply: bool) -> str:
 
 
 def sync_page(
-    page_dir: Path, page: Dict[str, Any], config: ProjectConfig, with_header: bool, snap: float,
-    logo_resource: Optional[str] = None, new_filters: Optional[Dict[str, Dict[str, Any]]] = None,
+    page_dir: Path, page: Dict[str, Any], config: ProjectConfig, snap: float,
 ) -> Tuple[List[Item], List[str]]:
     """All visuals of a page after syncing, and notes for the user."""
     sizes = {**DEFAULTS["fontSizes"], **config["fontSizes"]}
     space = {**DEFAULTS["chartSpace"], **config["chartSpace"]}
-    header = {**DEFAULTS["header"], **config["header"]}
+    margin = {**DEFAULTS["header"], **config["header"]}["x"]
     items = [Item(path) for path in sorted(page_dir.glob("visuals/*/visual.json"))]
     notes: List[str] = []
-    parts: List[Item] = []
-    if with_header and page["width"] >= MIN_PAGE_WIDTH and page.get("visibility") != "HiddenInViewMode":
-        before = {id(item): copy.deepcopy(item.data) for item in items}
-        parts, reason, missing = build_header(
-            page_dir, page, items, header, sizes, config["fontFamily"], logo_resource, new_filters,
-            config["titleFontFamily"])
-        if reason:
-            for item in items:
-                item.data = before[id(item)]
-            notes.append(f"bỏ qua thanh tiêu đề: {reason}")
-        if missing:
-            notes.append(f"trang không có bộ lọc: {', '.join(missing)} (thêm bằng --add-filters nếu cần)")
-        items += [part for part in parts if part.original is None]
     update_lines = [i for i in items if len(i.fields) == 1 and i.fields[0] in config.update_measures()]
     for item in items:
         if "visual" in item.data and item not in update_lines:
             sync_fonts(item.data["visual"], sizes, config["fontFamily"], config["titleFontFamily"])
-            sync_space(item.data["visual"], space, config["compactCards"] and item not in parts)
-    movable = [i for i in items if i.free and i not in parts and i not in update_lines and i.type not in BACKGROUND_TYPES]
-    right_edge = header["x"] + header_width(page, header)
-    if movable and not snap_sizes(movable, snap, header["x"], right_edge):
+            sync_space(item.data["visual"], space, config["compactCards"])
+    controls = FILTER_TYPES | NAVIGATION_TYPES | BACKGROUND_TYPES
+    top = min((i.position["y"] for i in items if i.free and i not in update_lines and i.type not in controls), default=0)
+    # header_rows.py places what stands above the content.
+    movable = [i for i in items if i.free and i not in update_lines and i.type not in BACKGROUND_TYPES
+               and (i.type not in controls or i.position["y"] >= top)]
+    if movable and not snap_sizes(movable, snap, margin, page["width"] - margin):
         notes.append("giữ nguyên kích thước: nắn thẳng sẽ làm visual đè lên nhau")
     return items, notes
-
-
-def sync_groups(report: Path, filters: List[Dict[str, str]]) -> Dict[str, Dict[str, Any]]:
-    """The sync group for a new filter on each field: the one other pages use, if any."""
-    groups = {f["field"]: {"groupName": f["field"], "fieldChanges": True, "filterChanges": True} for f in filters}
-    for path in sorted((report / "definition" / "pages").glob("*/visuals/*/visual.json")):
-        item = Item(path)
-        group = item.data.get("visual", {}).get("syncGroup")
-        if group and item.free and item.fields[:1] and item.fields[0] in groups:
-            groups[item.fields[0]] = group
-    return groups
 
 
 def describe(item: Item) -> str:
@@ -493,8 +338,6 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("report", type=Path)
     parser.add_argument("--apply", action="store_true", help="Write the changes.")
-    parser.add_argument("--no-header", action="store_true", help="Only sync fonts and sizes.")
-    parser.add_argument("--add-filters", action="store_true", help="Create header filters a page does not have.")
     parser.add_argument("--page", help="Only this page.")
     parser.add_argument("--snap", type=float, default=4, help="Align edges up to this many px apart (default: 4).")
     args = parser.parse_args()
@@ -506,15 +349,9 @@ def main() -> int:
             pages = [(d, p) for d, p in pages if p["displayName"].casefold() == args.page.casefold()]
         if not pages:
             raise ValueError("không tìm thấy trang nào; cần thư mục .Report định dạng PBIR và đúng tên trang")
-        header = {**DEFAULTS["header"], **config["header"]}
-        logo = header["logo"]
-        new_filters = sync_groups(args.report, header["filters"]) if args.add_filters else None
-        resource = None
-        if logo and not args.no_header:
-            resource = register_image(args.report, config.root / logo["path"], args.apply)
         total = 0
         for page_dir, page in pages:
-            items, notes = sync_page(page_dir, page, config, not args.no_header, args.snap, resource, new_filters)
+            items, notes = sync_page(page_dir, page, config, args.snap)
             changed = [item for item in items if item.data != item.original]
             total += len(changed)
             print(f"\n[{page['displayName']}] {len(changed)} visual thay đổi")

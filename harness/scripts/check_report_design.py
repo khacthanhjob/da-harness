@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from filter_row import KINDS, date_table, filter_kind, rows_of  # noqa: E402
+from header_rows import KINDS, date_table, filter_kind, rows_of  # noqa: E402
 from header_gap import header_and_body  # noqa: E402
 from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
 from project_config import DEFAULTS  # noqa: E402
@@ -57,7 +57,7 @@ class Visual:
     texts: List[Text] = field(default_factory=list)
     filter_field: str = ""
     fields: List[str] = field(default_factory=list)
-    filter_kind: str = ""  # one of filter_row.KINDS
+    filter_kind: str = ""  # one of header_rows.KINDS
 
     @property
     def is_chart(self) -> bool:
@@ -281,6 +281,29 @@ def split_update_lines(pages: List[Page], config: ProjectConfig) -> Tuple[List[P
     return rest, [(ERROR, "D1", f"thiếu dòng cập nhật dữ liệu ở đầu trang: {', '.join(missing)}")]
 
 
+def check_headers(pages: List[Page], config: ProjectConfig) -> List[Tuple[str, str, str]]:
+    """First row: page title, and page navigation up to the right margin. Second row: the filters."""
+    problems: Dict[str, List[str]] = {}
+    margin = {**DEFAULTS["header"], **config["header"]}["x"]
+    for page in pages:
+        shown = [v for v in page.visuals if not v.hidden and not v.grouped]
+        top = min((v.y for v in shown if v.is_chart or v.type in CARD_TYPES), default=None)
+        if page.width < MIN_PAGE_WIDTH or top is None:
+            continue
+        above = [v for v in shown if v.y < top]
+        titles = [v for v in above if v.type == "textbox"]
+        navigation = [v for v in above if v.type == "pageNavigator"]
+        filters = [v for v in above if v.type in FILTER_TYPES]
+        if not titles:
+            problems.setdefault("thiếu tên trang ở hàng đầu", []).append(page.name)
+        if len(pages) > 1 and not any(abs(v.x + v.width - page.width + margin) <= MISALIGN_PX for v in navigation):
+            problems.setdefault("thiếu thanh chọn trang ở góc phải hàng đầu", []).append(page.name)
+        first_row = max((v.y + v.height for v in titles[:1] + navigation), default=0)
+        if any(v.y < first_row - TOLERANCE_PX for v in filters):
+            problems.setdefault("bộ lọc phải nằm ở hàng thứ hai", []).append(page.name)
+    return [(ERROR, "L10", f"{problem}: {', '.join(names)}") for problem, names in problems.items()]
+
+
 def check_consistency(pages: List[Page], config: Optional[ProjectConfig] = None) -> List[Tuple[str, str, str]]:
     """Differences in fonts and sizes, and filters that move or change size between pages."""
     config = config or ProjectConfig()
@@ -343,7 +366,7 @@ def main() -> int:
         for level, code, message in findings:
             totals[level] += 1
             print(f"  {level:<4} {code}  {message}")
-    shared = update_findings + check_consistency(pages, config)
+    shared = update_findings + check_headers(pages, config) + check_consistency(pages, config)
     if shared:
         print("\n[Giữa các trang]")
     for level, code, message in shared:

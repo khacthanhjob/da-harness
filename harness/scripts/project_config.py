@@ -57,17 +57,19 @@ DEFAULTS: Dict[str, Any] = {
     "cardColors": {"good": "#1E7B34", "bad": "#C62828", "neutral": "#605E5C"},
     # Measures where an increase is bad.
     "lowerIsBetter": [],
-    # Page header, in px. See sync_layout.py.
+    # Page header in two rows, in px. See header_rows.py.
     "header": {
-        # A dropdown filter with its label needs 76 px. width null = up to the same margin on the right.
-        "x": 24, "y": 0, "width": None, "height": 76,
-        # {"path", "x", "y", "width", "height"}; null = the logo is part of the page background.
+        # Side margin, top of the first row, its height, the space to the filters below it and their height.
+        "x": 24, "y": 12, "height": 52, "rowGap": 12, "filterHeight": 72,
+        # Width of one page in the page navigation.
+        "navigationTabWidth": 140,
+        # {"path", "width", "height"}; null = the logo another page has, if any.
         "logo": None,
-        # "Table.Measure" texts with the date of the latest data; a page keeps the one it has.
+        # "Table.Measure" texts with the date of the latest data that a page may already show.
         "updateMeasures": [],
-        # [{"field": "Table.Column", "label": "..."}], left to right.
+        # [{"field": "Table.Column", "label": "..."}]: filters that belong on every page.
         "filters": [],
-        "filterWidth": 100, "filterGap": 8,
+        "filterWidth": 168,
     },
     # "Data updated" line below the header of every page. See update_line.py for `lines`.
     "updateLine": {"corner": "left", "y": None, "width": 320, "height": 20, "lines": []},

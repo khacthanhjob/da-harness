@@ -176,7 +176,7 @@ Settings in `harness.json`: `cardPeriods` (periods on the card), `cardColors` (`
 
 ## Header, Font Sizes and Visual Sizes
 
-`sync_layout.py` gives every page of a `.pbip` report (PBIR format) the same header (logo, page title, date of the latest data, filters), one font size per kind of text, little empty space inside charts, tables and cards, and equal sizes for visuals whose edges almost line up. Keep a copy or a commit first. If the report is open in Power BI Desktop, save it before running with `--apply`; the changes then appear there right away.
+`sync_layout.py` gives every page of a `.pbip` report (PBIR format) one font size per kind of text, little empty space inside charts, tables and cards, and equal sizes for visuals whose edges almost line up. Keep a copy or a commit first. If the report is open in Power BI Desktop, save it before running with `--apply`; the changes then appear there right away.
 
 ```powershell
 python harness\scripts\sync_layout.py "source\<report>.Report"          # list the changes
@@ -186,13 +186,18 @@ python harness\scripts\sync_layout.py "source\<report>.Report" --apply  # write 
 | Flag | Description |
 | --- | --- |
 | `--page "<page>"` | Only this page |
-| `--no-header` | Only font sizes, inner spacing and visual sizes |
-| `--add-filters` | Also create header filters on pages that lack them. They are synced with the other pages, so the numbers on that page can change |
 | `--snap <px>` | Align edges up to this far apart (default 4) |
 
-Pages narrower than 800 px and hidden pages get no header. A page is also left without one when a chart or card is in the way.
+`header_rows.py` gives every page the same header in two rows (rules L9 and L10): logo, page title and page navigation (right corner) in the first; button filters, dropdowns and date filters (right corner) in the second. Missing titles are created; a missing logo or page navigation is copied from another page. All content moves down together and the page grows by the same distance. Set `dateColumn` so that every filter on the date table counts as a date filter.
 
-`update_line.py` puts a line such as "Latest data: 12/24/2026 (2 days ago)" on the left of every page with data, in the middle of the gap between the filters and the first chart (rule D1). Run `header_gap.py` first. Declare the date columns of each source in `harness.json`; with several, the oldest last day is shown.
+```powershell
+python harness\scripts\header_rows.py "source\<report>.Report"          # preview
+python harness\scripts\header_rows.py "source\<report>.Report" --apply
+```
+
+`--page "<page>"` limits it to one page. `--add-filters` also creates the filters of `header.filters` on pages that lack them; they are synced with the other pages, so the numbers on that page can change. Pages narrower than 800 px and hidden pages get no header.
+
+`update_line.py` puts a line such as "Latest data: 12/24/2026 (2 days ago)" on the left of every page with data, in the middle of the gap between the filters and the first chart (rule D1). Run `header_rows.py` first. Declare the date columns of each source in `harness.json`; with several, the oldest last day is shown.
 
 ```json
 "updateLine": {
@@ -210,14 +215,7 @@ python harness\scripts\update_line.py "source\<report>.Report" --measures  # cre
 python harness\scripts\update_line.py "source\<report>.Report" --apply     # add the line to the pages
 ```
 
-`filter_row.py` orders the filters at the top of every page (rule L9): buttons, then dropdowns, and date filters in the right corner. Set `dateColumn` so that every filter on the date table counts as a date filter. In `header.filters` of `sync_layout.py`, use the same order.
-
-```powershell
-python harness\scripts\filter_row.py "source\<report>.Report"          # preview
-python harness\scripts\filter_row.py "source\<report>.Report" --apply
-```
-
-`header_gap.py` keeps the title and filters clearly apart from the content (rule L8). All content moves down together and the page grows by the same distance.
+`header_gap.py` keeps the title and filters clearly apart from the content (rule L8). `header_rows.py` already does this; use this script when only the gap has to change.
 
 ```powershell
 python harness\scripts\header_gap.py "source\<report>.Report"          # preview
@@ -233,8 +231,8 @@ python harness\scripts\pair_columns.py "source\<report>.Report" --apply  # write
 
 ```json
 "header": {
-  "x": 220, "y": 0, "width": 1360, "height": 76,
-  "logo": {"path": "assets/logo.png", "x": 24, "y": 8, "width": 160, "height": 60},
+  "x": 24, "y": 12, "height": 52, "filterHeight": 72, "navigationTabWidth": 140,
+  "logo": {"path": "assets/logo.png", "width": 126, "height": 49},
   "updateMeasures": ["<Table>.<Measure>"],
   "filters": [{"field": "<Table>.<Column>", "label": "<label>"}]
 },
@@ -246,7 +244,7 @@ python harness\scripts\pair_columns.py "source\<report>.Report" --apply  # write
 
 `null` in `fontSizes` or `chartSpace` leaves that property alone; `"compactCards": false` leaves cards alone.
 
-Leave `logo` out when the page background already contains it. All settings and defaults are in `scripts/project_config.py`.
+Leave `logo` out when a page already has one, or when the page background contains it. All settings and defaults are in `scripts/project_config.py`.
 
 ---
 
@@ -317,7 +315,7 @@ python harness\scripts\extract_model.py --pbix "source\<report>.pbix"
 | Live MCP connection (`automate_measures.py --apply`, or the MCP server in `readwrite` mode) | Updates the open model directly; no files change on disk, so nothing to apply. Save with Ctrl+S. |
 | Editing PBIP files on disk (`.Report`, `.SemanticModel`) | Shows the external-changes banner. The harness reloads for you, see below. |
 
-`sync_layout.py --apply` and `build_card.py --report` apply their changes to the open report themselves. Set `autoReload` to `false` in `harness.json` to turn this off. For edits made any other way, use [`scripts/desktop_bridge.py`](scripts/desktop_bridge.py):
+`sync_layout.py --apply`, `header_rows.py --apply` and `build_card.py --report` apply their changes to the open report themselves. Set `autoReload` to `false` in `harness.json` to turn this off. For edits made any other way, use [`scripts/desktop_bridge.py`](scripts/desktop_bridge.py):
 
 ```powershell
 python harness\scripts\desktop_bridge.py status                                    # open reports, and whether they have unsaved changes
