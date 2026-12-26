@@ -16,12 +16,13 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from header_rows import KINDS, date_table, filter_inset, filter_kind, rows_of  # noqa: E402
+from fit_tables import measure_table  # noqa: E402
+from header_rows import KINDS, date_table, filter_inset, filter_kind, rows_of, shows_all  # noqa: E402
 from header_gap import header_and_body  # noqa: E402
 from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
 from project_config import DEFAULTS  # noqa: E402
 from report_fonts import Text, literal_value, load_themes, panel_radius, theme_value, visual_texts  # noqa: E402
-from sync_layout import FILTER_TYPES, MIN_PAGE_WIDTH, TITLE_ROLES, corner_parts, corner_radius  # noqa: E402
+from sync_layout import FILTER_TYPES, MIN_PAGE_WIDTH, TABLES, TITLE_ROLES, corner_parts, corner_radius  # noqa: E402
 
 ERROR, WARN = "LỖI", "NHẮC"
 MISALIGN_PX = 4
@@ -61,6 +62,7 @@ class Visual:
     # {(where, object, property): value} of the corners, from the visual itself or else the theme
     corners: Dict[Tuple[str, str, str], Any] = field(default_factory=dict)
     filter_objects: Dict[str, Any] = field(default_factory=dict)  # `objects` of a filter
+    table_problem: str = ""  # fit_tables.Fit.problem
 
     @property
     def is_chart(self) -> bool:
@@ -194,6 +196,7 @@ def load_pbir(folder: Path) -> Tuple[str, List[Page]]:
                 read_corners(
                     visual["visualType"], visual.get("objects", {}), visual.get("visualContainerObjects", {}), themes),
                 visual.get("objects", {}) if visual["visualType"] in FILTER_TYPES else {},
+                measure_table(visual, pos["width"]).problem if visual["visualType"] in TABLES else "",
             ))
         pages.append(page)
     return theme.get("customTheme", {}).get("name", ""), pages
@@ -267,6 +270,13 @@ def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple
     if corners:
         found.append((ERROR, "L12", f"{corners} đối tượng có góc bo khác quy tắc"))
 
+    for v in charts:
+        if v.table_problem == "open":
+            found.append((WARN, "L14", f"{v.label}: có trường trải theo cột nên sẽ cuộn ngang khi dữ liệu nhiều; "
+                                       "nên chuyển trường đó sang hàng"))
+        elif v.table_problem:
+            found.append((ERROR, "L14", f"{v.label}: các cột rộng hơn khung nên phải cuộn ngang"))
+
     placed_charts = [v for v in placed if v.is_chart]
     for a, b in combinations(placed_charts, 2):
         if overlaps(a, b):
@@ -300,6 +310,8 @@ def check_filter_order(page: Page, filters: List[Visual], config: ProjectConfig)
             return [(ERROR, "L11", "nhóm nút chưa có nhãn ở trên")]
         if any(b.x - a.x - a.width < 2 * config["visualGap"] - TOLERANCE_PX for a, b in zip(sets, sets[1:])):
             return [(ERROR, "L11", f"hai nhóm nút quá sát nhau, cần ít nhất {2 * config['visualGap']:g} px")]
+        if header["selectAllButton"] and not all(shows_all(v.filter_objects) for v in sets):
+            return [(ERROR, "L15", "nhóm nút chưa hiện là chọn hết khi không lọc")]
         if max(v.y for v in row) - min(v.y for v in row) > TOLERANCE_PX:
             return [(ERROR, "L13", "các bộ lọc trong một hàng không thẳng mép trên")]
         if any(v.type == "slicer" and v.title and v.title_shown for v in row):

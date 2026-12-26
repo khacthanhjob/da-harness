@@ -188,7 +188,7 @@ python harness\scripts\sync_layout.py "source\<report>.Report" --apply  # write 
 | `--page "<page>"` | Only this page |
 | `--snap <px>` | Align edges up to this far apart (default 4) |
 
-`header_rows.py` gives every page the same header in two rows (rules L9 to L11 and L13): logo, page title and page navigation (right corner) in the first; button filters, dropdowns and date filters (right corner) in the second. Every set of buttons shows its name above it (the title of the visual, or else its column name) and stands apart from the next set. Labels and boxes of all filters line up, and the empty space Power BI leaves around them is taken away (`header.filterInset`, in px). Missing titles are created; a missing logo or page navigation is copied from another page. All content moves down together and the page grows by the same distance. Set `dateColumn` so that every filter on the date table counts as a date filter. If the logo picture has empty margins, move it with `header.logoOffset` (`{"x": -4, "y": -1}`), then check a screenshot.
+`header_rows.py` gives every page the same header in two rows (rules L9 to L11, L13 and L15): logo, page title and page navigation (right corner) in the first; button filters, dropdowns and date filters (right corner) in the second. Every set of buttons shows its name above it (the title of the visual, or else its column name) and stands apart from the next set. Labels and boxes of all filters line up, and the empty space Power BI leaves around them is taken away (`header.filterInset`, in px). While a set of buttons filters nothing, all its buttons look selected; a click then takes that button out, and the button "All" in front switches all of them off and on (`header.selectAllButton`: its text, or `null` for none). Missing titles are created; a missing logo or page navigation is copied from another page. All content moves down together and the page grows by the same distance. Set `dateColumn` so that every filter on the date table counts as a date filter. If the logo picture has empty margins, move it with `header.logoOffset` (`{"x": -4, "y": -1}`), then check a screenshot.
 
 ```powershell
 python harness\scripts\header_rows.py "source\<report>.Report"          # preview
@@ -220,6 +220,13 @@ python harness\scripts\update_line.py "source\<report>.Report" --apply     # add
 ```powershell
 python harness\scripts\header_gap.py "source\<report>.Report"          # preview
 python harness\scripts\header_gap.py "source\<report>.Report" --apply
+```
+
+`fit_tables.py` keeps tables and matrices free of a horizontal scroll bar (rule L14). If the columns need more room than the frame has, it sets widths that add up to the frame and lets the headers wrap; tables that fit stay as they are. Widths are estimated, so check a screenshot. A matrix with a field across its columns is only reported.
+
+```powershell
+python harness\scripts\fit_tables.py "source\<report>.Report"          # preview
+python harness\scripts\fit_tables.py "source\<report>.Report" --apply
 ```
 
 `pair_columns.py` handles tables and matrices (rule L7). A percentage calculated only from the measure right before it, such as its share of the total or its change, becomes narrow and left-aligned next to that measure, and shares its background color scale. It reads `output/semantic_model.json`, so run `extract_model.py` first.

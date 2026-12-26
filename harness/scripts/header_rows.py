@@ -4,7 +4,8 @@
   Row 2: button filters, dropdown filters                      date filters
 
 Every set of buttons shows its name above it and stands apart from the next set (rule L11). Labels and boxes of all
-filters line up, without the empty space Power BI leaves around them (rule L13).
+filters line up, without the empty space Power BI leaves around them (rule L13). While a set of buttons filters nothing,
+all its buttons look selected (rule L15).
 
 Existing parts are moved and kept, with their selections. A missing title is created; a missing logo or page navigation
 is copied from another page (navigation only when the report has several pages). Everything below moves by the same
@@ -26,6 +27,7 @@ from typing import Any, Collection, Dict, List, Optional, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from desktop_bridge import apply_changes  # noqa: E402
 from project_config import DEFAULTS, ConfigError, ProjectConfig, load_config  # noqa: E402
+from report_fonts import literal_value  # noqa: E402
 from sync_layout import (  # noqa: E402
     BACKGROUND_TYPES, FILTER_TYPES, MIN_PAGE_WIDTH, NAVIGATION_TYPES, Item, bare, describe, field_of, literal,
     logo_visual, new_item, register_image, set_property,
@@ -139,6 +141,49 @@ def label_buttons(item: Item, size: Optional[float], family: Optional[str]) -> N
             set_property(containers, "title", name, value)
     set_property(containers, "spacing", "customizeSpacing", True)
     set_property(containers, "spacing", "spaceAbovePlotArea", LABEL_GAP)
+
+
+def button_setting(objects: Dict[str, Any], name: str, prop: str) -> Any:
+    values = [literal_value(entry["properties"][prop]) for entry in objects.get(name, [])
+              if prop in entry.get("properties", {}) and not entry.get("selector")]
+    return values[-1] if values else None
+
+
+def shows_all(objects: Dict[str, Any]) -> bool:
+    """Whether a set of buttons looks selected as a whole while it filters nothing (rule L15)."""
+    if button_setting(objects, "selection", "strictSingleSelect") is True:  # one button is always on
+        return True
+    filtered = any("filter" in entry.get("properties", {}) for entry in objects.get("general", []))
+    return (button_setting(objects, "selection", "selectAllCheckboxEnabled") is True
+            and (filtered or button_setting(objects, "data", "isInvertedSelectionMode") is True))
+
+
+def show_all_buttons(item: Item, text: str) -> None:
+    """Show every button as selected while nothing is filtered, and add the "select all" button, called `text`.
+
+    In that state a click takes the clicked button out. "Select all" switches all buttons off and on, so that a reader
+    can also go to a single one. A saved selection stays.
+    """
+    objects = item.data["visual"].setdefault("objects", {})
+    if button_setting(objects, "selection", "strictSingleSelect") is True:
+        return
+    entries, selector = objects.setdefault("value", []), {"id": "series:selectall"}
+    if not any(entry.get("selector") == selector and "text" in entry["properties"] for entry in entries):
+        # Power BI's own text, "Deselect all", does not fit on a small button.
+        entries.append({"properties": {"text": literal(text)}, "selector": selector})
+    if button_setting(objects, "selection", "selectAllCheckboxEnabled") is not True:
+        set_property(objects, "selection", "selectAllCheckboxEnabled", True)
+        count, rows = (button_setting(objects, "layout", name) for name in ("columnCount", "rowCount"))
+        if isinstance(count, (int, float)) and count >= 1 and rows == 1:  # one more button of the same size
+            space = button_setting(objects, "layout", "cellPadding")
+            space = space if isinstance(space, (int, float)) else 8
+            item.position["width"] = round((item.position["width"] + space) * (count + 1) / count - space)
+            for name in ("columnCount", "maxTiles"):
+                set_property(objects, "layout", name, 0)
+                next(e for e in objects["layout"] if not e.get("selector"))["properties"][name] = {
+                    "expr": {"Literal": {"Value": f"{int(count) + 1}L"}}}
+    if not any("filter" in entry.get("properties", {}) for entry in objects.get("general", [])):
+        set_property(objects, "data", "isInvertedSelectionMode", True)
 
 
 def label_slicer(item: Item, size: Optional[float], family: Optional[str]) -> None:
@@ -261,9 +306,16 @@ def build_header(
             set_property(item.data["visual"].setdefault("objects", {}), "header", "text", entry["label"])
         if item not in filters:
             filters.append(item)
+    before = [(item, copy.deepcopy(item.data)) for item in filters]
+    if header["selectAllButton"]:
+        for item in filters:
+            if item.type == "advancedSlicerVisual":
+                show_all_buttons(item, header["selectAllButton"])
     places = filter_places(filters, margin, right, gap, date_table(config),
                            {**DEFAULTS["header"]["filterInset"], **header["filterInset"]})
     if places is None:
+        for item, data in before:
+            item.data = data
         return [], "hàng bộ lọc không đủ chỗ; hãy bớt hoặc thu hẹp bộ lọc", missing
 
     order: List[Item] = []

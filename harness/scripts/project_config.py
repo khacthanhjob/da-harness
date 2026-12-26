@@ -64,6 +64,9 @@ DEFAULTS: Dict[str, Any] = {
         "x": 24, "y": 12, "height": 52, "rowGap": 12, "filterHeight": 64,
         # Sets of buttons are taller: their name stands above them.
         "buttonHeight": 92,
+        # While a set of buttons filters nothing, all of them look selected, behind a "select all" button with this text.
+        # null = leave the buttons as they are.
+        "selectAllButton": "All",
         # Empty space that Power BI keeps left and right of the box of a dropdown and of the two boxes of a date range.
         # Filters are placed by their boxes, so that these line up with the cards below and with one another.
         "filterInset": {"dropdown": [6, 6], "date": [8, 16]},

@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from check_report_design import Page, Visual, check_headers, check_page  # noqa: E402
 from header_rows import build_header, filter_kind  # noqa: E402
 from project_config import ProjectConfig  # noqa: E402
+from report_fonts import literal_value  # noqa: E402
 from sync_layout import Item  # noqa: E402
 
 
@@ -105,12 +106,42 @@ class HeaderRowsTest(unittest.TestCase):
         self.assertEqual(visual["visualContainerObjects"]["title"][0]["properties"]["show"]["expr"]["Literal"]["Value"], "false")
 
     def test_check_sets_of_buttons(self):
-        def codes(title, x):
-            sets = [Visual("advancedSlicerVisual", left, 0, 168, 84, title, filter_kind="button") for left in (24, x)]
+        always_one = objects("selection", strictSingleSelect="true")
+        def codes(title, x, found=always_one):
+            sets = [Visual("advancedSlicerVisual", left, 0, 168, 84, title, filter_kind="button", filter_objects=found)
+                    for left in (24, x)]
             return [code for _, code, _ in check_page(Page("P", 1920, 900, [*sets, Visual("cardVisual", 0, 116, 100, 50, None)]))]
         self.assertEqual(codes("Nhóm", 224), [])
         self.assertEqual(codes("Nhóm", 208), ["L11"])
         self.assertEqual(codes(None, 224), ["L11"])
+        self.assertEqual(codes("Nhóm", 224, {}), ["L15"])
+        select_all = objects("selection", selectAllCheckboxEnabled="true")
+        self.assertEqual(codes("Nhóm", 224, {**select_all, **objects("data", isInvertedSelectionMode="true")}), [])
+        self.assertEqual(codes("Nhóm", 224, {**select_all, **objects("general", filter="x")}), [])
+
+    def test_buttons_look_selected_when_nothing_is_filtered(self):
+        def value(item, name, prop):
+            return literal_value(item.data["visual"]["objects"][name][0]["properties"][prop])
+        free = self.add("a", "advancedSlicerVisual", 24, 504, field="A.a")
+        chosen = self.add("b", "advancedSlicerVisual", 600, 168, field="A.b")
+        forced = self.add("c", "advancedSlicerVisual", 900, 168, field="A.c")
+        layout = objects("layout", rowCount="1L", columnCount="4L", maxTiles="4L", cellPadding="8L")
+        free.data["visual"]["objects"] = {**layout, **objects("selection", singleSelect="true")}
+        chosen.data["visual"]["objects"] = objects("general", filter="'x'")
+        forced.data["visual"]["objects"] = objects("selection", strictSingleSelect="true")
+        for _ in range(2):  # the second run changes nothing
+            self.build()
+            self.assertEqual([i.position["width"] for i in (free, chosen, forced)], [632, 168, 168])
+            self.assertEqual((value(free, "layout", "columnCount"), value(free, "layout", "maxTiles")), (5, 5))
+            self.assertIs(value(free, "data", "isInvertedSelectionMode"), True)
+            self.assertIs(value(free, "selection", "singleSelect"), True)
+            self.assertEqual([len(free.data["visual"]["objects"]["value"]), value(free, "value", "text")], [1, "All"])
+        self.assertNotIn("data", chosen.data["visual"]["objects"])
+        self.assertNotIn("value", forced.data["visual"]["objects"])
+        other = self.add("d", "advancedSlicerVisual", 24, 168, field="A.d")
+        self.items = [other]
+        self.build(header={"selectAllButton": None})
+        self.assertNotIn("selection", other.data["visual"].get("objects", {}))
 
     def test_empty_page_and_single_page(self):
         self.assertEqual(self.build(), ("", []))

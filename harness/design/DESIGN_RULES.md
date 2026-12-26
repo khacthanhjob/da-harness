@@ -86,6 +86,16 @@ Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung
   - hai dropdown cách nhau 16 px, bằng khoảng cách giữa các chart;
   - dùng nhãn có sẵn của slicer (**Slicer header**), không dùng tiêu đề của visual: tiêu đề lệch với ô và theme thường chèn thêm khoảng trống bên dưới.
   - `header_rows.py` làm sẵn các việc này. Sau đó vẫn chụp lại trang để nhìn: ô ngày rộng theo cỡ chữ, nên đổi font có thể phải chỉnh `filterInset`.
+- **L14.** Bảng và ma trận **không cuộn ngang**: người xem phải thấy hết các cột trong khung. Theo thứ tự ưu tiên:
+  1. chia lại độ rộng cột cho vừa khung và cho tiêu đề cột xuống dòng (`fit_tables.py` làm sẵn). Số không được xuống dòng;
+  2. bỏ bớt cột ít dùng, hoặc nới rộng bảng hết chiều ngang của trang;
+  3. trường có nhiều giá trị, nhất là ngày, đặt ở **hàng**, không trải theo cột. Cuộn dọc thì được.
+
+  Script ước lượng theo tiêu đề và cỡ chữ, không đọc số liệu; sau khi chạy thì chụp lại trang để nhìn.
+- **L15.** Nhóm nút lọc đang **không lọc gì thì mọi nút đều sáng**, để người xem hiểu là đang tính tất cả. `header_rows.py` làm sẵn, kèm nút **All** ở đầu nhóm (đổi chữ ở `header.selectAllButton`):
+  - đang sáng hết, bấm một nút là **bỏ** nút đó ra;
+  - muốn xem riêng một nút: bấm All để tắt hết, rồi bấm nút đó. Bấm All lần nữa để quay lại tất cả;
+  - nhóm nút luôn bắt buộc chọn một (Force selection) thì giữ nguyên.
 - Lề trang 24 px. Trang cao hơn màn hình thì đặt **View > Page view > Fit to width** để cuộn dọc mà chữ không bị thu nhỏ.
 - Các KPI cùng hàng có cùng kích thước. Bộ lọc nằm cùng một chỗ trên mọi trang.
 - Mỗi trang trả lời một câu hỏi chính; chart quan trọng nhất lớn nhất và nằm phía trên bên trái.
