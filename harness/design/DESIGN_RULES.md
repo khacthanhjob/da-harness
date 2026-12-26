@@ -54,6 +54,9 @@ Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung
 - **L4.** Tối đa 8 chart, bảng, bản đồ mỗi trang (đổi ở `maxChartsPerPage`). Nhiều hơn thì tách trang hoặc dùng drill-through.
 - **L5.** Mọi trang rộng đúng 1920 px (đổi ở `pageWidth`). Chiều cao không cố định: đặt theo nội dung, bằng mép dưới của visual cuối cùng cộng lề 24 px. Thiếu chỗ thì tăng chiều cao, không ép nhỏ hay dồn sát chart. Trang tooltip (hẹp hơn 800 px) không áp dụng.
 - **L6.** Các chart, bảng và card cạnh nhau luôn cách nhau ít nhất 16 px, cả ngang lẫn dọc (đổi ở `visualGap`). Dùng cùng một khoảng cách trong cả báo cáo.
+- **L7.** Trong bảng và ma trận, cột **bổ nghĩa** cho measure ngay trước nó (tỷ trọng, % thay đổi của chính measure đó) phải đứng sát measure ấy: measure canh phải, cột bổ nghĩa canh trái và hẹp lại còn 64 px (đổi ở `companionColumnWidth`), tiêu đề cột canh theo số. Ví dụ: `528M` `80.9%` `-23.3%`.
+  - Tỷ lệ tính từ hai chỉ số khác nhau là chỉ số riêng, không phải cột bổ nghĩa: giữ khoảng cách và cách canh như các cột khác.
+  - Đặt cột bổ nghĩa ngay sau measure của nó, không xen cột khác vào giữa. Sửa và kiểm tra bằng `pair_columns.py`.
 - Lề trang 24 px. Trang cao hơn màn hình thì đặt **View > Page view > Fit to width** để cuộn dọc mà chữ không bị thu nhỏ.
 - Các KPI cùng hàng có cùng kích thước. Bộ lọc nằm cùng một chỗ trên mọi trang.
 - Mỗi trang trả lời một câu hỏi chính; chart quan trọng nhất lớn nhất và nằm phía trên bên trái.

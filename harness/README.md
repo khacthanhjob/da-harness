@@ -49,6 +49,7 @@ Found from the current folder upwards. Every setting is optional; command-line f
 | `maxChartsPerPage`, `minTitleWords` | `8`, `4` | Limits of the design checker |
 | `autoReload` | `true` | Show changes written by harness scripts in the open Power BI Desktop |
 | `pageWidth`, `visualGap` | `1920`, `16` | Page width and smallest distance between visuals, in px. The page height is free |
+| `companionColumnWidth` | `64` | Width in px of a table column that adds meaning to the measure before it (rule L7) |
 | `cardPeriods`, `cardColors`, `lowerIsBetter` | `[]`, green/red/gray, `[]` | See [KPI Cards](#kpi-cards) |
 | `header`, `fontSizes`, `fontFamily`, `titleFontFamily`, `chartSpace`, `compactCards` | See `scripts/project_config.py` | See [Header, Font Sizes and Visual Sizes](#header-font-sizes-and-visual-sizes) |
 | `yoyMode` | `"standard"` | `standard` or `maxdate` |
@@ -186,6 +187,13 @@ python harness\scripts\sync_layout.py "source\<report>.Report" --apply  # write 
 | `--snap <px>` | Align edges up to this far apart (default 4) |
 
 Pages narrower than 800 px and hidden pages get no header. A page is also left without one when a chart or card is in the way.
+
+`pair_columns.py` handles tables and matrices (rule L7). A percentage calculated only from the measure right before it, such as its share of the total or its change, becomes narrow and left-aligned next to that measure. It reads `output/semantic_model.json`, so run `extract_model.py` first.
+
+```powershell
+python harness\scripts\pair_columns.py "source\<report>.Report"          # list the columns
+python harness\scripts\pair_columns.py "source\<report>.Report" --apply  # write them
+```
 
 ```json
 "header": {
