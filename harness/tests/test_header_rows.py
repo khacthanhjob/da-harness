@@ -72,10 +72,30 @@ class HeaderRowsTest(unittest.TestCase):
             self.assertEqual((title.position["y"], title.position["height"]), (17, 47))
             self.assertEqual(self.xs(button, drop, date), [24, 556, 1626])
             self.assertEqual({i.position["y"] for i in (button, drop, date)}, {76})
-            self.assertEqual((chart.position["y"], line.position["y"]), (180, 154))
+            self.assertEqual((chart.position["y"], line.position["y"]), (212, 186))
             self.assertEqual(len(self.items), 8)
         self.assertEqual(self.page["height"], 1000)
         self.assertEqual([i.position["tabOrder"] for i in (logo, title, navigation, button, drop, date)], [0, 1, 2, 3, 4, 5])
+
+    def test_sets_of_buttons(self):
+        first = self.add("a", "advancedSlicerVisual", 24, 168, field="A.Kind")
+        second = self.add("b", "advancedSlicerVisual", 208, 504, field="A.y")
+        second.data["visual"]["visualContainerObjects"] = {"title": objects("title", show="false", text="'Nhóm'")["title"]}
+        drop = self.add("s", "slicer", 728, 168)
+        self.build()
+        self.assertEqual(self.xs(first, second, drop), [24, 224, 760])
+        self.assertEqual([i.position["height"] for i in (first, second, drop)], [104, 104, 72])
+        titles = [i.data["visual"]["visualContainerObjects"]["title"][0]["properties"] for i in (first, second)]
+        self.assertEqual([t["text"]["expr"]["Literal"]["Value"] for t in titles], ["'Kind'", "'Nhóm'"])
+        self.assertEqual([t["show"]["expr"]["Literal"]["Value"] for t in titles], ["true", "true"])
+
+    def test_check_sets_of_buttons(self):
+        def codes(title, x):
+            sets = [Visual("advancedSlicerVisual", left, 0, 168, 84, title, filter_kind="button") for left in (24, x)]
+            return [code for _, code, _ in check_page(Page("P", 1920, 900, [*sets, Visual("cardVisual", 0, 116, 100, 50, None)]))]
+        self.assertEqual(codes("Nhóm", 224), [])
+        self.assertEqual(codes("Nhóm", 208), ["L11"])
+        self.assertEqual(codes(None, 224), ["L11"])
 
     def test_empty_page_and_single_page(self):
         self.assertEqual(self.build(), ("", []))

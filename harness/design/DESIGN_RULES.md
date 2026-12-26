@@ -64,6 +64,10 @@ Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung
 - **L10.** Đầu trang có **hai hàng**. Hàng một: logo, tên trang, thanh chọn trang ở góc phải. Hàng hai: bộ lọc. Không đặt bộ lọc lên hàng một. Báo cáo chỉ có một trang thì bỏ thanh chọn trang.
   - Logo, tên trang và thanh chọn trang nằm **giữa cùng một đường ngang**; logo thẳng lề trái với card đầu tiên. Canh theo **hình và chữ nhìn thấy**, không theo khung: ảnh logo thường có viền trống, bù bằng `header.logoOffset`.
   - Sau khi dựng hoặc sửa đầu trang, chụp lại trang (`desktop_bridge.py screenshot`) và nhìn tận mắt logo, chữ, bộ lọc; script chỉ kiểm tra được vị trí khung.
+- **L11.** Có nhiều nhóm nút thì phải nhìn ra ngay nút nào thuộc nhóm nào:
+  - mỗi nhóm có **nhãn ở trên**, cùng kiểu chữ với nhãn của dropdown, nói rõ nhóm lọc theo gì;
+  - trong một nhóm các nút sát nhau 8 px, **hai nhóm cách nhau 32 px**;
+  - mọi nhóm dùng chung một kiểu nút. Không phân biệt bằng màu nền, vì màu dùng để chỉ nút đang chọn.
 - Lề trang 24 px. Trang cao hơn màn hình thì đặt **View > Page view > Fit to width** để cuộn dọc mà chữ không bị thu nhỏ.
 - Các KPI cùng hàng có cùng kích thước. Bộ lọc nằm cùng một chỗ trên mọi trang.
 - Mỗi trang trả lời một câu hỏi chính; chart quan trọng nhất lớn nhất và nằm phía trên bên trái.
