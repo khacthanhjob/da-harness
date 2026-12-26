@@ -61,9 +61,15 @@ DEFAULTS: Dict[str, Any] = {
     # Page header in two rows, in px. See header_rows.py.
     "header": {
         # Side margin, top of the first row, its height, the space to the filters below it and their height.
-        "x": 24, "y": 12, "height": 52, "rowGap": 12, "filterHeight": 72,
+        "x": 24, "y": 12, "height": 52, "rowGap": 12, "filterHeight": 64,
         # Sets of buttons are taller: their name stands above them.
-        "buttonHeight": 104,
+        "buttonHeight": 92,
+        # null = a click filters by the clicked button. A text such as "All" adds a button with that text in front of every
+        # set: all buttons look selected while nothing is filtered, and a click then takes the clicked button out.
+        "selectAllButton": None,
+        # Empty space that Power BI keeps left and right of the box of a dropdown and of the two boxes of a date range.
+        # Filters are placed by their boxes, so that these line up with the cards below and with one another.
+        "filterInset": {"dropdown": [6, 6], "date": [8, 16]},
         # Width of one page in the page navigation.
         "navigationTabWidth": 140,
         # {"path", "width", "height"}; null = the logo another page has, if any.
@@ -85,6 +91,9 @@ DEFAULTS: Dict[str, Any] = {
     },
     # Empty space inside charts and tables, in px; barGap is the gap between bars in %. null = leave as it is.
     "chartSpace": {"top": 8, "side": 12, "bottom": 8, "titleGap": 4, "plotGap": 6, "barGap": 25},
+    # Rounded corners in px: panels are charts, tables and cards; controls are buttons and page navigation; inputs are
+    # dropdowns. "theme" = as the theme rounds its charts; "auto" = less than the panels, by size. null = leave as it is.
+    "cornerRadius": {"panel": "theme", "control": "auto", "input": "auto"},
     # Subtitles under chart titles: the title alone must say what the chart shows.
     "chartSubtitles": False,
     # Same small margins and gaps in every card.

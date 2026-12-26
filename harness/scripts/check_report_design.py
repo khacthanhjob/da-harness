@@ -16,12 +16,13 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from header_rows import KINDS, date_table, filter_kind, rows_of  # noqa: E402
+from fit_tables import measure_table  # noqa: E402
+from header_rows import KINDS, SELECT_ALL, date_table, filter_inset, filter_kind, rows_of, shows_all  # noqa: E402
 from header_gap import header_and_body  # noqa: E402
 from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
 from project_config import DEFAULTS  # noqa: E402
-from report_fonts import Text, load_themes, visual_texts  # noqa: E402
-from sync_layout import FILTER_TYPES, MIN_PAGE_WIDTH, TITLE_ROLES  # noqa: E402
+from report_fonts import Text, literal_value, load_themes, panel_radius, theme_value, visual_texts  # noqa: E402
+from sync_layout import FILTER_TYPES, MIN_PAGE_WIDTH, TABLES, TITLE_ROLES, corner_parts, corner_radius  # noqa: E402
 
 ERROR, WARN = "LỖI", "NHẮC"
 MISALIGN_PX = 4
@@ -58,6 +59,10 @@ class Visual:
     filter_field: str = ""
     fields: List[str] = field(default_factory=list)
     filter_kind: str = ""  # one of header_rows.KINDS
+    # {(where, object, property): value} of the corners, from the visual itself or else the theme
+    corners: Dict[Tuple[str, str, str], Any] = field(default_factory=dict)
+    filter_objects: Dict[str, Any] = field(default_factory=dict)  # `objects` of a filter
+    table_problem: str = ""  # fit_tables.Fit.problem
 
     @property
     def is_chart(self) -> bool:
@@ -74,6 +79,7 @@ class Page:
     width: float
     height: float
     visuals: List[Visual] = field(default_factory=list)
+    theme_radius: Any = None
 
 
 def read_title(containers: Dict[str, Any]) -> Tuple[Optional[str], bool]:
@@ -98,6 +104,25 @@ def filter_field(visual_type: str, projections: List[Dict[str, Any]]) -> str:
     return projections[0].get("queryRef", "") if visual_type in FILTER_TYPES and projections else ""
 
 
+def read_corners(
+    kind: str, objects: Dict[str, Any], containers: Dict[str, Any], themes: List[Dict[str, Any]]
+) -> Dict[Tuple[str, str, str], Any]:
+    found = {}
+    for where, name, prop, _, _ in corner_parts(kind, corner_radius(ProjectConfig())):
+        items = (objects if where == "objects" else containers).get(name, [])
+        own = [literal_value(i["properties"][prop]) for i in items
+               if prop in i.get("properties", {}) and i.get("selector") in (None, {"id": "default"})]
+        found[where, name, prop] = own[-1] if own else theme_value(themes, kind, name, prop)
+    return found
+
+
+def wrong_corners(visual: Visual, radius: Dict[str, Optional[float]]) -> bool:
+    shape = visual.corners.get(("objects", "shape", "tileShape"))
+    return any((visual.corners[where, name, prop] or False) != (value or False)
+               for where, name, prop, value, _ in corner_parts(visual.type, radius, shape)
+               if (where, name, prop) in visual.corners)
+
+
 def load_pbix(path: Path) -> Tuple[str, List[Page]]:
     with zipfile.ZipFile(path) as archive:
         if "Report/Layout" not in archive.namelist():
@@ -109,7 +134,7 @@ def load_pbix(path: Path) -> Tuple[str, List[Page]]:
     for section in layout["sections"]:
         if json.loads(section.get("config", "{}")).get("visibility") == 1:
             continue
-        page = Page(section["displayName"], section["width"], section["height"])
+        page = Page(section["displayName"], section["width"], section["height"], theme_radius=panel_radius(themes))
         for container in section["visualContainers"]:
             config = json.loads(container["config"])
             visual = config.get("singleVisual")
@@ -126,6 +151,8 @@ def load_pbix(path: Path) -> Tuple[str, List[Page]]:
                 filter_field(visual["visualType"], [p for role in visual.get("projections", {}).values() for p in role]),
                 [p.get("queryRef", "") for role in visual.get("projections", {}).values() for p in role],
                 filter_kind(visual["visualType"], visual.get("objects", {}), "") if visual["visualType"] in FILTER_TYPES else "",
+                read_corners(visual["visualType"], visual.get("objects", {}), visual.get("vcObjects", {}), themes),
+                visual.get("objects", {}) if visual["visualType"] in FILTER_TYPES else {},
             ))
         pages.append(page)
     return theme.get("customTheme", {}).get("name", ""), pages
@@ -146,7 +173,7 @@ def load_pbir(folder: Path) -> Tuple[str, List[Page]]:
         data = read(page_file)
         if data.get("visibility") == "HiddenInViewMode":
             continue
-        page = Page(data["displayName"], data["width"], data["height"])
+        page = Page(data["displayName"], data["width"], data["height"], theme_radius=panel_radius(themes))
         for visual_file in sorted(page_file.parent.glob("visuals/*/visual.json")):
             container = read(visual_file)
             visual = container.get("visual")
@@ -166,6 +193,10 @@ def load_pbir(folder: Path) -> Tuple[str, List[Page]]:
                 [p.get("queryRef", "") for state in visual.get("query", {}).get("queryState", {}).values()
                  for p in state.get("projections", [])],
                 filter_kind(visual["visualType"], visual.get("objects", {}), "") if visual["visualType"] in FILTER_TYPES else "",
+                read_corners(
+                    visual["visualType"], visual.get("objects", {}), visual.get("visualContainerObjects", {}), themes),
+                visual.get("objects", {}) if visual["visualType"] in FILTER_TYPES else {},
+                measure_table(visual, pos["width"]).problem if visual["visualType"] in TABLES else "",
             ))
         pages.append(page)
     return theme.get("customTheme", {}).get("name", ""), pages
@@ -233,6 +264,19 @@ def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple
     if subtitles and not config["chartSubtitles"]:
         found.append((ERROR, "T5", f"{subtitles} chart đang bật tên phụ (sub title)"))
 
+    radius = corner_radius(config, page.theme_radius)
+    corners = sum(1 for v in page.visuals if not v.hidden and wrong_corners(v, radius)
+                  and not (len(v.fields) == 1 and v.fields[0] in config.update_measures()))
+    if corners:
+        found.append((ERROR, "L12", f"{corners} đối tượng có góc bo khác quy tắc"))
+
+    for v in charts:
+        if v.table_problem == "open":
+            found.append((WARN, "L14", f"{v.label}: có trường trải theo cột nên sẽ cuộn ngang khi dữ liệu nhiều; "
+                                       "nên chuyển trường đó sang hàng"))
+        elif v.table_problem:
+            found.append((ERROR, "L14", f"{v.label}: các cột rộng hơn khung nên phải cuộn ngang"))
+
     placed_charts = [v for v in placed if v.is_chart]
     for a, b in combinations(placed_charts, 2):
         if overlaps(a, b):
@@ -254,7 +298,8 @@ def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple
 def check_filter_order(page: Page, filters: List[Visual], config: ProjectConfig) -> List[Tuple[str, str, str]]:
     """Buttons, then dropdowns, then date filters up to the right margin."""
     dates = date_table(config).casefold()
-    right = page.width - {**DEFAULTS["header"], **config["header"]}["x"]
+    header = {**DEFAULTS["header"], **config["header"]}
+    right, insets = page.width - header["x"], {**DEFAULTS["header"]["filterInset"], **header["filterInset"]}
     for row in rows_of(filters, lambda v: v.y, lambda v: v.height):
         row.sort(key=lambda v: v.x)
         kinds = ["date" if dates and v.filter_field.partition(".")[0].casefold() == dates else v.filter_kind for v in row]
@@ -265,7 +310,18 @@ def check_filter_order(page: Page, filters: List[Visual], config: ProjectConfig)
             return [(ERROR, "L11", "nhóm nút chưa có nhãn ở trên")]
         if any(b.x - a.x - a.width < 2 * config["visualGap"] - TOLERANCE_PX for a, b in zip(sets, sets[1:])):
             return [(ERROR, "L11", f"hai nhóm nút quá sát nhau, cần ít nhất {2 * config['visualGap']:g} px")]
-        if kinds[-1] == "date" and abs(row[-1].x + row[-1].width - right) > MISALIGN_PX:
+        if header["selectAllButton"] and not all(shows_all(v.filter_objects) for v in sets):
+            return [(ERROR, "L15", "nhóm nút chưa hiện là chọn hết khi không lọc")]
+        if not header["selectAllButton"] and any(
+                entry.get("selector") == SELECT_ALL for v in sets for entry in v.filter_objects.get("value", [])):
+            return [(ERROR, "L15", "nhóm nút phải bấm hai lần mới lọc được một nút; chạy lại header_rows.py")]
+        if max(v.y for v in row) - min(v.y for v in row) > TOLERANCE_PX:
+            return [(ERROR, "L13", "các bộ lọc trong một hàng không thẳng mép trên")]
+        if any(v.type == "slicer" and v.title and v.title_shown for v in row):
+            return [(ERROR, "L13", "nhãn bộ lọc dùng tiêu đề của visual nên lệch với ô và thừa khoảng trống; dùng nhãn của slicer")]
+        last = row[-1]
+        edge = last.x + last.width - filter_inset(last.type, last.filter_objects, insets)[1]
+        if kinds[-1] == "date" and abs(edge - right) > MISALIGN_PX:
             return [(ERROR, "L9", "bộ lọc ngày chưa nằm sát góc phải của trang")]
     return []
 

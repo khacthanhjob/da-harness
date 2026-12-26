@@ -3,7 +3,9 @@
   Row 1: logo | page title                                  page navigation
   Row 2: button filters, dropdown filters                      date filters
 
-Every set of buttons shows its name above it and stands apart from the next set (rule L11).
+Every set of buttons shows its name above it and stands apart from the next set (rule L11). Labels and boxes of all
+filters line up, without the empty space Power BI leaves around them (rule L13). A click on a button filters by
+that button (rule L15).
 
 Existing parts are moved and kept, with their selections. A missing title is created; a missing logo or page navigation
 is copied from another page (navigation only when the report has several pages). Everything below moves by the same
@@ -25,11 +27,15 @@ from typing import Any, Collection, Dict, List, Optional, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from desktop_bridge import apply_changes  # noqa: E402
 from project_config import DEFAULTS, ConfigError, ProjectConfig, load_config  # noqa: E402
+from report_fonts import literal_value  # noqa: E402
 from sync_layout import (  # noqa: E402
     BACKGROUND_TYPES, FILTER_TYPES, MIN_PAGE_WIDTH, NAVIGATION_TYPES, Item, bare, describe, field_of, literal,
     logo_visual, new_item, register_image, set_property,
 )
 
+# Space between the name of a set of buttons and the buttons: they start at the same height as the box of a dropdown.
+LABEL_GAP = 7
+SELECT_ALL = {"id": "series:selectall"}  # the "select all" button of a set
 KINDS = ["button", "dropdown", "date"]  # left to right
 Template = Tuple[Dict[str, Any], float, float]  # visual, width, height
 
@@ -70,7 +76,19 @@ def rows_of(items: List[Any], top: Any, height: Any) -> List[List[Any]]:
     return rows
 
 
-def filter_places(filters: List[Item], left: float, right: float, gap: float, dates: str) -> Optional[List[Tuple[Item, float]]]:
+def filter_inset(visual_type: str, objects: Dict[str, Any], insets: Dict[str, List[float]]) -> Tuple[float, float]:
+    """Empty space left and right of the box a reader sees."""
+    mode = next((e["properties"]["mode"]["expr"]["Literal"]["Value"] for e in objects.get("data", [])
+                 if "expr" in e.get("properties", {}).get("mode", {})), "")
+    if visual_type != "slicer" or mode not in {"'Dropdown'", "'Between'"}:
+        return 0, 0
+    left, right = insets["dropdown" if mode == "'Dropdown'" else "date"]
+    return left, right
+
+
+def filter_places(
+    filters: List[Item], left: float, right: float, gap: float, dates: str, insets: Dict[str, List[float]],
+) -> Optional[List[Tuple[Item, float]]]:
     """(filter, x) in reading order, keeping the order inside each kind; None when they do not fit.
 
     Each set of buttons is a group of its own: buttons of two sets would look like one set otherwise.
@@ -80,8 +98,13 @@ def filter_places(filters: List[Item], left: float, right: float, gap: float, da
         kind = filter_kind(item.type, item.data["visual"].get("objects", {}), next(iter(item.fields), ""), dates)
         groups[kind].append(item)
 
+    inset = {id(i): filter_inset(i.type, i.data["visual"].get("objects", {}), insets) for i in filters}
+
+    def width(item: Item) -> float:
+        return item.position["width"] - sum(inset[id(item)])
+
     def size(group: List[Item]) -> float:
-        return sum(i.position["width"] for i in group) + gap * (len(group) - 1)
+        return sum(map(width, group)) + gap * (len(group) - 1)
 
     sets = [("button", [item]) for item in groups["button"]]
     used = [(kind, group) for kind, group in sets + [(kind, groups[kind]) for kind in KINDS[1:]] if group]
@@ -95,8 +118,8 @@ def filter_places(filters: List[Item], left: float, right: float, gap: float, da
         if kind == "date":
             x = right - size(group)
         for item in group:
-            places.append((item, round(x, 2)))
-            x += item.position["width"] + gap
+            places.append((item, round(x - inset[id(item)][0], 2)))
+            x += width(item) + gap
         x += between - gap
     return places
 
@@ -117,6 +140,91 @@ def label_buttons(item: Item, size: Optional[float], family: Optional[str]) -> N
     for name, value in (("show", True), ("bold", True), ("fontSize", size), ("fontFamily", family)):
         if value:
             set_property(containers, "title", name, value)
+    set_property(containers, "spacing", "customizeSpacing", True)
+    set_property(containers, "spacing", "spaceAbovePlotArea", LABEL_GAP)
+
+
+def button_setting(objects: Dict[str, Any], name: str, prop: str) -> Any:
+    values = [literal_value(entry["properties"][prop]) for entry in objects.get(name, [])
+              if prop in entry.get("properties", {}) and not entry.get("selector")]
+    return values[-1] if values else None
+
+
+def shows_all(objects: Dict[str, Any]) -> bool:
+    """Whether a set of buttons looks selected as a whole while it filters nothing (rule L15)."""
+    if button_setting(objects, "selection", "strictSingleSelect") is True:  # one button is always on
+        return True
+    filtered = any("filter" in entry.get("properties", {}) for entry in objects.get("general", []))
+    return (button_setting(objects, "selection", "selectAllCheckboxEnabled") is True
+            and (filtered or button_setting(objects, "data", "isInvertedSelectionMode") is True))
+
+
+def resize_buttons(item: Item, change: int) -> None:
+    """Make room for `change` more buttons of the same size, in a set with one row."""
+    objects = item.data["visual"]["objects"]
+    count, rows, space = (button_setting(objects, "layout", name) for name in ("columnCount", "rowCount", "cellPadding"))
+    if rows != 1 or not isinstance(count, (int, float)) or count < 1 or count + change < 1:
+        return
+    space = space if isinstance(space, (int, float)) else 8
+    item.position["width"] = round((item.position["width"] + space) * (count + change) / count - space)
+    base = next(entry for entry in objects["layout"] if not entry.get("selector"))["properties"]
+    for name in ("columnCount", "maxTiles"):
+        base[name] = {"expr": {"Literal": {"Value": f"{int(count) + change}L"}}}
+
+
+def show_all_buttons(item: Item, text: str) -> None:
+    """Show every button as selected while nothing is filtered, and add the "select all" button, called `text`.
+
+    In that state a click takes the clicked button out. "Select all" switches all buttons off and on, so that a reader
+    can also go to a single one. A saved selection stays.
+    """
+    objects = item.data["visual"].setdefault("objects", {})
+    if button_setting(objects, "selection", "strictSingleSelect") is True:
+        return
+    entries = objects.setdefault("value", [])
+    if not any(entry.get("selector") == SELECT_ALL and "text" in entry["properties"] for entry in entries):
+        # Power BI's own text, "Deselect all", does not fit on a small button.
+        entries.append({"properties": {"text": literal(text)}, "selector": dict(SELECT_ALL)})
+    if button_setting(objects, "selection", "selectAllCheckboxEnabled") is not True:
+        set_property(objects, "selection", "selectAllCheckboxEnabled", True)
+        resize_buttons(item, 1)
+    if not any("filter" in entry.get("properties", {}) for entry in objects.get("general", [])):
+        set_property(objects, "data", "isInvertedSelectionMode", True)
+
+
+def one_click_buttons(item: Item) -> None:
+    """Undo `show_all_buttons`: a click filters by the clicked button. Other sets of buttons stay as they are."""
+    objects = item.data["visual"].get("objects", {})
+    if not any(entry.get("selector") == SELECT_ALL for entry in objects.get("value", [])):
+        return
+    if button_setting(objects, "selection", "selectAllCheckboxEnabled") is True:
+        resize_buttons(item, -1)
+    objects["value"] = [entry for entry in objects["value"] if entry.get("selector") != SELECT_ALL]
+    for name, prop in (("selection", "selectAllCheckboxEnabled"), ("data", "isInvertedSelectionMode")):
+        for entry in objects.get(name, []):
+            entry.get("properties", {}).pop(prop, None)
+        objects[name] = [entry for entry in objects.get(name, []) if entry.get("properties")]
+    for name in ("value", "selection", "data"):
+        if not objects[name]:
+            del objects[name]
+
+
+def label_slicer(item: Item, size: Optional[float], family: Optional[str]) -> None:
+    """Show the name in the slicer's own header: it lines up with the box, the title of the visual does not."""
+    visual = item.data["visual"]
+    containers, objects = visual.setdefault("visualContainerObjects", {}), visual.setdefault("objects", {})
+    title: Dict[str, Any] = {}
+    for entry in containers.get("title", []):
+        title.update(entry.get("properties", {}))
+    if title.get("show") == literal(True) and "text" in title:
+        for entry in objects.setdefault("header", [{"properties": {}}]):
+            entry.setdefault("properties", {})["text"] = copy.deepcopy(title["text"])
+    set_property(containers, "title", "show", False)
+    # Without `responsive` off, a low date filter shrinks its text and then turns into an icon.
+    set_property(objects, "general", "responsive", False)
+    for name, value in (("show", True), ("bold", True), ("textSize", size), ("fontFamily", family)):
+        if value:
+            set_property(objects, "header", name, value)
 
 
 # --- Header ----------------------------------------------------------------
@@ -221,8 +329,18 @@ def build_header(
             set_property(item.data["visual"].setdefault("objects", {}), "header", "text", entry["label"])
         if item not in filters:
             filters.append(item)
-    places = filter_places(filters, margin, right, gap, date_table(config))
+    before = [(item, copy.deepcopy(item.data)) for item in filters]
+    for item in filters:
+        if item.type == "advancedSlicerVisual":
+            if header["selectAllButton"]:
+                show_all_buttons(item, header["selectAllButton"])
+            else:
+                one_click_buttons(item)
+    places = filter_places(filters, margin, right, gap, date_table(config),
+                           {**DEFAULTS["header"]["filterInset"], **header["filterInset"]})
     if places is None:
+        for item, data in before:
+            item.data = data
         return [], "hàng bộ lọc không đủ chỗ; hãy bớt hoặc thu hẹp bộ lọc", missing
 
     order: List[Item] = []
@@ -256,8 +374,9 @@ def build_header(
         sizes = {**DEFAULTS["fontSizes"], **config["fontSizes"]}
         for item, x in places:
             buttons = item.type == "advancedSlicerVisual"
-            if buttons:
-                label_buttons(item, sizes["filterLabel"], config["titleFontFamily"] or config["fontFamily"])
+            label = {"advancedSlicerVisual": label_buttons, "slicer": label_slicer}.get(item.type)
+            if label:
+                label(item, sizes["filterLabel"], config["titleFontFamily"] or config["fontFamily"])
             item.place(x, bottom + header["rowGap"], item.position["width"],
                        header["buttonHeight" if buttons else "filterHeight"])
             order.append(item)

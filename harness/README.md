@@ -176,7 +176,7 @@ Settings in `harness.json`: `cardPeriods` (periods on the card), `cardColors` (`
 
 ## Header, Font Sizes and Visual Sizes
 
-`sync_layout.py` gives every page of a `.pbip` report (PBIR format) one font size per kind of text, little empty space inside charts, tables and cards, and equal sizes for visuals whose edges almost line up. Keep a copy or a commit first. If the report is open in Power BI Desktop, save it before running with `--apply`; the changes then appear there right away.
+`sync_layout.py` gives every page of a `.pbip` report (PBIR format) one font size per kind of text, little empty space inside charts, tables and cards, the same rounded corners (rule L12), and equal sizes for visuals whose edges almost line up. Keep a copy or a commit first. If the report is open in Power BI Desktop, save it before running with `--apply`; the changes then appear there right away.
 
 ```powershell
 python harness\scripts\sync_layout.py "source\<report>.Report"          # list the changes
@@ -188,7 +188,7 @@ python harness\scripts\sync_layout.py "source\<report>.Report" --apply  # write 
 | `--page "<page>"` | Only this page |
 | `--snap <px>` | Align edges up to this far apart (default 4) |
 
-`header_rows.py` gives every page the same header in two rows (rules L9 to L11): logo, page title and page navigation (right corner) in the first; button filters, dropdowns and date filters (right corner) in the second. Every set of buttons shows its name above it (the title of the visual, or else its column name) and stands apart from the next set. Missing titles are created; a missing logo or page navigation is copied from another page. All content moves down together and the page grows by the same distance. Set `dateColumn` so that every filter on the date table counts as a date filter. If the logo picture has empty margins, move it with `header.logoOffset` (`{"x": -4, "y": -1}`), then check a screenshot.
+`header_rows.py` gives every page the same header in two rows (rules L9 to L11, L13 and L15): logo, page title and page navigation (right corner) in the first; button filters, dropdowns and date filters (right corner) in the second. Every set of buttons shows its name above it (the title of the visual, or else its column name) and stands apart from the next set. Labels and boxes of all filters line up, and the empty space Power BI leaves around them is taken away (`header.filterInset`, in px). A click on a button filters by that button. With `header.selectAllButton` set to a text such as `"All"`, all buttons look selected while nothing is filtered: a click then takes that button out, and the extra button with that text switches all of them off and on. Missing titles are created; a missing logo or page navigation is copied from another page. All content moves down together and the page grows by the same distance. Set `dateColumn` so that every filter on the date table counts as a date filter. If the logo picture has empty margins, move it with `header.logoOffset` (`{"x": -4, "y": -1}`), then check a screenshot.
 
 ```powershell
 python harness\scripts\header_rows.py "source\<report>.Report"          # preview
@@ -222,6 +222,13 @@ python harness\scripts\header_gap.py "source\<report>.Report"          # preview
 python harness\scripts\header_gap.py "source\<report>.Report" --apply
 ```
 
+`fit_tables.py` keeps tables and matrices free of a horizontal scroll bar (rule L14). If the columns need more room than the frame has, it sets widths that add up to the frame and lets the headers wrap; tables that fit stay as they are. Widths are estimated, so check a screenshot. A matrix with a field across its columns is only reported.
+
+```powershell
+python harness\scripts\fit_tables.py "source\<report>.Report"          # preview
+python harness\scripts\fit_tables.py "source\<report>.Report" --apply
+```
+
 `pair_columns.py` handles tables and matrices (rule L7). A percentage calculated only from the measure right before it, such as its share of the total or its change, becomes narrow and left-aligned next to that measure, and shares its background color scale. It reads `output/semantic_model.json`, so run `extract_model.py` first.
 
 ```powershell
@@ -231,7 +238,7 @@ python harness\scripts\pair_columns.py "source\<report>.Report" --apply  # write
 
 ```json
 "header": {
-  "x": 24, "y": 12, "height": 52, "filterHeight": 72, "buttonHeight": 104, "navigationTabWidth": 140,
+  "x": 24, "y": 12, "height": 52, "filterHeight": 64, "buttonHeight": 92, "navigationTabWidth": 140,
   "logo": {"path": "assets/logo.png", "width": 126, "height": 49},
   "updateMeasures": ["<Table>.<Measure>"],
   "filters": [{"field": "<Table>.<Column>", "label": "<label>"}]
@@ -242,7 +249,7 @@ python harness\scripts\pair_columns.py "source\<report>.Report" --apply  # write
 "fontFamily": "<font for numbers and everything else>"
 ```
 
-Subtitles of charts are turned off; `"chartSubtitles": true` keeps them. `null` in `fontSizes` or `chartSpace` leaves that property alone; `"compactCards": false` leaves cards alone.
+Subtitles of charts are turned off; `"chartSubtitles": true` keeps them. Corners follow the theme: `cornerRadius` has `panel` (charts, tables, cards; default `"theme"`), `control` (buttons, page navigation) and `input` (dropdowns); the last two default to `"auto"`, 60% and 40% of the panel. Give a number to set px yourself. `null` in `fontSizes`, `chartSpace` or `cornerRadius` leaves that property alone; `"compactCards": false` leaves cards alone.
 
 Leave `logo` out when a page already has one, or when the page background contains it. All settings and defaults are in `scripts/project_config.py`.
 

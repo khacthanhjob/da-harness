@@ -2,12 +2,13 @@
 
 Fonts follow `fontSizes`. Edges that are almost aligned are snapped together, so neighbouring charts get equal sizes.
 Empty space inside charts, tables and cards is reduced to `chartSpace` and `compactCards`, which leaves more room for
-the data. Subtitles of charts are turned off (`chartSubtitles`). The page header is placed by header_rows.py.
+the data. Subtitles of charts are turned off (`chartSubtitles`). All corners get the radius of
+`cornerRadius`. The page header is placed by header_rows.py.
 
 Usage: python harness/scripts/sync_layout.py <Name.Report> [--apply] [--page <page>] [--snap <px>]
 Without --apply it only lists the changes. If the report is open in Power BI Desktop, the changes show up there
 (setting `autoReload`), unless Desktop has unsaved work.
-Settings in harness.json: fontSizes, fontFamily, titleFontFamily, chartSpace, chartSubtitles, compactCards.
+Settings in harness.json: fontSizes, fontFamily, titleFontFamily, chartSpace, chartSubtitles, compactCards, cornerRadius.
 """
 from __future__ import annotations
 
@@ -42,6 +43,9 @@ AXIS_CHARTS = {
 # The axis on the right has its own font settings, kept in a different place by each kind of chart.
 COMBO_CHARTS = {t for t in AXIS_CHARTS if t.endswith("ComboChart")}
 RIGHT_AXIS_CHARTS = {"lineChart", "areaChart", "stackedAreaChart"}
+DEFAULT_RADIUS = 10  # for a theme that does not say
+RADIUS_SHARES = {"control": 0.6, "input": 0.4}
+PLAIN_CARDS = {"card", "multiRowCard", "kpi"}
 SHARE_CHARTS = {"pieChart", "donutChart", "funnel"}
 TABLES = {"tableEx", "pivotTable"}
 BAR_CHARTS = {t for t in AXIS_CHARTS if "bar" in t.lower() or "column" in t.lower()}
@@ -148,6 +152,57 @@ def sync_space(visual: Dict[str, Any], space: Dict[str, Optional[float]], compac
             set_property(containers, name, prop, value)
     if kind in BAR_CHARTS and space["barGap"] is not None:
         set_property(visual.setdefault("objects", {}), "categoryAxis", "innerPadding", space["barGap"])
+
+
+def corner_radius(config: ProjectConfig, theme_radius: Any = None) -> Dict[str, Optional[float]]:
+    """`cornerRadius` in px. Small objects get less, or they would look rounder than the large ones."""
+    radius = {**DEFAULTS["cornerRadius"], **config["cornerRadius"]}
+    from_theme = theme_radius if isinstance(theme_radius, (int, float)) else DEFAULT_RADIUS
+    if radius["panel"] == "theme":
+        radius["panel"] = from_theme
+    base = from_theme if radius["panel"] is None else radius["panel"]
+    for kind, share in RADIUS_SHARES.items():
+        if radius[kind] == "auto":
+            radius[kind] = int(base * share + 0.5)
+    return radius
+
+
+def corner_parts(
+    visual_type: str, radius: Dict[str, Optional[float]], shape: Any = None,
+) -> List[Tuple[str, str, str, Any, bool]]:
+    """(where, object, property, value, selector "default") that give a visual the right corners.
+
+    `shape` is the shape a button has now: one that is no rectangle was chosen on purpose and stays.
+    """
+    panel, control = radius["panel"], radius["control"]
+    if has_chart_title(visual_type) or visual_type in PLAIN_CARDS:
+        parts = [("visualContainerObjects", "border", "radius", panel, False)]
+    elif visual_type in {"cardVisual", "advancedSlicerVisual"}:
+        # In px: "rectangleRounded" counts in % of the size, so that a taller card would get rounder corners.
+        parts = [
+            ("objects", "shapeCustomRectangle", "rectangleRoundedCurve",
+             panel if visual_type == "cardVisual" else control, True),
+            ("objects", "shapeCustomRectangle", "tileShape", "rectangleRoundedByPixel", True),
+            ("objects", "shapeCustomRectangle", "rectangleRoundedCurveCustomStyle", False, True),
+        ]
+    elif visual_type in NAVIGATION_TYPES | {"actionButton"}:
+        if shape and not str(shape).startswith("rectangle"):
+            return []
+        parts = [("objects", "shape", "rectangleRoundedCurve", control, True),
+                 ("objects", "shape", "tileShape", "rectangleRoundedByPixel", True)]
+    elif visual_type == "slicer":
+        parts = [("objects", "dropdown", "borderRadius", radius["input"], False)]
+    else:
+        return []
+    return parts if parts[0][3] is not None else []
+
+
+def sync_corners(visual: Dict[str, Any], radius: Dict[str, Optional[float]]) -> None:
+    shapes = [i["properties"]["tileShape"] for i in visual.get("objects", {}).get("shape", [])
+              if "tileShape" in i.get("properties", {})]
+    shape = shapes[0]["expr"]["Literal"]["Value"].strip("'") if shapes else None
+    for where, name, prop, value, by_default_id in corner_parts(visual["visualType"], radius, shape):
+        set_property(visual.setdefault(where, {}), name, prop, value, by_default_id)
 
 
 def sync_fonts(
@@ -297,11 +352,12 @@ def register_image(report: Path, image: Path, apply: bool) -> str:
 
 
 def sync_page(
-    page_dir: Path, page: Dict[str, Any], config: ProjectConfig, snap: float,
+    page_dir: Path, page: Dict[str, Any], config: ProjectConfig, snap: float, theme_radius: Any = None,
 ) -> Tuple[List[Item], List[str]]:
     """All visuals of a page after syncing, and notes for the user."""
     sizes = {**DEFAULTS["fontSizes"], **config["fontSizes"]}
     space = {**DEFAULTS["chartSpace"], **config["chartSpace"]}
+    radius = corner_radius(config, theme_radius)
     margin = {**DEFAULTS["header"], **config["header"]}["x"]
     items = [Item(path) for path in sorted(page_dir.glob("visuals/*/visual.json"))]
     notes: List[str] = []
@@ -310,6 +366,7 @@ def sync_page(
         if "visual" in item.data and item not in update_lines:
             sync_fonts(item.data["visual"], sizes, config["fontFamily"], config["titleFontFamily"])
             sync_space(item.data["visual"], space, config["compactCards"])
+            sync_corners(item.data["visual"], radius)
             if not config["chartSubtitles"] and has_chart_title(item.type):
                 # Set it even when nothing is there: some themes turn the subtitle on by default.
                 set_property(item.data["visual"].setdefault("visualContainerObjects", {}), "subTitle", "show", False)
@@ -353,8 +410,11 @@ def main() -> int:
         if not pages:
             raise ValueError("không tìm thấy trang nào; cần thư mục .Report định dạng PBIR và đúng tên trang")
         total = 0
+        from report_fonts import panel_radius, report_themes  # that module needs this one
+
+        theme_radius = panel_radius(report_themes(args.report))
         for page_dir, page in pages:
-            items, notes = sync_page(page_dir, page, config, args.snap)
+            items, notes = sync_page(page_dir, page, config, args.snap, theme_radius)
             changed = [item for item in items if item.data != item.original]
             total += len(changed)
             print(f"\n[{page['displayName']}] {len(changed)} visual thay đổi")

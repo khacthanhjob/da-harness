@@ -68,6 +68,32 @@ Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung
   - mỗi nhóm có **nhãn ở trên**, cùng kiểu chữ với nhãn của dropdown, nói rõ nhóm lọc theo gì;
   - trong một nhóm các nút sát nhau 8 px, **hai nhóm cách nhau 32 px**;
   - mọi nhóm dùng chung một kiểu nút. Không phân biệt bằng màu nền, vì màu dùng để chỉ nút đang chọn.
+- **L12.** Mọi đối tượng cùng loại có **góc bo bằng nhau**. Khung bo **theo theme**, đối tượng nhỏ bo ít hơn (đổi ở `cornerRadius`):
+
+  | Loại | Đối tượng | Góc bo | Ví dụ khi theme bo 10 px |
+  | --- | --- | --- | --- |
+  | Khung (`panel`) | Chart, bảng, ma trận, bản đồ, card | Như chart trong theme | 10 px |
+  | Điều khiển (`control`) | Nút lọc, nút bấm, thanh chọn trang | 60% của khung | 6 px |
+  | Ô nhập (`input`) | Dropdown | 40% của khung | 4 px |
+
+  - Cùng một số px, đối tượng nhỏ trông tròn hơn đối tượng lớn; bo ít lại thì cả trang nhìn cùng độ mềm. Bo cả bốn góc như nhau.
+  - Dùng kiểu **Rounded rectangle (px)**, không dùng kiểu **(%)**: tính theo % thì card cao thấp khác nhau sẽ bo khác nhau.
+  - Logo, ảnh, đường kẻ và nút có hình riêng (tròn, mũi tên) giữ nguyên. Ô nhập của bộ lọc ngày luôn vuông: Power BI chưa có chỗ chỉnh.
+  - `sync_layout.py` áp dụng cho cả báo cáo; card mới tạo cũng chạy lại script này.
+- **L13.** Hàng bộ lọc **gọn và thẳng hàng**:
+  - mọi nhãn trên một đường ngang, mọi ô chọn và nút bắt đầu trên một đường ngang; nhãn sát ngay trên ô của nó;
+  - canh theo **ô nhìn thấy**, không theo khung visual: ô đầu tiên thẳng mép trái của card, ô ngày cuối cùng thẳng mép phải. Power BI chừa sẵn vài px quanh ô, bù bằng `header.filterInset`;
+  - hai dropdown cách nhau 16 px, bằng khoảng cách giữa các chart;
+  - dùng nhãn có sẵn của slicer (**Slicer header**), không dùng tiêu đề của visual: tiêu đề lệch với ô và theme thường chèn thêm khoảng trống bên dưới.
+  - `header_rows.py` làm sẵn các việc này. Sau đó vẫn chụp lại trang để nhìn: ô ngày rộng theo cỡ chữ, nên đổi font có thể phải chỉnh `filterInset`.
+- **L14.** Bảng và ma trận **không cuộn ngang**: người xem phải thấy hết các cột trong khung. Theo thứ tự ưu tiên:
+  1. chia lại độ rộng cột cho vừa khung và cho tiêu đề cột xuống dòng (`fit_tables.py` làm sẵn). Số không được xuống dòng;
+  2. bỏ bớt cột ít dùng, hoặc nới rộng bảng hết chiều ngang của trang;
+  3. trường có nhiều giá trị, nhất là ngày, đặt ở **hàng**, không trải theo cột. Cuộn dọc thì được.
+
+  Script ước lượng theo tiêu đề và cỡ chữ, không đọc số liệu; sau khi chạy thì chụp lại trang để nhìn.
+- **L15.** Nhóm nút lọc: **bấm một nút là lọc ngay nút đó**, bấm lại để bỏ lọc. Khi không lọc, các nút không sáng; nút sáng luôn là nút đang lọc.
+  - Báo cáo nào cần mọi nút sáng khi không lọc thì đặt `header.selectAllButton` thành chữ của nút chọn tất cả, ví dụ `"All"`. Đổi lại, muốn xem riêng một nút phải bấm hai lần: bấm All để tắt hết, rồi bấm nút đó. Vì vậy chỉ bật khi được yêu cầu.
 - Lề trang 24 px. Trang cao hơn màn hình thì đặt **View > Page view > Fit to width** để cuộn dọc mà chữ không bị thu nhỏ.
 - Các KPI cùng hàng có cùng kích thước. Bộ lọc nằm cùng một chỗ trên mọi trang.
 - Mỗi trang trả lời một câu hỏi chính; chart quan trọng nhất lớn nhất và nằm phía trên bên trái.

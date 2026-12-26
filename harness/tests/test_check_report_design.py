@@ -80,7 +80,9 @@ class LoadPbirTest(unittest.TestCase):
             }))
             theme, pages = load_pbir(Path(tmp))
         self.assertEqual(theme, "T")
-        self.assertEqual(pages[0].visuals, [Visual("lineChart", 1, 2, 3, 4, "Chỉ số A", has_alt_text=False)])
+        self.assertEqual(pages[0].visuals, [Visual(
+            "lineChart", 1, 2, 3, 4, "Chỉ số A", has_alt_text=False,
+            corners={("visualContainerObjects", "border", "radius"): None})])
 
 
 if __name__ == "__main__":
