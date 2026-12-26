@@ -74,19 +74,30 @@ Mọi trang có cùng một thanh tiêu đề, cùng vị trí và kích thướ
 - Bộ lọc trên thanh đồng bộ lựa chọn giữa các trang (**View > Sync slicers**).
 - Ảnh nền không vẽ sẵn tên trang hay khung chart, để còn đồng bộ được.
 
-### Cỡ chữ và kích thước
+### Font và cỡ chữ
 
 - **F1.** Mỗi loại chữ dùng một cỡ trong cả báo cáo, theo bảng dưới (đổi ở mục `fontSizes` trong `harness.json`).
 - **F2.** Cùng một bộ lọc thì cùng vị trí và kích thước trên mọi trang.
+- **F3.** Cả báo cáo dùng tối đa hai font: **font tiêu đề** cho chữ gọi tên (`titleFontFamily`), **font nội dung** cho số và mọi chữ còn lại (`fontFamily`). Không khai báo thì theo theme, nhưng vẫn phải thống nhất.
 
-| Loại chữ | Cỡ (pt) |
-| --- | --- |
-| Tên trang | 22 |
-| Tên chart | 13 |
-| Nhãn và giá trị bộ lọc, chữ trong chart, chữ trong bảng, chữ phụ trong card | 11 |
-| Dòng cập nhật dữ liệu | 10 |
+| Loại chữ | Mục trong `fontSizes` | Cỡ (pt) | Font | Đậm |
+| --- | --- | --- | --- | --- |
+| Tên trang | `pageTitle` | 24 | Tiêu đề | Có |
+| Số chính của card | `cardValue` | 24; card quan trọng nhất 32 | Nội dung | Có |
+| Nhãn bộ lọc | `filterLabel` | 13 | Tiêu đề | Có |
+| Giá trị bộ lọc | `filterValue` | 12 | Nội dung | Không |
+| Tên chart, tên bảng | `chartTitle` | 12 | Tiêu đề | Có |
+| Tên chỉ số trong card | `cardLabel` | 12 | Tiêu đề | Không |
+| Dòng phụ của card | `cardText` | 11 | Nội dung | Chỉ phần thay đổi |
+| Trục, chú giải, nhãn số, tên phụ của chart | `chartText`, `chartSubtitle` | 11 | Nội dung | Không |
+| Chữ trong bảng | `tableText` | 11 | Nội dung | Tiêu đề cột và dòng tổng |
+| Dòng cập nhật dữ liệu | `updateText` | 10 | Nội dung | Không |
 
-- Số chính của card không ép về một cỡ: card quan trọng nhất có thể lớn hơn.
+- Tên bảng và tên chart cùng một cỡ. Theme thường để hai cỡ khác nhau; script kiểm tra đọc cả theme nên sẽ báo.
+- Phân cấp bằng cỡ và độ đậm theo bảng, không bằng font thứ ba, chữ nghiêng, gạch chân hay viết hoa toàn bộ.
+- Chữ không vừa chỗ thì nới visual, rút ngắn chữ hoặc rút gọn số; không giảm cỡ riêng cho một visual.
+- Số chính của các card cùng hàng có cùng cỡ. `sync_layout.py` không tự đổi `cardValue`, trừ khi khai báo trong `harness.json`.
+- Đặt font và cỡ trong theme trước, rồi chạy `sync_layout.py` để xoá các chỗ đặt riêng còn lệch.
 
 ### Khoảng trắng bên trong visual
 

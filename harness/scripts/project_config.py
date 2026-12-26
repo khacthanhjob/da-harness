@@ -64,15 +64,17 @@ DEFAULTS: Dict[str, Any] = {
     },
     # In pt; null = leave as it is.
     "fontSizes": {
-        "pageTitle": 22, "updateText": 10, "filterLabel": 11, "filterValue": 11, "chartTitle": 13,
-        "chartText": 11, "tableText": 11, "cardText": 11, "cardValue": None,
+        "pageTitle": 24, "updateText": 10, "filterLabel": 13, "filterValue": 12, "chartTitle": 12,
+        "chartSubtitle": 11, "chartText": 11, "tableText": 11, "cardLabel": 12, "cardText": 11, "cardValue": None,
     },
     # Empty space inside charts and tables, in px; barGap is the gap between bars in %. null = leave as it is.
     "chartSpace": {"top": 8, "side": 12, "bottom": 8, "titleGap": 4, "plotGap": 6, "barGap": 25},
     # Same small margins and gaps in every card.
     "compactCards": True,
-    # null = the theme's fonts.
+    # null = the theme's fonts. titleFontFamily is for titles and labels (TITLE_ROLES in
+    # sync_layout.py); null = the same as fontFamily.
     "fontFamily": None,
+    "titleFontFamily": None,
     # Classification hints where formulas are not enough.
     # {"<measure>": "<role>"}, with a role of build_measure_graph.MEASURE_ROLES.
     "measureRoles": {},

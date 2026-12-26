@@ -24,6 +24,7 @@
     ]
   },
   "fontSizes": {"pageTitle": 20},
+  "titleFontFamily": "Corbel",
   "fontFamily": "Calibri",
   "factTables": ["Sales", "DataPlan"],
   "dynamicMeasureTables": ["Parameter"],

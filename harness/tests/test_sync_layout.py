@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from check_report_design import check_consistency, load_pbir  # noqa: E402
 from project_config import DEFAULTS, ProjectConfig  # noqa: E402
-from sync_layout import literal, register_image, snap_values, sync_page, sync_space  # noqa: E402
+from sync_layout import literal, register_image, snap_values, sync_fonts, sync_page, sync_space  # noqa: E402
 
 CONFIG = ProjectConfig({
     "header": {"updateMeasures": ["KPI.Updated"], "filters": [{"field": "Date.Year", "label": "Năm"}]},
@@ -84,8 +84,18 @@ class SyncTest(unittest.TestCase):
         data = next(i for i in items if i.type == "lineChart").data["visual"]
         for item in data["objects"]["labels"]:
             self.assertEqual(item["properties"]["fontSize"], size("11D")["fontSize"])
+        self.assertEqual(data["objects"]["y2Axis"][0]["properties"]["secFontSize"], size("11D")["fontSize"])
         title = data["visualContainerObjects"]["title"][0]["properties"]
-        self.assertEqual(title["fontSize"], size("13D")["fontSize"])
+        self.assertEqual(title["fontSize"], size("12D")["fontSize"])
+
+    def test_titles_and_content_have_their_own_font(self):
+        data = {"visualType": "cardVisual"}
+        sync_fonts(data, DEFAULTS["fontSizes"], "Arial", "Georgia")
+        fonts = {name: next(v for k, v in items[0]["properties"].items() if k.lower().endswith("fontfamily"))
+                 for name, items in data["objects"].items()}
+        self.assertEqual(fonts["label"], literal("Georgia"))
+        self.assertEqual(fonts["value"], literal("Arial"))
+        self.assertNotIn("fontSize", data["objects"]["value"][0]["properties"])
 
     def test_inner_space(self):
         def chart(kind):

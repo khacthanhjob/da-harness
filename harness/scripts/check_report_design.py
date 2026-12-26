@@ -17,12 +17,15 @@ from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
-from sync_layout import FILTER_TYPES, MIN_PAGE_WIDTH, font_sizes  # noqa: E402
+from project_config import DEFAULTS  # noqa: E402
+from report_fonts import Text, load_themes, visual_texts  # noqa: E402
+from sync_layout import FILTER_TYPES, MIN_PAGE_WIDTH, TITLE_ROLES  # noqa: E402
 
 ERROR, WARN = "LỖI", "NHẮC"
 MISALIGN_PX = 4
 FONT_ROLES = {
     "filterLabel": "Nhãn bộ lọc", "filterValue": "Giá trị bộ lọc", "chartTitle": "Tên chart",
+    "chartSubtitle": "Tên phụ của chart", "cardLabel": "Tên chỉ số trong card", "cardValue": "Số chính trong card",
     "chartText": "Chữ trong chart", "tableText": "Chữ trong bảng", "cardText": "Chữ phụ trong card",
 }
 TOLERANCE_PX = 1
@@ -49,7 +52,7 @@ class Visual:
     grouped: bool = False  # position is relative to the group
     hidden: bool = False
     has_alt_text: bool = True
-    fonts: List[Tuple[str, float]] = field(default_factory=list)  # (role, size) set on the visual
+    texts: List[Text] = field(default_factory=list)
     filter_field: str = ""
 
     @property
@@ -96,7 +99,8 @@ def load_pbix(path: Path) -> Tuple[str, List[Page]]:
         if "Report/Layout" not in archive.namelist():
             raise ValueError("file .pbix này dùng định dạng PBIR; hãy lưu thành .pbip rồi kiểm tra thư mục .Report")
         layout = json.loads(archive.read("Report/Layout").decode("utf-16-le").lstrip("\ufeff"))
-    theme = json.loads(layout.get("config", "{}")).get("themeCollection", {})
+        theme = json.loads(layout.get("config", "{}")).get("themeCollection", {})
+        themes = load_themes(theme, archive.namelist(), archive.read)
     pages = []
     for section in layout["sections"]:
         if json.loads(section.get("config", "{}")).get("visibility") == 1:
@@ -113,7 +117,8 @@ def load_pbix(path: Path) -> Tuple[str, List[Page]]:
                 title, shown, "parentGroupName" in config,
                 visual.get("display", {}).get("mode") == "hidden",
                 has_alt_text(visual.get("vcObjects", {})),
-                list(font_sizes(visual["visualType"], visual.get("objects", {}), visual.get("vcObjects", {}))),
+                list(visual_texts(
+                    visual["visualType"], visual.get("objects", {}), visual.get("vcObjects", {}), themes)),
                 filter_field(visual["visualType"], [p for role in visual.get("projections", {}).values() for p in role]),
             ))
         pages.append(page)
@@ -127,6 +132,9 @@ def load_pbir(folder: Path) -> Tuple[str, List[Page]]:
     definition = folder / "definition"
     if not (definition / "pages").is_dir():
         raise ValueError("không tìm thấy definition/pages; thư mục .Report phải ở định dạng PBIR")
+    theme = read(definition / "report.json").get("themeCollection", {}) if (definition / "report.json").is_file() else {}
+    files = [str(path) for path in folder.glob("StaticResources/**/*.json")]
+    themes = load_themes(theme, files, lambda name: Path(name).read_bytes())
     pages = []
     for page_file in sorted((definition / "pages").glob("*/page.json")):
         data = read(page_file)
@@ -144,14 +152,13 @@ def load_pbir(folder: Path) -> Tuple[str, List[Page]]:
                 visual["visualType"], pos["x"], pos["y"], pos["width"], pos["height"],
                 title, shown, "parentGroupName" in container, container.get("isHidden", False),
                 has_alt_text(visual.get("visualContainerObjects", {})),
-                list(font_sizes(
-                    visual["visualType"], visual.get("objects", {}), visual.get("visualContainerObjects", {}))),
+                list(visual_texts(
+                    visual["visualType"], visual.get("objects", {}), visual.get("visualContainerObjects", {}), themes)),
                 filter_field(visual["visualType"], [
                     p for state in visual.get("query", {}).get("queryState", {}).values()
                     for p in state.get("projections", [])]),
             ))
         pages.append(page)
-    theme = read(definition / "report.json").get("themeCollection", {})
     return theme.get("customTheme", {}).get("name", ""), pages
 
 
@@ -223,23 +230,38 @@ def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple
     return sorted(found, key=lambda f: f[0] != ERROR)
 
 
-def check_consistency(pages: List[Page]) -> List[Tuple[str, str, str]]:
-    """Differences between pages: font sizes, and filters that move or change size."""
+def check_consistency(pages: List[Page], config: Optional[ProjectConfig] = None) -> List[Tuple[str, str, str]]:
+    """Differences in fonts and sizes, and filters that move or change size between pages."""
+    config = config or ProjectConfig()
+    wanted = {**DEFAULTS["fontSizes"], **config["fontSizes"]}
+    fonts: Dict[bool, Counter[str]] = {True: Counter(), False: Counter()}
     found = []
     sizes: Dict[str, Counter[float]] = {}
     places: Dict[str, Counter[Tuple[int, ...]]] = {}
     for page in pages:
         for v in page.visuals:
-            for role, size in set(v.fonts):
+            if v.hidden:
+                continue
+            for role, size in {(t.role, t.size) for t in v.texts if t.size}:
                 sizes.setdefault(role, Counter())[size] += 1
+            for is_title, font in {(t.role in TITLE_ROLES, t.font) for t in v.texts if t.font}:
+                fonts[is_title][font] += 1
             if v.filter_field and not v.grouped and not v.hidden:
                 places.setdefault(v.filter_field, Counter())[
                     (round(v.x), round(v.y), round(v.width), round(v.height))] += 1
     for role, counts in sizes.items():
-        # The main number of a card may be larger on purpose.
-        if len(counts) > 1 and role != "cardValue":
+        rule = wanted.get(role)
+        # The most important card may have a larger number than the others.
+        if len(counts) > (2 if role == "cardValue" else 1) or (rule and set(counts) != {rule}):
             used = ", ".join(f"{size:g}pt ({count})" for size, count in sorted(counts.items()))
-            found.append((WARN, "F1", f"{FONT_ROLES[role]} dùng {len(counts)} cỡ chữ: {used}"))
+            found.append((WARN, "F1", f"{FONT_ROLES[role]}: {used}" + (f"; quy định {rule:g}pt" if rule else "")))
+    content_font = config["fontFamily"]
+    for is_title, name, rule in ((True, "Tiêu đề và nhãn", config["titleFontFamily"] or content_font),
+                                 (False, "Số và nội dung", content_font)):
+        counts = fonts[is_title]
+        if len(counts) > 1 or (rule and counts and set(counts) != {rule}):
+            used = ", ".join(f"{font} ({count})" for font, count in counts.most_common())
+            found.append((WARN, "F3", f"{name} dùng font: {used}" + (f"; quy định {rule}" if rule else "")))
     moved = [name for name, counts in places.items() if len(counts) > 1]
     if moved:
         found.append((WARN, "F2", f"bộ lọc khác vị trí hoặc kích thước giữa các trang: {', '.join(moved)}"))
@@ -269,7 +291,7 @@ def main() -> int:
         for level, code, message in findings:
             totals[level] += 1
             print(f"  {level:<4} {code}  {message}")
-    shared = check_consistency(pages)
+    shared = check_consistency(pages, config)
     if shared:
         print("\n[Giữa các trang]")
     for level, code, message in shared:

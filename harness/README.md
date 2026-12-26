@@ -50,7 +50,7 @@ Found from the current folder upwards. Every setting is optional; command-line f
 | `autoReload` | `true` | Show changes written by harness scripts in the open Power BI Desktop |
 | `pageWidth`, `visualGap` | `1920`, `16` | Page width and smallest distance between visuals, in px. The page height is free |
 | `cardPeriods`, `cardColors`, `lowerIsBetter` | `[]`, green/red/gray, `[]` | See [KPI Cards](#kpi-cards) |
-| `header`, `fontSizes`, `fontFamily`, `chartSpace`, `compactCards` | See `scripts/project_config.py` | See [Header, Font Sizes and Visual Sizes](#header-font-sizes-and-visual-sizes) |
+| `header`, `fontSizes`, `fontFamily`, `titleFontFamily`, `chartSpace`, `compactCards` | See `scripts/project_config.py` | See [Header, Font Sizes and Visual Sizes](#header-font-sizes-and-visual-sizes) |
 | `yoyMode` | `"standard"` | `standard` or `maxdate` |
 | `measureTemplates` | `null` | Own copy of `config/measure_templates.json`, for other naming or DAX |
 | `factTables` | `[]` | Fact tables not named `fact...` |
@@ -193,9 +193,10 @@ Pages narrower than 800 px and hidden pages get no header. A page is also left w
   "updateMeasures": ["<Table>.<Measure>"],
   "filters": [{"field": "<Table>.<Column>", "label": "<label>"}]
 },
-"fontSizes": {"chartTitle": 13},
+"fontSizes": {"chartTitle": 14, "cardValue": 24},
 "chartSpace": {"barGap": null},
-"fontFamily": "<font>"
+"titleFontFamily": "<font for titles and labels>",
+"fontFamily": "<font for numbers and everything else>"
 ```
 
 `null` in `fontSizes` or `chartSpace` leaves that property alone; `"compactCards": false` leaves cards alone.
@@ -206,7 +207,7 @@ Leave `logo` out when the page background already contains it. All settings and 
 
 ## Report Design Rules
 
-[`design/DESIGN_RULES.md`](design/DESIGN_RULES.md) covers how to present: theme, chart titles, layout and chart choice. Add the project's own rules in the file named by `designRules`; they win. Check a `.pbix` or a PBIR `.Report` folder against it (Python only, Power BI Desktop not needed):
+[`design/DESIGN_RULES.md`](design/DESIGN_RULES.md) covers how to present: theme, chart titles, layout and chart choice. Add the project's own rules in the file named by `designRules`; they win. The checker compares the fonts and sizes a visual really shows, including those from the theme, with these settings. Check a `.pbix` or a PBIR `.Report` folder against it (Python only, Power BI Desktop not needed):
 
 ```powershell
 python harness\scripts\check_report_design.py "source\<report>.pbix"
