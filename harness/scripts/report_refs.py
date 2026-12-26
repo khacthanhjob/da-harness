@@ -16,7 +16,7 @@ class CardRow:
     value: str
     label: str
     colors: Set[str]
-    # Two-sided row: `value` is the measure of the title, which has the compared value in its text.
+    # `value` is the measure of the title, which has both the period and the compared value in its text.
     in_title: bool = False
 
 

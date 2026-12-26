@@ -161,10 +161,9 @@
           "displayFolderPattern": "Compare {period}",
           "formatString": "",
           "dependsOn": [
-            "period",
-            "title"
+            "period"
           ],
-          "daxTemplate": "VAR vs_value = [{period_measure}]\n{number_text}\nRETURN\nTRIM([{title_measure}] & \" \" & IF(ISBLANK(vs_value), \"–\", number))"
+          "daxTemplate": "VAR vs_value = [{period_measure}]\n{number_text}\nRETURN\nIF(ISBLANK(vs_value), \"–\", number)"
         },
         "color": {
           "step": 4,
@@ -246,10 +245,9 @@
           "displayFolderPattern": "{period} Compare",
           "formatString": "",
           "dependsOn": [
-            "period",
-            "title"
+            "period"
           ],
-          "daxTemplate": "VAR vs_value = [{period_measure}]\n{number_text}\nRETURN\nTRIM([{title_measure}] & \" \" & IF(ISBLANK(vs_value), \"–\", number))"
+          "daxTemplate": "VAR vs_value = [{period_measure}]\n{number_text}\nRETURN\nIF(ISBLANK(vs_value), \"–\", number)"
         },
         "color": {
           "step": 4,

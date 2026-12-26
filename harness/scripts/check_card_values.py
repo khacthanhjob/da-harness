@@ -122,7 +122,7 @@ def check_rows(rows: List[CardRow], results: Dict[str, Values], config: Optional
                 continue
             same = seen.setdefault((row.place, row.main, period, old.value), row)
             if old.value and same.value != row.value:
-                found["K9"][f"{row.place}: [{row.main}], {period}: {values[same.value]!r} và {compared!r}"] = None
+                found["K9"][f"{row.place}: [{row.main}], {period}: [{same.value}] và [{row.value}] đều là {compared!r}"] = None
             current = float(main or 0)
             if not follows(current, old, new):
                 found["K6"][f"{where}, số chính {current:,.4g}"] = None

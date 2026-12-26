@@ -143,9 +143,9 @@ python harness\scripts\build_measure_graph.py --model-json output\semantic_model
 | Group | Layer | Example |
 | --- | --- | --- |
 | Calculation | `period`, `diff`, `diff_pct` | Last year's value, difference, difference % |
-| Display | `title` | `Cùng kỳ đến 11/10/2024:` (one per period, shared by all cards) |
-| Display | `compare` | `Cùng kỳ đến 11/10/2024: 1.2 tỷ`: left side of a row |
-| Display | `label` | `17% ▲`, or `–` when there is nothing to compare with: right side of a row |
+| Display | `title` | `Cùng kỳ đến 11/10/2024:` (one per period, shared by all cards): left side of a row |
+| Display | `compare` | `1.2 tỷ`, the compared value as short text: right side of a row |
+| Display | `label` | `17% ▲`, or `–` when there is nothing to compare with: right behind the compared value |
 | Display | `color` | Good, bad or neutral color, always from the same difference as the label |
 
 How the measures are organized, named and calculated: [`design/MEASURE_RULES.md`](design/MEASURE_RULES.md). The label of a measure that is itself a percentage (its format string contains `%`) shows percentage points, e.g. `2.5 điểm % ▲`.

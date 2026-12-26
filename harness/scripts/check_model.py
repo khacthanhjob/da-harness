@@ -93,6 +93,8 @@ def check_card_rows(model: Dict[str, Any], report: ReportRefs) -> List[Finding]:
     """Labels and colors that do not compare the two numbers on their row. See design/MEASURE_RULES.md."""
     by_measure, _ = dependencies(model)
     codes = {m["name"]: clean(m.get("expression", "")) for m in model["measures"]}
+    texts = {m["name"] for m in model["measures"]
+             if (m.get("formatString") or "Text") == "Text" and '"' in m.get("expression", "")}
 
     def reach(name: str) -> Set[str]:
         found: Set[str] = set()
@@ -114,11 +116,13 @@ def check_card_rows(model: Dict[str, Any], report: ReportRefs) -> List[Finding]:
         if not {row.main, row.value, row.label, *row.colors} <= set(by_measure):
             continue  # reported as M1
         value = row.value
-        display = {row.label, *row.colors} | ({value} if row.in_title else set())
+        # A text shows the compared value: the label is calculated from the number behind it, not from the text.
+        is_text = row.in_title or (value in texts and value not in reach(row.label))
+        display = {row.label, *row.colors} | ({value} if is_text else set())
         used = sorted(display & reach(row.main))
         if used:
             circular[f"{row.place}: [{row.main}] dùng [{'], ['.join(used)}]"] = None
-        if row.in_title:
+        if is_text:
             value = next((n for n in sorted(by_measure[value]) if row.main in reach(n)), None)
             if not value and row.main in by_measure[row.value]:
                 value = row.main  # the text calculates the compared value itself
@@ -126,7 +130,9 @@ def check_card_rows(model: Dict[str, Any], report: ReportRefs) -> List[Finding]:
                 # An ordinary title does not depend on any main measure: then the row compares nothing.
                 others = sorted(reach(row.value) & (mains - {row.main}))
                 if others:
-                    foreign[f"{row.place}: [{row.main}], bên trái [{row.value}] lấy từ [{'], ['.join(others)}]"] = None
+                    foreign[f"{row.place}: [{row.main}], giá trị so sánh [{row.value}] lấy từ [{'], ['.join(others)}]"] = None
+                elif not row.in_title:
+                    labels[f"{row.place}: [{row.main}], giá trị so sánh [{row.value}] không tính từ chỉ số này"] = None
                 continue
         where = f"{row.place}: [{row.main}] so với [{value}]"
         if not {row.main, value} <= reach(row.label):

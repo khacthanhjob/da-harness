@@ -81,7 +81,21 @@ class CheckModelTest(unittest.TestCase):
         self.assertEqual(found("Good", "PY"), ["K2"])
         self.assertEqual(found("ByCurrent"), ["K3"])
 
-    def test_two_sided_card_rows(self):
+    def test_compared_value_as_text(self):
+        m = model(A="1", PY="CALCULATE([A], T[x])", Label="DIVIDE([A] - [PY], [PY])", Text='FORMAT([PY], "0")',
+                  Direct='FORMAT(LastMonth([A]), "0")', B="2", OtherText='FORMAT([B], "0")', PM="CALCULATE([A], T[y])")
+
+        def found(value, *more):
+            rows = [CardRow("Trang", "A", value, "Label", set()), *more]
+            return [code for _, code, _, _ in check_card_rows(m, ReportRefs(card_rows=rows))]
+
+        self.assertEqual(found("Text"), [])
+        self.assertEqual(found("Direct"), [])
+        self.assertEqual(found("PM"), ["K1"])
+        self.assertEqual(found("OtherText"), ["K1"])
+        self.assertEqual(found("OtherText", CardRow("Trang", "B", "B", "OtherText", set())), ["K4"])
+
+    def test_title_with_the_compared_value(self):
         m = model(A="1", PY="CALCULATE([A], T[x])", Diff="[A] - [PY]", Label="DIVIDE([Diff], [PY])", Title='"t"',
                   Compare="[Title] & [PY]", Other="2", OtherLabel="[Other] - 3")
 

@@ -10,10 +10,10 @@ Mỗi ô của card có một chỉ số chính và các dòng phụ bên dướ
 ┌─────────────────────────────────┐
 │ Chỉ số A                        │  Tên hiển thị
 │ 1.234                           │  Measure chính
-│ [Tiêu đề] [Giá trị]      [Nhãn] │  Dòng phụ 1
-│ [Tiêu đề] [Giá trị]      [Nhãn] │  Dòng phụ 2
+│ [Tiêu đề]      [Giá trị] [Nhãn] │  Dòng phụ 1
+│ [Tiêu đề]      [Giá trị] [Nhãn] │  Dòng phụ 2
 └─────────────────────────────────┘
-  └ bên trái                └ bên phải, có màu
+  └ bên trái      └ bên phải, sát nhau; nhãn có màu
 ```
 
 | Phần | Lớp measure | Trả về |
@@ -23,15 +23,15 @@ Mỗi ô của card có một chỉ số chính và các dòng phụ bên dướ
 | Nhãn | `label` | Chữ: "17% ▲" |
 | Màu | `color` | Mã màu |
 
-**Bố cục hai bên.** Kỳ và giá trị so sánh nằm sát trái, nhãn thay đổi nằm sát phải, không để dính liền nhau. Power BI luôn đặt ô Detail sát ngay sau ô Value và không căn sang phải được, nên dùng các ô (Reference labels) như sau:
+**Bố cục hai bên.** Bên trái chỉ có tên kỳ. Giá trị so sánh và thay đổi đứng **cạnh nhau** ở bên phải, vì người xem đọc hai số này cùng lúc. Không để giá trị dính vào tên kỳ. Các ô (Reference labels):
 
 | Ô | Đặt measure | Hiện ra |
 | --- | --- | --- |
-| Title | `compare` = `title` ghép với `period` | "Năm 2024: 1.2 tỷ" |
-| Value | `label`, màu chữ theo `color` | "17% ▲", căn phải |
-| Detail | Tắt | |
+| Title | `title` | "Năm 2024:" |
+| Value | `compare` = `period` viết gọn thành chữ, màu trung tính | "1.2 tỷ" |
+| Detail | `label`, màu chữ theo `color`, nền trong suốt 100% | "17% ▲", ngay sau giá trị |
 
-- Layout: Style **Tabular**, Arrangement **Rows**, Value area 35%. Chữ bị cắt "..." thì nới rộng ô hoặc bớt số ô trên một hàng, không quay lại kiểu dính liền.
+- Layout: Style **Tabular**, Arrangement **Rows**, Value area 42%. Các giá trị thẳng cột với nhau. Thay đổi bị cắt "..." thì giảm Value area, sau đó mới nới rộng ô hoặc bớt số ô trên một hàng.
 - `compare` tự rút gọn số theo tỷ, triệu (đổi ở `numberTexts` trong `measure_templates.json`). Đơn vị phải khớp với số chính của card.
 - `diff` (chênh lệch) và `diff_pct` (chênh lệch %) là measure trung gian, không đặt thẳng lên card.
 
@@ -40,7 +40,8 @@ Mỗi ô của card có một chỉ số chính và các dòng phụ bên dướ
 ```text
 Measure A ──► period ──► diff ──► diff_pct ──► label
                            └────────────────► color
-title (dùng chung cho mọi card cùng kỳ) ──► compare ◄── period
+              period ──► compare
+title (dùng chung cho mọi card cùng kỳ)
 ```
 
 - Mỗi chỉ số chính có một bộ riêng cho **từng** kỳ so sánh. Không mượn nhãn, màu hay giá trị của chỉ số khác hoặc kỳ khác.
@@ -99,7 +100,7 @@ Dựng hoặc sửa card xong thì **luôn** kiểm tra dòng phụ có mâu thu
 | K1–K3 | Nhãn, màu hoặc phép chia sai công thức (mục 4) |
 | K4 | Giá trị so sánh trên dòng phụ thuộc về chỉ số khác |
 | K5 | Measure chính phụ thuộc ngược vào nhãn, màu hoặc chữ của dòng phụ. Measure chính không bao giờ dùng measure phụ |
-| K6 | Thay đổi không khớp số chính và giá trị so sánh, ví dụ bên trái là tháng trước mà bên phải tính theo năm trước, hoặc khác đơn vị |
+| K6 | Thay đổi không khớp số chính và giá trị so sánh, ví dụ giá trị là tháng trước mà thay đổi tính theo năm trước, hoặc khác đơn vị |
 | K7 | Mũi tên ngược chiều; tăng và giảm cùng màu; màu ngược với `lowerIsBetter` |
 | K8 | Có thay đổi mà không có giá trị so sánh, hoặc ngược lại |
 | K9 | (Nhắc) Hai dòng ghi kỳ khác nhau nhưng cùng một giá trị so sánh, ví dụ chọn cả năm thì dòng "tháng trước" lại hiện số năm trước. Tên kỳ phải đổi theo cách tính, hoặc để dòng đó trống |

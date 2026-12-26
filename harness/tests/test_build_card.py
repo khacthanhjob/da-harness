@@ -111,6 +111,9 @@ class CardTest(unittest.TestCase):
             add_card(self.report, "kho", make_plan(model, config), ["Chỉ số A", "Chỉ số B"], {})
             refs = load_refs(self.report)
             self.assertEqual(len(refs.card_rows), 4)
+            # The period is alone on the left; the compared value and its change stand next to each other.
+            self.assertFalse(any(row.in_title for row in refs.card_rows))
+            self.assertTrue(all("Compare" in row.value and "Label" in row.label for row in refs.card_rows))
             self.assertEqual(check_card_rows(model, refs), [])
 
 

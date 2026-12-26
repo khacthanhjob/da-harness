@@ -2,8 +2,8 @@
 
 For every main measure and every period, creates
   calculation: compared value, difference, difference %
-  display:     title of the period, title with the compared value (left side of a row),
-               label ("17% ▲", right side) and its color
+  display:     title of the period (left side of a row), compared value as short text and
+               label ("1.2 tỷ 17% ▲", next to each other on the right side), color of the label
 How they are organized: harness/design/MEASURE_RULES.md
 
 1. Preview, then create the measures in the open report (save with Ctrl+S afterwards):
@@ -57,8 +57,8 @@ CARD_SPACE: Dict[str, Dict[str, Any]] = {
         "customizePadding": True, "paddingBeforeDivider": 2, "paddingAfterDivider": 4, "labelSpace": 2,
     },
 }
-# Share of a row, in %, for the change on the right; the rest is for the period and its value.
-CHANGE_WIDTH = 35
+# Moves the compared values, in %: lower leaves more room for the change behind them. Long changes are cut off at 60.
+VALUE_AREA = 42
 
 
 def plan_cards(
@@ -124,10 +124,11 @@ def card_visual(
 
     projections = []
     references: Dict[str, List[Dict[str, Any]]] = {
-        "referenceLabel": [], "referenceLabelTitle": [], "referenceLabelValue": [],
-        # Power BI puts the detail right next to the value and cannot align it to the right edge. So the title holds
-        # the period with its value, and the change takes the place of the value, which is aligned to the right.
-        "referenceLabelDetail": [{"properties": {"show": literal(False)}, "selector": {"id": "default"}}],
+        "referenceLabel": [], "referenceLabelTitle": [],
+        # Power BI puts the detail right next to the value. Without the transparency it gets a grey background.
+        "referenceLabelDetail": [{
+            "properties": literals({"show": True, "detailTransparency": 100}), "selector": {"id": "default"},
+        }],
     }
     for card, label in zip(cards, labels):
         origin = card["origin"]
@@ -140,15 +141,19 @@ def card_visual(
             # Values that come from a measure need a selector that covers the data.
             data = {"data": [{"dataViewWildcard": {"matchingOption": 0}}], **fixed}
             references["referenceLabel"].append(
-                {"properties": {"value": bound(names["label"])}, "selector": {**data, "order": order}}
+                {"properties": {"value": bound(names["compare"])}, "selector": {**data, "order": order}}
             )
             references["referenceLabelTitle"] += [
                 {"properties": {"titleContentType": literal("custom")}, "selector": fixed},
-                {"properties": {"titleText": bound(names["compare"])}, "selector": data},
+                {"properties": {"titleText": bound(names["title"])}, "selector": data},
             ]
-            references["referenceLabelValue"].append(
-                {"properties": {"valueFontColor": {"solid": {"color": bound(names["color"])}}}, "selector": data}
-            )
+            references["referenceLabelDetail"].append({
+                "properties": {
+                    "detailValue": bound(names["label"]),
+                    "detailFontColor": {"solid": {"color": bound(names["color"])}},
+                },
+                "selector": data,
+            })
     default = {"id": "default"}
     return {
         "$schema": VISUAL_SCHEMA,
@@ -168,7 +173,7 @@ def card_visual(
                 "referenceLabelLayout": [{
                     "properties": {
                         **literals(CARD_SPACE["referenceLabelLayout"]),
-                        "style": literal("tabular"), "arrangement": literal("rows"), "valueArea": literal(CHANGE_WIDTH),
+                        "style": literal("tabular"), "arrangement": literal("rows"), "valueArea": literal(VALUE_AREA),
                     },
                     "selector": default,
                 }],
