@@ -54,6 +54,7 @@ class Visual:
     has_alt_text: bool = True
     texts: List[Text] = field(default_factory=list)
     filter_field: str = ""
+    fields: List[str] = field(default_factory=list)
 
     @property
     def is_chart(self) -> bool:
@@ -120,6 +121,7 @@ def load_pbix(path: Path) -> Tuple[str, List[Page]]:
                 list(visual_texts(
                     visual["visualType"], visual.get("objects", {}), visual.get("vcObjects", {}), themes)),
                 filter_field(visual["visualType"], [p for role in visual.get("projections", {}).values() for p in role]),
+                [p.get("queryRef", "") for role in visual.get("projections", {}).values() for p in role],
             ))
         pages.append(page)
     return theme.get("customTheme", {}).get("name", ""), pages
@@ -157,6 +159,8 @@ def load_pbir(folder: Path) -> Tuple[str, List[Page]]:
                 filter_field(visual["visualType"], [
                     p for state in visual.get("query", {}).get("queryState", {}).values()
                     for p in state.get("projections", [])]),
+                [p.get("queryRef", "") for state in visual.get("query", {}).get("queryState", {}).values()
+                 for p in state.get("projections", [])],
             ))
         pages.append(page)
     return theme.get("customTheme", {}).get("name", ""), pages
@@ -230,6 +234,26 @@ def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple
     return sorted(found, key=lambda f: f[0] != ERROR)
 
 
+def split_update_lines(pages: List[Page], config: ProjectConfig) -> Tuple[List[Page], List[Tuple[str, str, str]]]:
+    """The pages without their "data updated" lines, and findings about those lines."""
+    measures = config.update_measures()
+    rest, missing = [], []
+    for page in pages:
+        lines = [v for v in page.visuals if len(v.fields) == 1 and v.fields[0] in measures]
+        others = [v for v in page.visuals if v not in lines]
+        rest.append(Page(page.name, page.width, page.height, others))
+        data = [v for v in others if not v.hidden and (v.is_chart or v.type in CARD_TYPES)]
+        top = min((v.y for v in data if not v.grouped), default=page.height)
+        shown = any(not v.hidden and v.y <= top + TOLERANCE_PX for v in lines)
+        if page.width >= MIN_PAGE_WIDTH and data and not shown:
+            missing.append(page.name)
+    if not missing:
+        return rest, []
+    if not measures:
+        return rest, [(WARN, "D1", "chưa khai báo dòng cập nhật dữ liệu (updateLine trong harness.json)")]
+    return rest, [(ERROR, "D1", f"thiếu dòng cập nhật dữ liệu ở đầu trang: {', '.join(missing)}")]
+
+
 def check_consistency(pages: List[Page], config: Optional[ProjectConfig] = None) -> List[Tuple[str, str, str]]:
     """Differences in fonts and sizes, and filters that move or change size between pages."""
     config = config or ProjectConfig()
@@ -283,6 +307,7 @@ def main() -> int:
         print(f"Không đọc được báo cáo {path}: {error}", file=sys.stderr)
         return 2
 
+    pages, update_findings = split_update_lines(pages, config)
     totals: Counter[str] = Counter()
     print(f"Báo cáo: {path.name}\nTheme:   {theme or '(chưa gắn theme riêng)'}")
     for page in pages:
@@ -291,7 +316,7 @@ def main() -> int:
         for level, code, message in findings:
             totals[level] += 1
             print(f"  {level:<4} {code}  {message}")
-    shared = check_consistency(pages, config)
+    shared = update_findings + check_consistency(pages, config)
     if shared:
         print("\n[Giữa các trang]")
     for level, code, message in shared:

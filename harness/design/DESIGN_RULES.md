@@ -74,7 +74,11 @@ Mọi trang có cùng một thanh tiêu đề, cùng vị trí và kích thướ
 ```
 
 - Tạo và đồng bộ bằng `harness/scripts/sync_layout.py`, cấu hình ở mục `header` trong `harness.json`. Không kéo tay từng trang.
-- Dòng cập nhật lấy ngày cuối của **toàn bộ** dữ liệu: `CALCULATE(MAX(...), REMOVEFILTERS())`. Nếu chỉ bỏ lọc bảng ngày, dòng này đổi theo các bộ lọc khác đang chọn.
+- **D1.** Trang nào có dữ liệu cũng có **dòng cập nhật dữ liệu** ở đầu trang, góc trái hoặc góc phải, cùng một góc trên mọi trang: `Dữ liệu mới nhất: 24/12/2026 (2 ngày trước)`. Khai báo ở `updateLine`, tạo bằng `update_line.py`. Báo cáo dùng thanh tiêu đề ở trên thì dòng này nằm dưới tên trang.
+  - Ghi ngày cuối **có dữ liệu**, không phải lúc bấm Refresh, kèm số ngày đã qua để thấy ngay dữ liệu có bị trễ không.
+  - Mỗi trang dùng ngày của đúng nguồn dữ liệu trên trang đó. Trang dùng nhiều nguồn thì lấy nguồn cũ nhất.
+  - Lấy ngày cuối của **toàn bộ** dữ liệu: `CALCULATE(MAX(...), REMOVEFILTERS())`. Nếu chỉ bỏ lọc bảng ngày, dòng này đổi theo các bộ lọc khác đang chọn.
+  - Không lấy ngày lớn nhất của bảng ngày: bảng này thường có sẵn cả những ngày chưa tới.
 - Bộ lọc trên thanh đồng bộ lựa chọn giữa các trang (**View > Sync slicers**).
 - Ảnh nền không vẽ sẵn tên trang hay khung chart, để còn đồng bộ được.
 

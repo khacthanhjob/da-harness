@@ -64,6 +64,8 @@ DEFAULTS: Dict[str, Any] = {
         "filters": [],
         "filterWidth": 100, "filterGap": 8,
     },
+    # "Data updated" line in a top corner of every page. See update_line.py for `lines`.
+    "updateLine": {"corner": "right", "y": None, "width": 320, "height": 20, "lines": []},
     # In pt; null = leave as it is.
     "fontSizes": {
         "pageTitle": 24, "updateText": 10, "filterLabel": 13, "filterValue": 12, "chartTitle": 12,
@@ -110,6 +112,11 @@ class ProjectConfig:
     def templates_path(self) -> Path:
         custom = self["measureTemplates"]
         return self.root / custom if custom else HARNESS_DIR / "config" / "measure_templates.json"
+
+    def update_measures(self) -> set[str]:
+        """"Table.Measure" of every card that shows up to which day the data goes."""
+        return {*({**DEFAULTS["header"], **self["header"]}["updateMeasures"]),
+                *(line["measure"] for line in {**DEFAULTS["updateLine"], **self["updateLine"]}["lines"])}
 
     def names(self, key: str) -> set[str]:
         """A list setting as lower-case names."""

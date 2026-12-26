@@ -452,11 +452,12 @@ def sync_page(
         if missing:
             notes.append(f"trang không có bộ lọc: {', '.join(missing)} (thêm bằng --add-filters nếu cần)")
         items += [part for part in parts if part.original is None]
+    update_lines = [i for i in items if len(i.fields) == 1 and i.fields[0] in config.update_measures()]
     for item in items:
-        if "visual" in item.data:
+        if "visual" in item.data and item not in update_lines:
             sync_fonts(item.data["visual"], sizes, config["fontFamily"], config["titleFontFamily"])
             sync_space(item.data["visual"], space, config["compactCards"] and item not in parts)
-    movable = [i for i in items if i.free and i not in parts and i.type not in BACKGROUND_TYPES]
+    movable = [i for i in items if i.free and i not in parts and i not in update_lines and i.type not in BACKGROUND_TYPES]
     right_edge = header["x"] + header_width(page, header)
     if movable and not snap_sizes(movable, snap, header["x"], right_edge):
         notes.append("giữ nguyên kích thước: nắn thẳng sẽ làm visual đè lên nhau")

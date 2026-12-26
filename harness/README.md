@@ -50,6 +50,7 @@ Found from the current folder upwards. Every setting is optional; command-line f
 | `autoReload` | `true` | Show changes written by harness scripts in the open Power BI Desktop |
 | `pageWidth`, `visualGap` | `1920`, `16` | Page width and smallest distance between visuals, in px. The page height is free |
 | `companionColumnWidth` | `64` | Width in px of a table column that adds meaning to the measure before it (rule L7) |
+| `updateLine` | right corner, no lines | "Data updated" line of each page (rule D1) |
 | `cardPeriods`, `cardColors`, `lowerIsBetter` | `[]`, green/red/gray, `[]` | See [KPI Cards](#kpi-cards) |
 | `header`, `fontSizes`, `fontFamily`, `titleFontFamily`, `chartSpace`, `compactCards` | See `scripts/project_config.py` | See [Header, Font Sizes and Visual Sizes](#header-font-sizes-and-visual-sizes) |
 | `yoyMode` | `"standard"` | `standard` or `maxdate` |
@@ -187,6 +188,24 @@ python harness\scripts\sync_layout.py "source\<report>.Report" --apply  # write 
 | `--snap <px>` | Align edges up to this far apart (default 4) |
 
 Pages narrower than 800 px and hidden pages get no header. A page is also left without one when a chart or card is in the way.
+
+`update_line.py` puts a line such as "Latest data: 12/24/2026 (2 days ago)" in a top corner of every page with data (rule D1). Declare the date columns of each source in `harness.json`; with several, the oldest last day is shown.
+
+```json
+"updateLine": {
+  "corner": "right", "y": 78, "width": 320,
+  "lines": [
+    {"measure": "<Table>.<Measure>", "dates": ["<Table>[<Date column>]"]},
+    {"measure": "<Table>.<Measure B>", "dates": ["<Table B>[<Date column>]"], "pages": ["<page>"]}
+  ]
+}
+```
+
+```powershell
+python harness\scripts\update_line.py "source\<report>.Report"             # preview
+python harness\scripts\update_line.py "source\<report>.Report" --measures  # create the measures, then save and run extract_model.py
+python harness\scripts\update_line.py "source\<report>.Report" --apply     # add the line to the pages
+```
 
 `pair_columns.py` handles tables and matrices (rule L7). A percentage calculated only from the measure right before it, such as its share of the total or its change, becomes narrow and left-aligned next to that measure, and shares its background color scale. It reads `output/semantic_model.json`, so run `extract_model.py` first.
 
