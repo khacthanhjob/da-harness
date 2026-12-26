@@ -24,7 +24,7 @@ Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung
 - Viết bằng ngôn ngữ ở mục `language`. Viết hoa chữ đầu câu, không viết tắt nội bộ, dùng thống nhất một thuật ngữ.
 - Chart có so sánh phải nói rõ so với kỳ nào, trọn kỳ hay chỉ đến ngày có dữ liệu.
 - Thẻ KPI phải có nhãn chỉ số, đơn vị và kỳ so sánh (nếu có so sánh).
-- Card có chỉ số con tạo bằng `harness/scripts/build_card.py`. Tiêu đề, nhãn ▲▼ và màu lấy từ measure; không gắn quy tắc màu bằng tay ở từng card.
+- Card có chỉ số con tạo bằng `harness/scripts/build_card.py`. Tiêu đề, nhãn ▲▼ và màu lấy từ measure; không gắn quy tắc màu bằng tay ở từng card. Cách tổ chức các measure này: `MEASURE_RULES.md`.
 
 | Chưa đạt | Đạt |
 | --- | --- |
@@ -52,7 +52,14 @@ Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung
 - **L2.** Các chart không đè lên nhau. Trường hợp cố ý chuyển qua lại bằng bookmark thì bỏ qua cảnh báo.
 - **L3.** Mép trái và mép trên phải thẳng hàng. Lệch 1–4 px là lỗi căn, không phải chủ ý.
 - **L4.** Tối đa 8 chart, bảng, bản đồ mỗi trang (đổi ở `maxChartsPerPage`). Nhiều hơn thì tách trang hoặc dùng drill-through.
-- Lề trang 24 px, khoảng cách giữa các visual 16 px, cỡ trang giống nhau trong cả báo cáo (mặc định 1600 × 900).
+- **L5.** Mọi trang rộng đúng 1920 px (đổi ở `pageWidth`). Chiều cao không cố định: đặt theo nội dung, bằng mép dưới của visual cuối cùng cộng lề 24 px. Thiếu chỗ thì tăng chiều cao, không ép nhỏ hay dồn sát chart. Trang tooltip (hẹp hơn 800 px) không áp dụng.
+- **L6.** Các chart, bảng và card cạnh nhau luôn cách nhau ít nhất 16 px, cả ngang lẫn dọc (đổi ở `visualGap`). Dùng cùng một khoảng cách trong cả báo cáo.
+- **L7.** Trong bảng và ma trận, cột **bổ nghĩa** cho measure ngay trước nó (tỷ trọng, % thay đổi của chính measure đó) phải đứng sát measure ấy: measure canh phải, cột bổ nghĩa canh trái và hẹp lại còn 64 px (đổi ở `companionColumnWidth`), tiêu đề cột canh theo số. Ví dụ: `528M` `80.9%` `-23.3%`.
+  - Tỷ lệ tính từ hai chỉ số khác nhau là chỉ số riêng, không phải cột bổ nghĩa: giữ khoảng cách và cách canh như các cột khác.
+  - **Mỗi chỉ số một màu nền:** measure và các cột bổ nghĩa của nó dùng chung một dải màu, vì cùng nói về một chỉ số. Chỉ số khác thì màu khác, nhất là khi đứng cạnh nhau. Ô không có giá trị ở cột bổ nghĩa thì không tô.
+  - Đặt cột bổ nghĩa ngay sau measure của nó, không xen cột khác vào giữa. Sửa và kiểm tra bằng `pair_columns.py`.
+- **L8.** Phần tiêu đề và bộ lọc cách chart hoặc card đầu tiên **32 px** (đổi ở `headerGap`), gấp đôi khoảng cách giữa các chart, để mắt tách ngay phần điều khiển với phần số liệu. Tính từ mép dưới của bộ lọc; dòng cập nhật dữ liệu có thể nằm trong khoảng này. Chỉnh bằng `header_gap.py`: cả phần nội dung dời xuống cùng nhau và trang cao thêm, không ép nhỏ chart.
+- Lề trang 24 px. Trang cao hơn màn hình thì đặt **View > Page view > Fit to width** để cuộn dọc mà chữ không bị thu nhỏ.
 - Các KPI cùng hàng có cùng kích thước. Bộ lọc nằm cùng một chỗ trên mọi trang.
 - Mỗi trang trả lời một câu hỏi chính; chart quan trọng nhất lớn nhất và nằm phía trên bên trái.
 
@@ -68,23 +75,55 @@ Mọi trang có cùng một thanh tiêu đề, cùng vị trí và kích thướ
 ```
 
 - Tạo và đồng bộ bằng `harness/scripts/sync_layout.py`, cấu hình ở mục `header` trong `harness.json`. Không kéo tay từng trang.
-- Dòng cập nhật lấy ngày cuối của **toàn bộ** dữ liệu: `CALCULATE(MAX(...), REMOVEFILTERS())`. Nếu chỉ bỏ lọc bảng ngày, dòng này đổi theo các bộ lọc khác đang chọn.
+- **D1.** Trang nào có dữ liệu cũng có **dòng cập nhật dữ liệu** ở đầu trang, canh trái theo lề trang, nằm giữa khoảng cách giữa phần tiêu đề, bộ lọc và chart đầu tiên (đổi sang phải ở `corner`), cùng một chỗ trên mọi trang: `Dữ liệu mới nhất: 24/12/2026 (2 ngày trước)`. Khai báo ở `updateLine`, tạo bằng `update_line.py`. Báo cáo dùng thanh tiêu đề ở trên thì dòng này nằm dưới tên trang.
+  - Ghi ngày cuối **có dữ liệu**, không phải lúc bấm Refresh, kèm số ngày đã qua để thấy ngay dữ liệu có bị trễ không.
+  - Mỗi trang dùng ngày của đúng nguồn dữ liệu trên trang đó. Trang dùng nhiều nguồn thì lấy nguồn cũ nhất.
+  - Lấy ngày cuối của **toàn bộ** dữ liệu: `CALCULATE(MAX(...), REMOVEFILTERS())`. Nếu chỉ bỏ lọc bảng ngày, dòng này đổi theo các bộ lọc khác đang chọn.
+  - Không lấy ngày lớn nhất của bảng ngày: bảng này thường có sẵn cả những ngày chưa tới.
 - Bộ lọc trên thanh đồng bộ lựa chọn giữa các trang (**View > Sync slicers**).
 - Ảnh nền không vẽ sẵn tên trang hay khung chart, để còn đồng bộ được.
 
-### Cỡ chữ và kích thước
+### Font và cỡ chữ
 
 - **F1.** Mỗi loại chữ dùng một cỡ trong cả báo cáo, theo bảng dưới (đổi ở mục `fontSizes` trong `harness.json`).
 - **F2.** Cùng một bộ lọc thì cùng vị trí và kích thước trên mọi trang.
+- **F3.** Cả báo cáo dùng tối đa hai font: **font tiêu đề** cho chữ gọi tên (`titleFontFamily`), **font nội dung** cho số và mọi chữ còn lại (`fontFamily`). Không khai báo thì theo theme, nhưng vẫn phải thống nhất.
 
-| Loại chữ | Cỡ (pt) |
-| --- | --- |
-| Tên trang | 22 |
-| Tên chart | 13 |
-| Nhãn và giá trị bộ lọc, chữ trong chart, chữ trong bảng, chữ phụ trong card | 11 |
-| Dòng cập nhật dữ liệu | 10 |
+| Loại chữ | Mục trong `fontSizes` | Cỡ (pt) | Font | Đậm |
+| --- | --- | --- | --- | --- |
+| Tên trang | `pageTitle` | 24 | Tiêu đề | Có |
+| Số chính của card | `cardValue` | 24; card quan trọng nhất 32 | Nội dung | Có |
+| Nhãn bộ lọc | `filterLabel` | 13 | Tiêu đề | Có |
+| Giá trị bộ lọc | `filterValue` | 12 | Nội dung | Không |
+| Tên chart, tên bảng | `chartTitle` | 12 | Tiêu đề | Có |
+| Tên chỉ số trong card | `cardLabel` | 12 | Tiêu đề | Không |
+| Dòng phụ của card | `cardText` | 11 | Nội dung | Chỉ phần thay đổi |
+| Trục, chú giải, nhãn số, tên phụ của chart | `chartText`, `chartSubtitle` | 11 | Nội dung | Không |
+| Chữ trong bảng | `tableText` | 11 | Nội dung | Tiêu đề cột và dòng tổng |
+| Dòng cập nhật dữ liệu | `updateText` | 10 | Nội dung | Không |
 
-- Số chính của card không ép về một cỡ: card quan trọng nhất có thể lớn hơn.
+- Tên bảng và tên chart cùng một cỡ. Theme thường để hai cỡ khác nhau; script kiểm tra đọc cả theme nên sẽ báo.
+- Phân cấp bằng cỡ và độ đậm theo bảng, không bằng font thứ ba, chữ nghiêng, gạch chân hay viết hoa toàn bộ.
+- Chữ không vừa chỗ thì nới visual, rút ngắn chữ hoặc rút gọn số; không giảm cỡ riêng cho một visual.
+- Số chính của các card cùng hàng có cùng cỡ. `sync_layout.py` không tự đổi `cardValue`, trừ khi khai báo trong `harness.json`.
+- Đặt font và cỡ trong theme trước, rồi chạy `sync_layout.py` để xoá các chỗ đặt riêng còn lệch.
+
+### Khoảng trắng bên trong visual
+
+Khoảng cách **giữa** các visual luôn giữ (L6); khoảng trắng **bên trong** visual thì giảm tối đa để dành chỗ cho dữ liệu. `sync_layout.py` áp dụng cho cả báo cáo, `build_card.py` áp dụng cho card mới.
+
+| Chỗ trống | Giá trị | Đổi ở |
+| --- | --- | --- |
+| Lề trong của chart, bảng | Trên, dưới 8 px; hai bên 12 px | `chartSpace`: `top`, `bottom`, `side` |
+| Quanh tên chart và đường kẻ | 4 px | `chartSpace`: `titleGap` |
+| Trên vùng vẽ | 6 px | `chartSpace`: `plotGap` |
+| Khe giữa các cột, thanh | 25% | `chartSpace`: `barGap` |
+| Lề trong của card; giữa số chính và dòng phụ | 10 và 14 px; 4 px | `compactCards` |
+
+- Card cao vừa nội dung: khoảng 96 px cộng 22 px cho mỗi dòng phụ (cỡ chữ mặc định). Card cũ còn trống phía dưới thì giảm chiều cao rồi kéo các visual bên dưới lên.
+- Bỏ tên trục khi tên chart đã nói rõ, bỏ chú giải khi chỉ có một chuỗi dữ liệu. Đã gắn nhãn số cho mọi điểm thì ẩn trục giá trị.
+- Bảng ít dòng thì giảm chiều cao cho vừa số dòng, không để khung trống.
+- Không giảm đến mức chữ bị cắt "..." hoặc nhãn đè nhau; khi đó nới rộng visual.
 
 ## 4. Khả năng tiếp cận
 
@@ -105,6 +144,8 @@ Mọi trang có cùng một thanh tiêu đề, cùng vị trí và kích thướ
 - Số liệu rút gọn thống nhất trong một trang (cùng triệu hoặc cùng tỷ), tối đa 1–2 số thập phân.
 
 ## 6. Kiểm tra trước khi giao
+
+Nếu Power BI Desktop hiện thanh **Refresh now** thì phải refresh xong rồi mới kiểm tra số và chụp trang, vì các cột tính toán có thể đang là số cũ: `python harness\scripts\desktop_bridge.py refresh "source\<Tên báo cáo>.Report"`. `reload --model` tự làm việc này.
 
 ```powershell
 python harness\scripts\check_report_design.py "source\<Tên báo cáo>.pbix"

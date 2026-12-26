@@ -6,9 +6,9 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-from check_model import check_model, compare_models, unused_measures  # noqa: E402
+from check_model import check_card_rows, check_model, compare_models, unused_measures  # noqa: E402
 from document_measures import render  # noqa: E402
-from report_refs import ReportRefs, load_refs  # noqa: E402
+from report_refs import CardRow, ReportRefs, card_rows, load_refs  # noqa: E402
 
 
 def model(tables=(), columns=(), relationships=(), **measures):
@@ -64,6 +64,95 @@ class CheckModelTest(unittest.TestCase):
         report = used("A")
         report.bookmarks = {"D"}
         self.assertEqual(unused_measures(m, report), ["E"])
+
+    def test_card_rows(self):
+        m = model(A="1", PY="CALCULATE([A], T[x])", Diff="[A] - [PY]", Other="2", OtherDiff="[Other] - 3",
+                  Good="DIVIDE([Diff], [PY])", ByCurrent="DIVIDE([Diff], [A])", Points="FORMAT([Diff], \"0\")",
+                  Foreign="DIVIDE([OtherDiff], [Other])")
+
+        def found(label, color="Diff"):
+            report = ReportRefs(card_rows=[CardRow("Trang", "A", "PY", label, {color})])
+            return [code for _, code, _, _ in check_card_rows(m, report)]
+
+        self.assertEqual(found("Good"), [])
+        self.assertEqual(found("Points"), [])
+        self.assertEqual(found("Foreign"), ["K1"])
+        self.assertEqual(found("Good", "OtherDiff"), ["K2"])
+        self.assertEqual(found("Good", "PY"), ["K2"])
+        self.assertEqual(found("ByCurrent"), ["K3"])
+
+    def test_compared_value_as_text(self):
+        m = model(A="1", PY="CALCULATE([A], T[x])", Label="DIVIDE([A] - [PY], [PY])", Text='FORMAT([PY], "0")',
+                  Direct='FORMAT(LastMonth([A]), "0")', B="2", OtherText='FORMAT([B], "0")', PM="CALCULATE([A], T[y])")
+
+        def found(value, *more):
+            rows = [CardRow("Trang", "A", value, "Label", set()), *more]
+            return [code for _, code, _, _ in check_card_rows(m, ReportRefs(card_rows=rows))]
+
+        self.assertEqual(found("Text"), [])
+        self.assertEqual(found("Direct"), [])
+        self.assertEqual(found("PM"), ["K1"])
+        self.assertEqual(found("OtherText"), ["K1"])
+        self.assertEqual(found("OtherText", CardRow("Trang", "B", "B", "OtherText", set())), ["K4"])
+
+    def test_formats_and_functions_count_as_dependencies(self):
+        m = model(A="1", PY="LastYear([A])", Rate="Growth ([A])", Change="[A] - [PY]", Other="LastYear([B])", B="2")
+        m["measures"][3]["formatStringExpression"] = "Text([Rate])"
+
+        def found(value, color):
+            rows = [CardRow("Trang", "A", value, "Change", {color})]
+            return [code for _, code, _, _ in check_card_rows(m, ReportRefs(card_rows=rows))]
+
+        self.assertEqual(found("PY", "Rate"), [])
+        self.assertEqual(found("PY", "Other"), ["K2"])
+        self.assertEqual(found("PY", "PY"), ["K2"])
+        self.assertNotIn("Rate", unused_measures(m, ReportRefs(places={"Change": {"x"}})))
+
+    def test_title_with_the_compared_value(self):
+        m = model(A="1", PY="CALCULATE([A], T[x])", Diff="[A] - [PY]", Label="DIVIDE([Diff], [PY])", Title='"t"',
+                  Compare="[Title] & [PY]", Other="2", OtherLabel="[Other] - 3")
+
+        def found(title, label, color):
+            report = ReportRefs(card_rows=[CardRow("Trang", "A", title, label, {color}, in_title=True)])
+            return [code for _, code, _, _ in check_card_rows(m, report)]
+
+        self.assertEqual(found("Compare", "Label", "Diff"), [])
+        self.assertEqual(found("Compare", "OtherLabel", "Diff"), ["K1"])
+        self.assertEqual(found("Compare", "Label", "A"), ["K2"])
+        self.assertEqual(found("Title", "PY", "A"), [])
+
+    def test_rows_of_another_measure_and_circles(self):
+        def found(m, *rows):
+            return [code for _, code, _, _ in check_card_rows(m, ReportRefs(card_rows=list(rows)))]
+
+        texts = {"A": "1", "B": "2", "BPY": "CALCULATE([B], T[x])", "BText": '"PY: " & [BPY]', "Label": "[A] - 1",
+                 "BLabel": "[B] - [BPY]", "Direct": '"LM: " & LastMonth([A])'}
+        own = CardRow("Trang", "B", "BText", "BLabel", set(), in_title=True)
+        self.assertEqual(found(model(**texts), own, CardRow("Trang", "A", "BText", "Label", set(), in_title=True)), ["K4"])
+        self.assertEqual(found(model(**texts), CardRow("Trang", "A", "Direct", "Label", set(), in_title=True)), [])
+        circle = model(A="IF([Color] = 1, 1)", PY="CALCULATE([A], T[x])", Label="DIVIDE([A] - [PY], [PY])", Color="1")
+        self.assertIn("K5", found(circle, CardRow("Trang", "A", "PY", "Label", {"Color"})))
+
+    def test_leftover_card_settings_are_ignored(self):
+        def field(name):
+            return {"expr": {"Measure": {"Property": name}}}
+
+        def entry(main, row, **properties):
+            return {"selector": {"metadata": main, "id": row}, "properties": properties}
+
+        visual = {
+            "visualType": "cardVisual",
+            "projections": {"Data": [{"queryRef": "T.Old name"}]},
+            "prototypeQuery": {"Select": [{"Name": "T.Old name", "Measure": {"Property": "A"}}]},
+            "objects": {
+                "referenceLabel": [entry("T.Old name", "1", value=field("PY")), entry("T.Old name", "2"),
+                                   entry("T.Old name", "3", value=field("Share")), entry("T.Gone", "4", value=field("X"))],
+                "referenceLabelDetail": [entry("T.Old name", i, detailValue=field("Label")) for i in "123"]
+                + [entry("T.Old name", "3", show={"expr": {"Literal": {"Value": "false"}}}),
+                   entry("T.Gone", "4", detailValue=field("Label"))],
+            },
+        }
+        self.assertEqual(list(card_rows(visual, "Trang")), [CardRow("Trang", "A", "PY", "Label", set())])
 
     def test_expired_date_table(self):
         def dates(year):

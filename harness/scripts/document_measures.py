@@ -39,7 +39,9 @@ def render(model: Dict[str, Any], report: Optional[ReportRefs], title: str) -> s
         lines += ["", f"### {m['name']}", "", m.get("description") or "_Chưa có mô tả._", ""]
         if m.get("displayFolder"):
             lines.append(f"- Thư mục: {m['displayFolder']}")
-        if m.get("formatString"):
+        if m.get("formatStringExpression"):
+            lines.append("- Định dạng: động, tính bằng DAX")
+        elif m.get("formatString"):
             lines.append(f"- Định dạng: `{m['formatString']}`")
         if report:
             places = sorted(report.places.get(m["name"], ()))

@@ -1,15 +1,17 @@
-"""Give every page the same header, font sizes and visual sizes (.pbip report in PBIR format).
+"""Give every page the same header, font sizes, inner spacing and visual sizes (.pbip report in PBIR format).
 
 Header: logo | page title over the "data updated" line | filters, at one place on every page.
 Existing titles, update cards and filters are moved and kept (with their selections).
 A missing title or update line is created; missing filters only with --add-filters,
 because a filter synced with other pages changes the numbers on this one. Fonts follow `fontSizes`. Edges that are almost aligned are
-snapped together, so neighbouring charts get equal sizes.
+snapped together, so neighbouring charts get equal sizes. Empty space inside charts, tables and cards is reduced to
+`chartSpace` and `compactCards`, which leaves more room for the data.
 
 Usage: python harness/scripts/sync_layout.py <Name.Report> [--apply] [--no-header] [--add-filters]
        [--page <page>] [--snap <px>]
-Without --apply it only lists the changes. Close the report in Power BI Desktop first.
-Settings in harness.json: header, fontSizes, fontFamily.
+Without --apply it only lists the changes. If the report is open in Power BI Desktop, the changes show up there
+(setting `autoReload`), unless Desktop has unsaved work.
+Settings in harness.json: header, fontSizes, fontFamily, titleFontFamily, chartSpace, compactCards.
 """
 from __future__ import annotations
 
@@ -24,7 +26,8 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_card import VISUAL_SCHEMA, literal  # noqa: E402
+from build_card import CARD_SPACE, VISUAL_SCHEMA, literal  # noqa: E402
+from desktop_bridge import apply_changes  # noqa: E402
 from project_config import DEFAULTS, ConfigError, ProjectConfig, load_config  # noqa: E402
 
 FILTER_TYPES = {"slicer", "advancedSlicerVisual"}
@@ -32,14 +35,20 @@ FILTER_TYPES = {"slicer", "advancedSlicerVisual"}
 BACKGROUND_TYPES = {"image", "shape", "basicShape", "textbox", "actionButton"}
 MIN_PAGE_WIDTH = 800  # narrower pages are tooltips
 TITLE_HEIGHT_SHARE = 0.68
+# Text that names something uses the title font; numbers and everything else the content font.
+TITLE_ROLES = {"pageTitle", "chartTitle", "cardLabel", "filterLabel"}
 
 AXIS_CHARTS = {
     "lineChart", "areaChart", "stackedAreaChart", "hundredPercentStackedAreaChart", "barChart", "clusteredBarChart",
     "hundredPercentStackedBarChart", "columnChart", "clusteredColumnChart", "hundredPercentStackedColumnChart",
     "lineClusteredColumnComboChart", "lineStackedColumnComboChart", "ribbonChart", "waterfallChart",
 }
+# The axis on the right has its own font settings, kept in a different place by each kind of chart.
+COMBO_CHARTS = {t for t in AXIS_CHARTS if t.endswith("ComboChart")}
+RIGHT_AXIS_CHARTS = {"lineChart", "areaChart", "stackedAreaChart"}
 SHARE_CHARTS = {"pieChart", "donutChart", "funnel"}
 TABLES = {"tableEx", "pivotTable"}
+BAR_CHARTS = {t for t in AXIS_CHARTS if "bar" in t.lower() or "column" in t.lower()}
 
 
 def font_parts(visual_type: str) -> List[Tuple[str, str, str, str]]:
@@ -51,7 +60,7 @@ def font_parts(visual_type: str) -> List[Tuple[str, str, str, str]]:
     if visual_type == "cardVisual":
         return [
             ("cardValue", "value", "fontSize", "fontFamily"),
-            ("cardText", "label", "fontSize", "fontFamily"),
+            ("cardLabel", "label", "fontSize", "fontFamily"),
             ("cardText", "referenceLabelTitle", "titleFontSize", "titleFontFamily"),
             ("cardText", "referenceLabelValue", "valueFontSize", "valueFontFamily"),
             ("cardText", "referenceLabelDetail", "detailFontSize", "detailFontFamily"),
@@ -71,7 +80,12 @@ def font_parts(visual_type: str) -> List[Tuple[str, str, str, str]]:
         return [("tableText", name, "fontSize", "fontFamily") for name in names]
     else:
         return []
-    return [("chartText", name, "fontSize", "fontFamily") for name in names]
+    parts = [("chartText", name, "fontSize", "fontFamily") for name in names]
+    if visual_type in COMBO_CHARTS:
+        parts.append(("chartText", "valueAxis", "secFontSize", "secFontFamily"))
+    elif visual_type in RIGHT_AXIS_CHARTS:
+        parts.append(("chartText", "y2Axis", "secFontSize", "secFontFamily"))
+    return parts
 
 
 def has_chart_title(visual_type: str) -> bool:
@@ -86,16 +100,13 @@ def number(value: Any) -> Optional[float]:
         return None
 
 
-def font_sizes(visual_type: str, objects: Dict[str, Any], containers: Dict[str, Any]) -> Iterator[Tuple[str, float]]:
-    """(role, size) for every font size set on the visual itself."""
-    parts = [(role, objects.get(name, []), size) for role, name, size, _ in font_parts(visual_type)]
+def text_parts(visual_type: str) -> List[Tuple[str, str, str, str, str]]:
+    """(role, "objects" or "visualContainerObjects", object, size property, font property) of all text of a visual."""
+    parts = [(role, "objects", *rest) for role, *rest in font_parts(visual_type)]
     if has_chart_title(visual_type):
-        parts.append(("chartTitle", containers.get("title", []), "fontSize"))
-    for role, items, size in parts:
-        for item in items:
-            value = number(item.get("properties", {}).get(size))
-            if value is not None:
-                yield role, value
+        parts += [("chartTitle", "visualContainerObjects", "title", "fontSize", "fontFamily"),
+                  ("chartSubtitle", "visualContainerObjects", "subTitle", "fontSize", "fontFamily")]
+    return parts
 
 
 def set_property(objects: Dict[str, Any], name: str, prop: str, value: Any, default_id: bool = False) -> None:
@@ -115,17 +126,45 @@ def set_property(objects: Dict[str, Any], name: str, prop: str, value: Any, defa
             item["properties"][prop] = literal(value)
 
 
-def sync_fonts(visual: Dict[str, Any], sizes: Dict[str, Optional[float]], family: Optional[str]) -> None:
+def sync_space(visual: Dict[str, Any], space: Dict[str, Optional[float]], compact_cards: bool) -> None:
+    """Reduce the empty space inside a visual."""
     kind = visual["visualType"]
-    parts = [(role, "objects", *rest) for role, *rest in font_parts(kind)]
-    if has_chart_title(kind):
-        parts.append(("chartTitle", "visualContainerObjects", "title", "fontSize", "fontFamily"))
-    for role, where, name, size_prop, family_prop in parts:
+    if kind == "cardVisual" and compact_cards:
+        for name, values in CARD_SPACE.items():
+            if name == "referenceLabelLayout" and "referenceLabel" not in visual.get("objects", {}):
+                continue
+            for prop, value in values.items():
+                set_property(visual.setdefault("objects", {}), name, prop, value, default_id=True)
+    if not has_chart_title(kind):
+        return
+    containers = visual.setdefault("visualContainerObjects", {})
+    gap, plot = space["titleGap"], space["plotGap"]
+    settings = [
+        ("padding", "top", space["top"]), ("padding", "bottom", space["bottom"]),
+        ("padding", "left", space["side"]), ("padding", "right", space["side"]),
+        ("spacing", "spaceBelowTitle", gap), ("spacing", "spaceBelowSubTitle", gap),
+        ("spacing", "spaceAboveDivider", gap), ("spacing", "spaceAbovePlotArea", plot),
+        # Without this, Power BI ignores the other gaps.
+        ("spacing", "customizeSpacing", None if gap is None and plot is None else True),
+    ]
+    for name, prop, value in settings:
+        if value is not None:
+            set_property(containers, name, prop, value)
+    if kind in BAR_CHARTS and space["barGap"] is not None:
+        set_property(visual.setdefault("objects", {}), "categoryAxis", "innerPadding", space["barGap"])
+
+
+def sync_fonts(
+    visual: Dict[str, Any], sizes: Dict[str, Optional[float]], family: Optional[str], title_family: Optional[str] = None
+) -> None:
+    kind = visual["visualType"]
+    for role, where, name, size_prop, family_prop in text_parts(kind):
         by_default_id = kind in ("cardVisual", "advancedSlicerVisual") and where == "objects"
+        font = (title_family or family) if role in TITLE_ROLES else family
         if sizes.get(role) is not None:
             set_property(visual.setdefault(where, {}), name, size_prop, sizes[role], by_default_id)
-        if family:
-            set_property(visual.setdefault(where, {}), name, family_prop, family, by_default_id)
+        if font:
+            set_property(visual.setdefault(where, {}), name, family_prop, font, by_default_id)
 
 
 # --- Pages -----------------------------------------------------------------
@@ -254,7 +293,7 @@ def header_width(page: Dict[str, Any], header: Dict[str, Any]) -> float:
 def build_header(
     page_dir: Path, page: Dict[str, Any], items: List[Item], header: Dict[str, Any],
     sizes: Dict[str, Any], family: Optional[str], logo_resource: Optional[str],
-    new_filters: Optional[Dict[str, Dict[str, Any]]],
+    new_filters: Optional[Dict[str, Dict[str, Any]]], title_family: Optional[str] = None,
 ) -> Tuple[List[Item], str, List[str]]:
     """Place the header parts.
 
@@ -288,7 +327,7 @@ def build_header(
     title = adopt(
         (i for i in free if i.type == "textbox" and i.position["y"] < bottom), "title", title_visual(page["displayName"]))
     title.place(x, y, width - filters_width, title_height)
-    set_text_style(title.data["visual"], sizes["pageTitle"], family)
+    set_text_style(title.data["visual"], sizes["pageTitle"], title_family or family)
 
     measures = header["updateMeasures"]
     if measures:
@@ -396,6 +435,7 @@ def sync_page(
 ) -> Tuple[List[Item], List[str]]:
     """All visuals of a page after syncing, and notes for the user."""
     sizes = {**DEFAULTS["fontSizes"], **config["fontSizes"]}
+    space = {**DEFAULTS["chartSpace"], **config["chartSpace"]}
     header = {**DEFAULTS["header"], **config["header"]}
     items = [Item(path) for path in sorted(page_dir.glob("visuals/*/visual.json"))]
     notes: List[str] = []
@@ -403,7 +443,8 @@ def sync_page(
     if with_header and page["width"] >= MIN_PAGE_WIDTH and page.get("visibility") != "HiddenInViewMode":
         before = {id(item): copy.deepcopy(item.data) for item in items}
         parts, reason, missing = build_header(
-            page_dir, page, items, header, sizes, config["fontFamily"], logo_resource, new_filters)
+            page_dir, page, items, header, sizes, config["fontFamily"], logo_resource, new_filters,
+            config["titleFontFamily"])
         if reason:
             for item in items:
                 item.data = before[id(item)]
@@ -411,10 +452,12 @@ def sync_page(
         if missing:
             notes.append(f"trang không có bộ lọc: {', '.join(missing)} (thêm bằng --add-filters nếu cần)")
         items += [part for part in parts if part.original is None]
+    update_lines = [i for i in items if len(i.fields) == 1 and i.fields[0] in config.update_measures()]
     for item in items:
-        if "visual" in item.data:
-            sync_fonts(item.data["visual"], sizes, config["fontFamily"])
-    movable = [i for i in items if i.free and i not in parts and i.type not in BACKGROUND_TYPES]
+        if "visual" in item.data and item not in update_lines:
+            sync_fonts(item.data["visual"], sizes, config["fontFamily"], config["titleFontFamily"])
+            sync_space(item.data["visual"], space, config["compactCards"] and item not in parts)
+    movable = [i for i in items if i.free and i not in parts and i not in update_lines and i.type not in BACKGROUND_TYPES]
     right_edge = header["x"] + header_width(page, header)
     if movable and not snap_sizes(movable, snap, header["x"], right_edge):
         notes.append("giữ nguyên kích thước: nắn thẳng sẽ làm visual đè lên nhau")
@@ -440,7 +483,7 @@ def describe(item: Item) -> str:
     old, new = ([round(p[k], 1) for k in keys] for p in (item.original["position"], item.position))
     if old != new:
         return f"đổi chỗ  {item.type} {name}: {old} -> {new}"
-    return f"cỡ chữ   {item.type} {name}"
+    return f"định dạng {item.type} {name}"
 
 
 def main() -> int:
@@ -477,12 +520,12 @@ def main() -> int:
             print(f"\n[{page['displayName']}] {len(changed)} visual thay đổi")
             for note in notes:
                 print(f"  NHẮC {note}")
-            only_fonts = sum(describe(item).startswith("cỡ chữ") for item in changed)
-            if only_fonts:
-                print(f"  cỡ chữ   {only_fonts} visual chỉ đổi font hoặc cỡ chữ")
+            only_format = sum(describe(item).startswith("định dạng") for item in changed)
+            if only_format:
+                print(f"  định dạng {only_format} visual chỉ đổi chữ hoặc khoảng trắng bên trong")
             for item in changed:
                 text = describe(item)
-                if not text.startswith("cỡ chữ"):
+                if not text.startswith("định dạng"):
                     print(f"  {text}")
                 if args.apply:
                     item.path.parent.mkdir(parents=True, exist_ok=True)
@@ -492,6 +535,8 @@ def main() -> int:
         return 1
     print(f"\n{'Đã ghi' if args.apply else 'Mới xem trước, chưa ghi:'} {total} visual."
           + ("" if args.apply else " Thêm --apply để ghi."))
+    if args.apply and total and config["autoReload"]:
+        print(apply_changes(args.report)[1])
     return 0
 
 

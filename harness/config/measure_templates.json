@@ -1,6 +1,14 @@
 {
   "description": "Default DAX, naming and display-folder templates for derived measures.",
   "defaultDateColumn": "'Date'[Date]",
+  "numberFormats": {
+    "vi": "VAR size = ABS(amount)\nVAR number =\n    SWITCH(\n        TRUE(),\n        size >= 1000000000, \"#,0,,,.0\"\" tỷ\"\"\",\n        size >= 1000000, \"#,0,,.0\"\" tr\"\"\",\n        size < 10 && amount <> INT(amount), \"#,0.00\",\n        size < 1000 && amount <> INT(amount), \"#,0.0\",\n        \"#,0\"\n    )",
+    "en": "VAR size = ABS(amount)\nVAR number =\n    SWITCH(\n        TRUE(),\n        size >= 1000000000, \"#,0,,,.0\"\"bn\"\"\",\n        size >= 1000000, \"#,0,,.0\"\"M\"\"\",\n        size >= 1000, \"#,0,.0\"\"K\"\"\",\n        size < 10 && amount <> INT(amount), \"#,0.00\",\n        size < 1000 && amount <> INT(amount), \"#,0.0\",\n        \"#,0\"\n    )"
+  },
+  "pointUnits": {
+    "vi": " điểm %",
+    "en": " pp"
+  },
   "periods": {
     "PY": {
       "label": "Previous Year",
@@ -135,6 +143,7 @@
             "diff",
             "diff_pct"
           ],
+          "daxTemplatePoints": "VAR up_arrow   = UNICHAR(9650)\nVAR down_arrow = UNICHAR(9660)\nVAR vs_value   = [{period_measure}]\nVAR diff       = [{diff_measure}]\nVAR points     = FORMAT(diff * 100, \"#,##0.0\") & \"{point_unit}\"\nRETURN\nSWITCH(\n    TRUE(),\n    ISBLANK(vs_value), \"–\",\n    diff < 0, points & \" \" & down_arrow,\n    diff > 0, points & \" \" & up_arrow,\n    points\n)",
           "daxTemplate": "VAR up_arrow     = UNICHAR(9650)\nVAR down_arrow   = UNICHAR(9660)\nVAR diff         = [{diff_measure}]\nVAR diff_percent = [{diff_pct_measure}]\nVAR pct          = FORMAT(diff_percent, \"#,##0%\")\nRETURN\nSWITCH(\n    TRUE(),\n    ISBLANK(diff_percent), \"–\",\n    diff < 0, pct & \" \" & down_arrow,\n    diff > 0, pct & \" \" & up_arrow,\n    pct\n)"
         },
         "title": {
@@ -144,6 +153,32 @@
           "displayFolderPattern": "Card Title",
           "formatString": "",
           "dependsOn": []
+        },
+        "compare": {
+          "step": 5,
+          "role": "compare",
+          "namePattern": "# Compare {clean_base} {period}",
+          "displayFolderPattern": "Compare {period}",
+          "formatString": "{origin_format}",
+          "dependsOn": [
+            "period"
+          ],
+          "daxTemplate": "[{period_measure}]",
+          "formatExpression": "VAR amount = [{compare_measure}]\n{number_format}\nRETURN\nnumber"
+        },
+        "change": {
+          "step": 6,
+          "role": "change",
+          "namePattern": "# Change {clean_base} {period}",
+          "displayFolderPattern": "Change {period}",
+          "formatString": "",
+          "dependsOn": [
+            "diff",
+            "diff_pct",
+            "compare"
+          ],
+          "daxTemplate": "IF(NOT ISBLANK([{compare_measure}]), [{diff_measure}])",
+          "formatExpression": "VAR amount = [{diff_measure}]\n{change_number}\nVAR rate = [{diff_pct_measure}]\nVAR rate_text =\n    SWITCH(\n        TRUE(),\n        ISBLANK(rate), \"–\",\n        ABS(rate) >= 10, \">999%\",\n        FORMAT(ABS(rate), \"0.0%\", USERCULTURE())\n    )\nRETURN\n\"\"\"(+\"\"\" & number & \"\"\" | \" & rate_text & \" \" & UNICHAR(9650) & \")\"\";\"\n    & \"\"\"(-\"\"\" & number & \"\"\" | \" & rate_text & \" \" & UNICHAR(9660) & \")\"\";\"\n    & \"\"\"(\"\"\" & number & \"\"\" | \" & rate_text & \")\"\"\""
         },
         "color": {
           "step": 4,
@@ -207,6 +242,7 @@
             "period",
             "diff"
           ],
+          "daxTemplatePoints": "VAR up_arrow   = UNICHAR(9650)\nVAR down_arrow = UNICHAR(9660)\nVAR vs_value   = [{period_measure}]\nVAR diff       = [{diff_measure}]\nVAR points     = FORMAT(diff * 100, \"#,##0.0\") & \"{point_unit}\"\nRETURN\nSWITCH(\n    TRUE(),\n    ISBLANK(vs_value), \"–\",\n    diff < 0, points & \" \" & down_arrow,\n    diff > 0, points & \" \" & up_arrow,\n    points\n)",
           "daxTemplate": "VAR up_arrow      = UNICHAR(9650)\nVAR down_arrow    = UNICHAR(9660)\nVAR diff          = [{diff_measure}]\nVAR targetpercent = DIVIDE(diff, ABS([{period_measure}]))\nVAR pct           = FORMAT(targetpercent, \"#,##0%\")\nRETURN\nSWITCH(\n    TRUE(),\n    ISBLANK(targetpercent), \"–\",\n    diff < 0, pct & \" \" & down_arrow,\n    diff > 0, pct & \" \" & up_arrow,\n    pct\n)"
         },
         "title": {
@@ -216,6 +252,32 @@
           "displayFolderPattern": "Card Title",
           "formatString": "",
           "dependsOn": []
+        },
+        "compare": {
+          "step": 5,
+          "role": "compare",
+          "namePattern": "# Compare {period} {clean_base}",
+          "displayFolderPattern": "{period} Compare",
+          "formatString": "{origin_format}",
+          "dependsOn": [
+            "period"
+          ],
+          "daxTemplate": "[{period_measure}]",
+          "formatExpression": "VAR amount = [{compare_measure}]\n{number_format}\nRETURN\nnumber"
+        },
+        "change": {
+          "step": 6,
+          "role": "change",
+          "namePattern": "# Change {period} {clean_base}",
+          "displayFolderPattern": "{period} Change",
+          "formatString": "",
+          "dependsOn": [
+            "diff",
+            "diff_pct",
+            "compare"
+          ],
+          "daxTemplate": "IF(NOT ISBLANK([{compare_measure}]), [{diff_measure}])",
+          "formatExpression": "VAR amount = [{diff_measure}]\n{change_number}\nVAR rate = [{diff_pct_measure}]\nVAR rate_text =\n    SWITCH(\n        TRUE(),\n        ISBLANK(rate), \"–\",\n        ABS(rate) >= 10, \">999%\",\n        FORMAT(ABS(rate), \"0.0%\", USERCULTURE())\n    )\nRETURN\n\"\"\"(+\"\"\" & number & \"\"\" | \" & rate_text & \" \" & UNICHAR(9650) & \")\"\";\"\n    & \"\"\"(-\"\"\" & number & \"\"\" | \" & rate_text & \" \" & UNICHAR(9660) & \")\"\";\"\n    & \"\"\"(\"\"\" & number & \"\"\" | \" & rate_text & \")\"\"\""
         },
         "color": {
           "step": 4,

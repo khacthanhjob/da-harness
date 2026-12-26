@@ -36,6 +36,18 @@ DEFAULTS: Dict[str, Any] = {
     # Limits of check_report_design.py.
     "maxChartsPerPage": 8,
     "minTitleWords": 4,
+    # Page layout, in px. The page height is free: it follows the content.
+    "pageWidth": 1920,
+    "visualGap": 16,
+    # Between the header (title, filters) and the first chart or card. See header_gap.py.
+    "headerGap": 32,
+    # Width of a table column that adds meaning to the measure before it. See pair_columns.py.
+    "companionColumnWidth": 64,
+    # After a script writes a report, show the change in the open Power BI Desktop. See desktop_bridge.py.
+    "autoReload": True,
+    # After a model reload, press "Refresh now" if Desktop asks for it. The button text follows Desktop's language.
+    "autoRefresh": True,
+    "refreshButton": "Refresh now",
     "style": "modern",
     # Comparison periods are the project's choice; nothing is created for a period that is not listed.
     "periods": [],
@@ -57,13 +69,21 @@ DEFAULTS: Dict[str, Any] = {
         "filters": [],
         "filterWidth": 100, "filterGap": 8,
     },
+    # "Data updated" line below the header of every page. See update_line.py for `lines`.
+    "updateLine": {"corner": "left", "y": None, "width": 320, "height": 20, "lines": []},
     # In pt; null = leave as it is.
     "fontSizes": {
-        "pageTitle": 22, "updateText": 10, "filterLabel": 11, "filterValue": 11, "chartTitle": 13,
-        "chartText": 11, "tableText": 11, "cardText": 11, "cardValue": None,
+        "pageTitle": 24, "updateText": 10, "filterLabel": 13, "filterValue": 12, "chartTitle": 12,
+        "chartSubtitle": 11, "chartText": 11, "tableText": 11, "cardLabel": 12, "cardText": 11, "cardValue": None,
     },
-    # null = the theme's fonts.
+    # Empty space inside charts and tables, in px; barGap is the gap between bars in %. null = leave as it is.
+    "chartSpace": {"top": 8, "side": 12, "bottom": 8, "titleGap": 4, "plotGap": 6, "barGap": 25},
+    # Same small margins and gaps in every card.
+    "compactCards": True,
+    # null = the theme's fonts. titleFontFamily is for titles and labels (TITLE_ROLES in
+    # sync_layout.py); null = the same as fontFamily.
     "fontFamily": None,
+    "titleFontFamily": None,
     # Classification hints where formulas are not enough.
     # {"<measure>": "<role>"}, with a role of build_measure_graph.MEASURE_ROLES.
     "measureRoles": {},
@@ -97,6 +117,11 @@ class ProjectConfig:
     def templates_path(self) -> Path:
         custom = self["measureTemplates"]
         return self.root / custom if custom else HARNESS_DIR / "config" / "measure_templates.json"
+
+    def update_measures(self) -> set[str]:
+        """"Table.Measure" of every card that shows up to which day the data goes."""
+        return {*({**DEFAULTS["header"], **self["header"]}["updateMeasures"]),
+                *(line["measure"] for line in {**DEFAULTS["updateLine"], **self["updateLine"]}["lines"])}
 
     def names(self, key: str) -> set[str]:
         """A list setting as lower-case names."""

@@ -47,8 +47,15 @@ Found from the current folder upwards. Every setting is optional; command-line f
 | `themeOverrides` | `null` | JSON with changes that `apply_theme_overrides.py` merges into a theme |
 | `designRules` | `null` | The project's own design rules, added to `design/DESIGN_RULES.md` |
 | `maxChartsPerPage`, `minTitleWords` | `8`, `4` | Limits of the design checker |
+| `autoReload` | `true` | Show changes written by harness scripts in the open Power BI Desktop |
+| `autoRefresh` | `true` | Press "Refresh now" after a model reload, if Desktop asks for it |
+| `refreshButton` | `"Refresh now"` | Text of that button in the language of your Desktop |
+| `pageWidth`, `visualGap` | `1920`, `16` | Page width and smallest distance between visuals, in px. The page height is free |
+| `headerGap` | `32` | Distance from the title and filters to the first chart or card, in px (rule L8) |
+| `companionColumnWidth` | `64` | Width in px of a table column that adds meaning to the measure before it (rule L7) |
+| `updateLine` | left, no lines | "Data updated" line of each page (rule D1) |
 | `cardPeriods`, `cardColors`, `lowerIsBetter` | `[]`, green/red/gray, `[]` | See [KPI Cards](#kpi-cards) |
-| `header`, `fontSizes`, `fontFamily` | See `scripts/project_config.py` | See [Header, Font Sizes and Visual Sizes](#header-font-sizes-and-visual-sizes) |
+| `header`, `fontSizes`, `fontFamily`, `titleFontFamily`, `chartSpace`, `compactCards` | See `scripts/project_config.py` | See [Header, Font Sizes and Visual Sizes](#header-font-sizes-and-visual-sizes) |
 | `yoyMode` | `"standard"` | `standard` or `maxdate` |
 | `measureTemplates` | `null` | Own copy of `config/measure_templates.json`, for other naming or DAX |
 | `factTables` | `[]` | Fact tables not named `fact...` |
@@ -141,9 +148,13 @@ python harness\scripts\build_measure_graph.py --model-json output\semantic_model
 | Group | Layer | Example |
 | --- | --- | --- |
 | Calculation | `period`, `diff`, `diff_pct` | Last year's value, difference, difference % |
-| Display | `title` | `Cùng kỳ đến 11/10/2024:` (one per period, shared by all cards) |
-| Display | `label` | `17% ▲`, or `–` when there is nothing to compare with |
+| Display | `title` | `Cùng kỳ đến 11/10/2024:` (one per period, shared by all cards): left side of a row |
+| Display | `compare` | `1.2 tỷ`, the compared value: right side of a row |
+| Display | `change` | `(+0.2 tỷ \| 17.0% ▲)`, difference and rate: right behind the compared value |
+| Display | `label` | `17% ▲`, or `–` when there is nothing to compare with. Text, not used on cards: ask for it with `--layers label` |
 | Display | `color` | Good, bad or neutral color, always from the same difference as the label |
+
+How the measures are organized, named and calculated: [`design/MEASURE_RULES.md`](design/MEASURE_RULES.md). `compare` and `change` return **numbers**. Units, sign, rate and arrow come from a dynamic format string (compatibility level 1601 or later), so decimal separators follow the language of the reader. For a measure that is itself a percentage (its format string contains `%`), the difference is in percentage points, e.g. `(+2.5 điểm % | 12.5% ▲)`.
 
 Create the measures in the open report, then save with Ctrl+S (without `--apply` nothing is written):
 
@@ -151,7 +162,7 @@ Create the measures in the open report, then save with Ctrl+S (without `--apply`
 python harness\scripts\build_card.py --origin "Measure A=Label A" --origin "Measure B=Label B" --validate-dax --apply
 ```
 
-Then add the card to a page. This needs a `.pbip` project whose report is in PBIR format, closed in Power BI Desktop unless the auto-reload watcher is running:
+Then add the card to a page. This needs a `.pbip` project whose report is in PBIR format. If the report is open in Power BI Desktop, the card appears there right away:
 
 ```powershell
 python harness\scripts\build_card.py --origin "Measure A=Label A" --origin "Measure B=Label B" --model output\semantic_model.json --report "source\<report>.Report" --page "<page>"
@@ -165,7 +176,7 @@ Settings in `harness.json`: `cardPeriods` (periods on the card), `cardColors` (`
 
 ## Header, Font Sizes and Visual Sizes
 
-`sync_layout.py` gives every page of a `.pbip` report (PBIR format) the same header (logo, page title, date of the latest data, filters), one font size per kind of text, and equal sizes for visuals whose edges almost line up. Close the report in Power BI Desktop and keep a copy or a commit first.
+`sync_layout.py` gives every page of a `.pbip` report (PBIR format) the same header (logo, page title, date of the latest data, filters), one font size per kind of text, little empty space inside charts, tables and cards, and equal sizes for visuals whose edges almost line up. Keep a copy or a commit first. If the report is open in Power BI Desktop, save it before running with `--apply`; the changes then appear there right away.
 
 ```powershell
 python harness\scripts\sync_layout.py "source\<report>.Report"          # list the changes
@@ -175,11 +186,43 @@ python harness\scripts\sync_layout.py "source\<report>.Report" --apply  # write 
 | Flag | Description |
 | --- | --- |
 | `--page "<page>"` | Only this page |
-| `--no-header` | Only font sizes and visual sizes |
+| `--no-header` | Only font sizes, inner spacing and visual sizes |
 | `--add-filters` | Also create header filters on pages that lack them. They are synced with the other pages, so the numbers on that page can change |
 | `--snap <px>` | Align edges up to this far apart (default 4) |
 
 Pages narrower than 800 px and hidden pages get no header. A page is also left without one when a chart or card is in the way.
+
+`update_line.py` puts a line such as "Latest data: 12/24/2026 (2 days ago)" on the left of every page with data, in the middle of the gap between the filters and the first chart (rule D1). Run `header_gap.py` first. Declare the date columns of each source in `harness.json`; with several, the oldest last day is shown.
+
+```json
+"updateLine": {
+  "corner": "left", "width": 320,
+  "lines": [
+    {"measure": "<Table>.<Measure>", "dates": ["<Table>[<Date column>]"]},
+    {"measure": "<Table>.<Measure B>", "dates": ["<Table B>[<Date column>]"], "pages": ["<page>"]}
+  ]
+}
+```
+
+```powershell
+python harness\scripts\update_line.py "source\<report>.Report"             # preview
+python harness\scripts\update_line.py "source\<report>.Report" --measures  # create the measures, then save and run extract_model.py
+python harness\scripts\update_line.py "source\<report>.Report" --apply     # add the line to the pages
+```
+
+`header_gap.py` keeps the title and filters clearly apart from the content (rule L8). All content moves down together and the page grows by the same distance.
+
+```powershell
+python harness\scripts\header_gap.py "source\<report>.Report"          # preview
+python harness\scripts\header_gap.py "source\<report>.Report" --apply
+```
+
+`pair_columns.py` handles tables and matrices (rule L7). A percentage calculated only from the measure right before it, such as its share of the total or its change, becomes narrow and left-aligned next to that measure, and shares its background color scale. It reads `output/semantic_model.json`, so run `extract_model.py` first.
+
+```powershell
+python harness\scripts\pair_columns.py "source\<report>.Report"          # list the columns
+python harness\scripts\pair_columns.py "source\<report>.Report" --apply  # write them
+```
 
 ```json
 "header": {
@@ -188,9 +231,13 @@ Pages narrower than 800 px and hidden pages get no header. A page is also left w
   "updateMeasures": ["<Table>.<Measure>"],
   "filters": [{"field": "<Table>.<Column>", "label": "<label>"}]
 },
-"fontSizes": {"chartTitle": 13},
-"fontFamily": "<font>"
+"fontSizes": {"chartTitle": 14, "cardValue": 24},
+"chartSpace": {"barGap": null},
+"titleFontFamily": "<font for titles and labels>",
+"fontFamily": "<font for numbers and everything else>"
 ```
+
+`null` in `fontSizes` or `chartSpace` leaves that property alone; `"compactCards": false` leaves cards alone.
 
 Leave `logo` out when the page background already contains it. All settings and defaults are in `scripts/project_config.py`.
 
@@ -198,7 +245,7 @@ Leave `logo` out when the page background already contains it. All settings and 
 
 ## Report Design Rules
 
-[`design/DESIGN_RULES.md`](design/DESIGN_RULES.md) covers how to present: theme, chart titles, layout and chart choice. Add the project's own rules in the file named by `designRules`; they win. Check a `.pbix` or a PBIR `.Report` folder against it (Python only, Power BI Desktop not needed):
+[`design/DESIGN_RULES.md`](design/DESIGN_RULES.md) covers how to present: theme, chart titles, layout and chart choice. Add the project's own rules in the file named by `designRules`; they win. The checker compares the fonts and sizes a visual really shows, including those from the theme, with these settings. Check a `.pbix` or a PBIR `.Report` folder against it (Python only, Power BI Desktop not needed):
 
 ```powershell
 python harness\scripts\check_report_design.py "source\<report>.pbix"
@@ -225,6 +272,12 @@ python harness\scripts\check_model.py "source\<report A>.pbix" "source\<report B
 | M8 | Measures without a description |
 | M9, M10 | Auto date/time tables; bidirectional or many-to-many relationships |
 | M11 | A date table with a fixed end date that has passed |
+| K1 | Card labels not calculated from the main measure and the compared value of their row |
+| K2 | Label colors taken from something other than that difference |
+| K3 | Change in % that is not divided by the compared value |
+| K4 | A compared value that belongs to another measure |
+| K5 | A main measure that depends on the label, color or text of its own row |
+| K6–K9 | Numbers, arrows, colors or blanks of a row that contradict the main measure (K9, a reminder: two periods with the same compared value). Needs the report open in Power BI Desktop: `python harness\scripts\check_card_values.py <Name.Report>`. `build_card.py --report` runs it by itself |
 | C1 | With two or more models: same measure name, different formula |
 
 `LỖI` makes the exit code 1; `NHẮC` needs a look. `--all` lists every item.
@@ -255,20 +308,28 @@ python harness\scripts\extract_model.py --pbix "source\<report>.pbix"
 | How the change is made | What Desktop does |
 | --- | --- |
 | Live MCP connection (`automate_measures.py --apply`, or the MCP server in `readwrite` mode) | Updates the open model directly; no files change on disk, so nothing to apply. Save with Ctrl+S. |
-| Editing PBIP files on disk (`.Report`, `.SemanticModel`) | Shows the external-changes banner. The watcher below reloads for you. |
+| Editing PBIP files on disk (`.Report`, `.SemanticModel`) | Shows the external-changes banner. The harness reloads for you, see below. |
 
-[`tools/pbi-auto-reload`](tools/pbi-auto-reload) uses Microsoft's `@microsoft/powerbi-desktop-bridge-cli`. It needs Windows, Node.js 20+, a Power BI Desktop version with Desktop Bridge, and a report saved as `.pbip` (**File > Save as**); `.pbix` files are not supported.
-
-Install once, open the `.pbip` in Power BI Desktop, then start the watcher **before** editing files:
+`sync_layout.py --apply` and `build_card.py --report` apply their changes to the open report themselves. Set `autoReload` to `false` in `harness.json` to turn this off. For edits made any other way, use [`scripts/desktop_bridge.py`](scripts/desktop_bridge.py):
 
 ```powershell
-npm install --prefix harness\tools\pbi-auto-reload
-node harness\tools\pbi-auto-reload\index.js "D:\path\to\<report>.Report"
+python harness\scripts\desktop_bridge.py status                                    # open reports, and whether they have unsaved changes
+python harness\scripts\desktop_bridge.py reload "source\<report>.Report"           # apply what is on disk now
+python harness\scripts\desktop_bridge.py refresh "source\<report>.Report"          # press "Refresh now" if Desktop shows it, and wait
+python harness\scripts\desktop_bridge.py watch "source\<report>.Report"            # apply every later edit, until Ctrl+C
+python harness\scripts\desktop_bridge.py screenshot "source\<report>.Report" output\pages  # save each page as an image
 ```
 
-- A reload discards unsaved changes in Desktop, so the watcher does not reload while Desktop reports any. Measures created over a live connection count until you press Ctrl+S.
+It needs Windows, Python, a Power BI Desktop version with Desktop Bridge, and a report saved as `.pbip` (**File > Save as**); `.pbix` files are not supported. Nothing has to be installed.
+
+- A reload discards unsaved changes in Desktop, so nothing is reloaded while Desktop reports any. Measures created over a live connection count until you press Ctrl+S.
 - Some Desktop builds (2.157.627.0, for example) always report unsaved changes. Add `--discard-unsaved` there, and only when all edits are made on disk.
 - Files with invalid JSON are not reloaded until fixed.
+- `screenshot` needs the Desktop window open, not minimized. Other windows may cover it. On a page taller than the window it shows only the top part.
+- After editing `.SemanticModel` files, add `--model` to `reload`. `watch` does this by itself.
+- If Desktop then shows "Refresh now" (calculated columns or tables have to be calculated again), `reload --model` and `watch` press it and wait. The mouse and the focus stay where they are. Save with Ctrl+S afterwards: the refresh counts as an unsaved change, so the next reload waits for it. Set `autoRefresh` to `false` to press it yourself.
+
+[`tools/pbi-auto-reload`](tools/pbi-auto-reload) is the earlier watcher, built on Microsoft's `@microsoft/powerbi-desktop-bridge-cli`. It does the same as `watch` but needs Node.js 20+.
 
 ---
 

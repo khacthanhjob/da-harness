@@ -2,7 +2,10 @@
 
 For every main measure and every period, creates
   calculation: compared value, difference, difference %
-  display:     title of the period, label ("17% ▲"), color of the label
+  display:     title of the period (left side of a row), compared value and change
+               ("1.2 tỷ (+0.2 tỷ | 17.0% ▲)", next to each other on the right side), color of the change
+Compared value and change are numbers: units, sign, rate and arrow come from their dynamic format string.
+How they are organized: harness/design/MEASURE_RULES.md
 
 1. Preview, then create the measures in the open report (save with Ctrl+S afterwards):
      python harness/scripts/build_card.py --origin "Measure A=Label A" --origin "Measure B=Label B"
@@ -10,6 +13,7 @@ For every main measure and every period, creates
      ... --validate-dax --apply    create the measures
 2. Add the card to a page of a .pbip report (PBIR format):
      ... --report "source/<Name>.Report" --page "<page>"
+   Then the rows are checked against their main measure (check_card_values.py): exit code 1 = conflicts.
 
 Settings in harness.json: cardPeriods and language (required), cardColors, lowerIsBetter.
 """
@@ -29,14 +33,33 @@ from automate_measures import (  # noqa: E402
     load_templates,
     validate_plan_dax_via_mcp,
 )
+from check_card_values import check_cards, report_findings  # noqa: E402
+from desktop_bridge import apply_changes  # noqa: E402
 from extract_model import connect_to_model, extract_full_model  # noqa: E402
 from pbi_mcp_client import PowerBIMCPClient  # noqa: E402
 from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
 from read_pbix import load_model  # noqa: E402
+from report_refs import load_refs  # noqa: E402
 
-CARD_LAYERS = ["period", "diff", "diff_pct", "label", "title", "color"]
+CARD_LAYERS = ["period", "diff", "diff_pct", "title", "compare", "change", "color"]
 VISUAL_SCHEMA = "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json"
-MARGIN, CARD_HEIGHT = 24, 180
+MARGIN = 24
+# Fits the default font sizes: the main value with its name, then one row per period.
+CARD_BASE_HEIGHT, CARD_ROW_HEIGHT = 96, 22
+# Without these, themes leave wide margins and a gap above the rows.
+CARD_SPACE: Dict[str, Dict[str, Any]] = {
+    "padding": {
+        "paddingSelection": "Custom", "paddingIndividual": True,
+        "topMargin": 10, "bottomMargin": 10, "leftMargin": 14, "rightMargin": 14,
+    },
+    "spacing": {"verticalSpacing": 0},
+    "referenceLabelLayout": {
+        "customizePadding": True, "paddingBeforeDivider": 2, "paddingAfterDivider": 4, "labelSpace": 2,
+    },
+}
+# Width of the compared value, in % of the row. Power BI gives the period and the change equal halves of the rest,
+# so a wider value cuts off the change.
+VALUE_AREA = 15
 
 
 def plan_cards(
@@ -85,6 +108,10 @@ def literal(value: Any) -> Dict[str, Any]:
     return {"expr": {"Literal": {"Value": text}}}
 
 
+def literals(values: Dict[str, Any]) -> Dict[str, Any]:
+    return {name: literal(value) for name, value in values.items()}
+
+
 def card_visual(
     cards: List[Dict[str, Any]], labels: List[str], tables: Dict[str, str], position: Dict[str, float]
 ) -> Dict[str, Any]:
@@ -98,7 +125,17 @@ def card_visual(
 
     projections = []
     references: Dict[str, List[Dict[str, Any]]] = {
-        "referenceLabel": [], "referenceLabelTitle": [], "referenceLabelDetail": []
+        "referenceLabel": [], "referenceLabelTitle": [],
+        # Power BI puts the detail right next to the value. Without the transparency it gets a grey background.
+        "referenceLabelDetail": [{
+            # Display units would scale the numbers a second time.
+            "properties": literals(
+                {"show": True, "detailTransparency": 100, "detailDisplayUnits": 1, "showBlankAs": " "}),
+            "selector": {"id": "default"},
+        }],
+        "referenceLabelValue": [{
+            "properties": literals({"valueDisplayUnits": 1, "showBlankAs": "–"}), "selector": {"id": "default"},
+        }],
     }
     for card, label in zip(cards, labels):
         origin = card["origin"]
@@ -111,22 +148,19 @@ def card_visual(
             # Values that come from a measure need a selector that covers the data.
             data = {"data": [{"dataViewWildcard": {"matchingOption": 0}}], **fixed}
             references["referenceLabel"].append(
-                {"properties": {"value": bound(names["period"])}, "selector": {**data, "order": order}}
+                {"properties": {"value": bound(names["compare"])}, "selector": {**data, "order": order}}
             )
             references["referenceLabelTitle"] += [
                 {"properties": {"titleContentType": literal("custom")}, "selector": fixed},
                 {"properties": {"titleText": bound(names["title"])}, "selector": data},
             ]
-            references["referenceLabelDetail"] += [
-                {"properties": {"show": literal(True)}, "selector": fixed},
-                {
-                    "properties": {
-                        "detailValue": bound(names["label"]),
-                        "detailFontColor": {"solid": {"color": bound(names["color"])}},
-                    },
-                    "selector": data,
+            references["referenceLabelDetail"].append({
+                "properties": {
+                    "detailValue": bound(names["change"]),
+                    "detailFontColor": {"solid": {"color": bound(names["color"])}},
                 },
-            ]
+                "selector": data,
+            })
     default = {"id": "default"}
     return {
         "$schema": VISUAL_SCHEMA,
@@ -141,8 +175,14 @@ def card_visual(
                     "maxTiles": {"expr": {"Literal": {"Value": f"{len(cards)}L"}}},
                 }}],
                 "divider": [{"properties": {"show": literal(False)}, "selector": default}],
+                "padding": [{"properties": literals(CARD_SPACE["padding"]), "selector": default}],
+                "spacing": [{"properties": literals(CARD_SPACE["spacing"]), "selector": default}],
                 "referenceLabelLayout": [{
-                    "properties": {"style": literal("tabular"), "arrangement": literal("rows")}, "selector": default,
+                    "properties": {
+                        **literals(CARD_SPACE["referenceLabelLayout"]),
+                        "style": literal("tabular"), "arrangement": literal("rows"), "valueArea": literal(VALUE_AREA),
+                    },
+                    "selector": default,
                 }],
                 **references,
             },
@@ -191,7 +231,7 @@ def add_card(
                 for p in page_file.parent.glob("visuals/*/visual.json")]
         position = {
             "x": MARGIN, "y": MARGIN, "z": max(used, default=0) + 1,
-            "width": page["width"] - 2 * MARGIN, "height": CARD_HEIGHT,
+            "width": page["width"] - 2 * MARGIN, "height": CARD_BASE_HEIGHT + CARD_ROW_HEIGHT * max(len(card["periods"]) for card in plan["cards"]),
         }
     visual["position"] = {**position, **place}
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -205,8 +245,8 @@ def print_plan(plan: Dict[str, Any]) -> None:
     for card in plan["cards"]:
         print(f"\n[{card['origin']}]")
         for names in card["periods"]:
-            for layer in CARD_LAYERS:
-                print(f"  {marks[action[names[layer]]]:<9} {layer:<9} {names[layer]}")
+            for layer, name in names.items():
+                print(f"  {marks[action[name]]:<9} {layer:<9} {name}")
     print()
 
 
@@ -269,7 +309,12 @@ def main() -> int:
             place = {k: getattr(args, k) for k in ("x", "y", "width", "height") if getattr(args, k) is not None}
             path = add_card(args.report, args.page, plan, [label for _, label in args.origin], place)
             print(f"Đã ghi card vào {path}")
-            return 0
+            if config["autoReload"]:
+                print(apply_changes(args.report)[1])
+            if args.model:
+                print("Chưa kiểm tra ngữ nghĩa: cần báo cáo đang mở. Chạy check_card_values.py khi đã mở.")
+                return 0
+            return report_findings(*check_cards(model, load_refs(args.report), config, args.instance, args.page))
         if args.validate_dax or args.apply:
             run_in_desktop(plan, args.instance, args.validate_dax, args.apply)
     except (OSError, ValueError, RuntimeError) as error:

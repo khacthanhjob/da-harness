@@ -24,8 +24,10 @@ SELECT t.Name AS tableName, COALESCE(c.ExplicitName, c.InferredName) AS name, c.
 FROM [Column] c JOIN [Table] t ON t.ID = c.TableID ORDER BY c.ID"""
 MEASURES = """
 SELECT t.Name AS tableName, m.Name AS name, m.Expression AS expression, m.Description AS description,
-       m.FormatString AS formatString, m.IsHidden AS isHidden, m.DisplayFolder AS displayFolder
+       m.FormatString AS formatString, m.IsHidden AS isHidden, m.DisplayFolder AS displayFolder, m.ID AS id
 FROM Measure m JOIN [Table] t ON t.ID = m.TableID ORDER BY m.ID"""
+MEASURE = 8  # ObjectType
+DYNAMIC_FORMATS = f"SELECT ObjectID AS id, Expression AS expression FROM FormatStringDefinition WHERE ObjectType = {MEASURE}"
 RELATIONSHIPS = """
 SELECT r.Name AS name, r.IsActive AS isActive, r.CrossFilteringBehavior AS crossFilter,
        ft.Name AS fromTable, COALESCE(fc.ExplicitName, fc.InferredName) AS fromColumn, r.FromCardinality AS fromCard,
@@ -85,8 +87,13 @@ def read_pbix(path: Path) -> Dict[str, Any]:
         for c in rows(COLUMNS)
         if c["type"] != COLUMN_ROW_NUMBER and c["tableName"] in known
     ]
+    try:
+        formats = {r["id"]: r["expression"] or "" for r in rows(DYNAMIC_FORMATS)}
+    except Exception:  # models of an older compatibility level do not have this table
+        formats = {}
     measures = [
-        {**{k: v or "" for k, v in m.items() if k != "isHidden"}, "isHidden": bool(m["isHidden"])}
+        {**{k: v or "" for k, v in m.items() if k not in ("isHidden", "id")}, "isHidden": bool(m["isHidden"]),
+         "formatStringExpression": formats.get(m["id"], "")}
         for m in rows(MEASURES)
     ]
     relationships = [
