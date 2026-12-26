@@ -55,10 +55,11 @@ class PlaceTest(unittest.TestCase):
         return place_line(self.dir, {"displayName": page, "width": 1920, "height": 1080}, config(**values))
 
     def test_right_and_left_corner(self):
-        self.add("c", "lineChart", "A.x")
+        self.add("f", "slicer", "A.x", y=12, height=72)
+        self.add("c", "lineChart", "A.x", y=116)
         for corner, x in (("right", 1920 - 24 - 320), ("left", 24)):
             item, reason = self.place(corner=corner)
-            self.assertEqual((item.position["x"], item.position["y"], reason), (x, 56, ""))
+            self.assertEqual((item.position["x"], item.position["y"], reason), (x, 90, ""))
             self.assertEqual(item.fields, ["KPI.All"])
         self.assertEqual(self.place("Trang B")[0].fields, ["KPI.Old"])
 
@@ -75,10 +76,10 @@ class PlaceTest(unittest.TestCase):
 
     def test_skipped(self):
         self.assertIsNone(self.place()[0])  # nothing on the page
-        self.add("s", "slicer", "A.x", x=1500, y=0, height=80)
+        self.add("s", "slicer", "A.x", x=24, y=0, height=80)
         self.assertIsNone(self.place()[0])  # only a filter
         self.add("c", "lineChart", "A.x")
-        item, reason = self.place()
+        item, reason = self.place(y=50)
         self.assertIsNone(item)
         self.assertIn("slicer", reason)
 

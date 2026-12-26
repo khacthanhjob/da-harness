@@ -1,4 +1,4 @@
-"""Show up to which day the data goes, in a top corner of every page (rule D1).
+"""Show up to which day the data goes, between the header and the content of every page (rule D1).
 
   "Dữ liệu mới nhất: 24/12/2026 (2 ngày trước)"
 
@@ -8,7 +8,8 @@ Usage:
   python harness/scripts/update_line.py <Name.Report> --apply     # put the line on the pages (save the measures first)
 
 Settings in harness.json, under `updateLine`:
-  corner ("left" or "right"), y (null = bottom of the header), width, height; the side margin is header.x
+  corner ("left" or "right"), y (null = middle of the gap below the header, so run
+  header_gap.py first), width, height; the side margin is header.x
   lines: [{"measure": "<Table>.<Measure>", "dates": ["<Table>[<Column>]", ...], "label": "...", "pages": ["<page>"]}]
 A line without `pages` is for every page that no other line names. With several `dates`, the oldest of their last days
 is shown, so the line never promises more than every source has. `dates` can be left out for a measure that exists.
@@ -27,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from automate_measures import apply_plan_via_mcp, validate_plan_dax_via_mcp  # noqa: E402
 from desktop_bridge import apply_changes  # noqa: E402
 from extract_model import connect_to_model  # noqa: E402
+from header_gap import header_and_body  # noqa: E402
 from pbi_mcp_client import PowerBIMCPClient  # noqa: E402
 from project_config import DEFAULTS, ConfigError, ProjectConfig, load_config  # noqa: E402
 from sync_layout import (  # noqa: E402
@@ -150,7 +152,12 @@ def place_line(page_dir: Path, page: Dict[str, Any], config: ProjectConfig) -> T
     item.data["visual"] = visual
     width, height = settings["width"], settings["height"]
     x = header["x"] if settings["corner"] == "left" else page["width"] - header["x"] - width
-    y = settings["y"] if settings["y"] is not None else header["y"] + header["height"] - height
+    y = settings["y"]
+    if y is None:
+        found = header_and_body([(i.type, i.position["y"], i.position["y"] + i.position["height"])
+                                 for i in shown if i not in lines and "parentGroupName" not in i.data])
+        bottom = found[0] if found else header["y"] + header["height"]
+        y = bottom + (config["headerGap"] - height) / 2
     item.place(x, y, width, height)
     for other in shown:
         p = other.position

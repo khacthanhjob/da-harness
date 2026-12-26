@@ -53,7 +53,7 @@ Found from the current folder upwards. Every setting is optional; command-line f
 | `pageWidth`, `visualGap` | `1920`, `16` | Page width and smallest distance between visuals, in px. The page height is free |
 | `headerGap` | `32` | Distance from the title and filters to the first chart or card, in px (rule L8) |
 | `companionColumnWidth` | `64` | Width in px of a table column that adds meaning to the measure before it (rule L7) |
-| `updateLine` | right corner, no lines | "Data updated" line of each page (rule D1) |
+| `updateLine` | left, no lines | "Data updated" line of each page (rule D1) |
 | `cardPeriods`, `cardColors`, `lowerIsBetter` | `[]`, green/red/gray, `[]` | See [KPI Cards](#kpi-cards) |
 | `header`, `fontSizes`, `fontFamily`, `titleFontFamily`, `chartSpace`, `compactCards` | See `scripts/project_config.py` | See [Header, Font Sizes and Visual Sizes](#header-font-sizes-and-visual-sizes) |
 | `yoyMode` | `"standard"` | `standard` or `maxdate` |
@@ -192,11 +192,11 @@ python harness\scripts\sync_layout.py "source\<report>.Report" --apply  # write 
 
 Pages narrower than 800 px and hidden pages get no header. A page is also left without one when a chart or card is in the way.
 
-`update_line.py` puts a line such as "Latest data: 12/24/2026 (2 days ago)" in a top corner of every page with data (rule D1). Declare the date columns of each source in `harness.json`; with several, the oldest last day is shown.
+`update_line.py` puts a line such as "Latest data: 12/24/2026 (2 days ago)" on the left of every page with data, in the middle of the gap between the filters and the first chart (rule D1). Run `header_gap.py` first. Declare the date columns of each source in `harness.json`; with several, the oldest last day is shown.
 
 ```json
 "updateLine": {
-  "corner": "right", "y": 78, "width": 320,
+  "corner": "left", "width": 320,
   "lines": [
     {"measure": "<Table>.<Measure>", "dates": ["<Table>[<Date column>]"]},
     {"measure": "<Table>.<Measure B>", "dates": ["<Table B>[<Date column>]"], "pages": ["<page>"]}
