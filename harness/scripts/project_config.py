@@ -62,6 +62,8 @@ DEFAULTS: Dict[str, Any] = {
     "header": {
         # Side margin, top of the first row, its height, the space to the filters below it and their height.
         "x": 24, "y": 12, "height": 52, "rowGap": 12, "filterHeight": 72,
+        # Sets of buttons are taller: their name stands above them.
+        "buttonHeight": 104,
         # Width of one page in the page navigation.
         "navigationTabWidth": 140,
         # {"path", "width", "height"}; null = the logo another page has, if any.

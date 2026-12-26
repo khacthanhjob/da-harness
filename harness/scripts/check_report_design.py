@@ -260,6 +260,11 @@ def check_filter_order(page: Page, filters: List[Visual], config: ProjectConfig)
         kinds = ["date" if dates and v.filter_field.partition(".")[0].casefold() == dates else v.filter_kind for v in row]
         if kinds != sorted(kinds, key=KINDS.index):
             return [(ERROR, "L9", "bộ lọc sai thứ tự: cần nút bấm, rồi dropdown, cuối cùng là bộ lọc ngày")]
+        sets = [v for v in row if v.type == "advancedSlicerVisual"]
+        if any(not v.title or not v.title_shown for v in sets):
+            return [(ERROR, "L11", "nhóm nút chưa có nhãn ở trên")]
+        if any(b.x - a.x - a.width < 2 * config["visualGap"] - TOLERANCE_PX for a, b in zip(sets, sets[1:])):
+            return [(ERROR, "L11", f"hai nhóm nút quá sát nhau, cần ít nhất {2 * config['visualGap']:g} px")]
         if kinds[-1] == "date" and abs(row[-1].x + row[-1].width - right) > MISALIGN_PX:
             return [(ERROR, "L9", "bộ lọc ngày chưa nằm sát góc phải của trang")]
     return []

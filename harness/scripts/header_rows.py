@@ -3,6 +3,8 @@
   Row 1: logo | page title                                  page navigation
   Row 2: button filters, dropdown filters                      date filters
 
+Every set of buttons shows its name above it and stands apart from the next set (rule L11).
+
 Existing parts are moved and kept, with their selections. A missing title is created; a missing logo or page navigation
 is copied from another page (navigation only when the report has several pages). Everything below moves by the same
 distance, and the page height with it. A page whose filters do not fit in one row is left as it is.
@@ -69,7 +71,10 @@ def rows_of(items: List[Any], top: Any, height: Any) -> List[List[Any]]:
 
 
 def filter_places(filters: List[Item], left: float, right: float, gap: float, dates: str) -> Optional[List[Tuple[Item, float]]]:
-    """(filter, x) in reading order, keeping the order inside each kind; None when they do not fit."""
+    """(filter, x) in reading order, keeping the order inside each kind; None when they do not fit.
+
+    Each set of buttons is a group of its own: buttons of two sets would look like one set otherwise.
+    """
     groups: Dict[str, List[Item]] = {kind: [] for kind in KINDS}
     for item in filters:
         kind = filter_kind(item.type, item.data["visual"].get("objects", {}), next(iter(item.fields), ""), dates)
@@ -78,26 +83,40 @@ def filter_places(filters: List[Item], left: float, right: float, gap: float, da
     def size(group: List[Item]) -> float:
         return sum(i.position["width"] for i in group) + gap * (len(group) - 1)
 
-    used = [group for group in groups.values() if group]
+    sets = [("button", [item]) for item in groups["button"]]
+    used = [(kind, group) for kind, group in sets + [(kind, groups[kind]) for kind in KINDS[1:]] if group]
     between = 2 * gap  # groups stand further apart than the filters inside one
     if len(used) > 1:
-        between = min(between, (right - left - sum(map(size, used))) / (len(used) - 1))
-    if used and (between < gap or size(used[0]) > right - left):
+        between = min(between, (right - left - sum(size(group) for _, group in used)) / (len(used) - 1))
+    if used and (between < gap or size(used[0][1]) > right - left):
         return None
     places, x = [], left
-    for kind in KINDS:
-        if kind == "date" and groups[kind]:
-            x = right - size(groups[kind])
-        for item in groups[kind]:
+    for kind, group in used:
+        if kind == "date":
+            x = right - size(group)
+        for item in group:
             places.append((item, round(x, 2)))
             x += item.position["width"] + gap
-        x += between - gap if groups[kind] else 0
+        x += between - gap
     return places
 
 
 def text_drop(row: float, size: Optional[float]) -> int:
     """How far to lower the title: a text box writes from its top, after 5 px of padding, not in the middle."""
     return max(0, round(row / 2 - 5 - 0.5 * size * 4 / 3)) if size else 0
+
+
+def label_buttons(item: Item, size: Optional[float], family: Optional[str]) -> None:
+    """Show the name of a set of buttons above it, in the style of the other filter labels."""
+    containers = item.data["visual"].setdefault("visualContainerObjects", {})
+    title: Dict[str, Any] = {}
+    for entry in containers.get("title", []):
+        title.update(entry.get("properties", {}))
+    if "text" not in title:
+        set_property(containers, "title", "text", next(iter(item.fields), "").partition(".")[2])
+    for name, value in (("show", True), ("bold", True), ("fontSize", size), ("fontFamily", family)):
+        if value:
+            set_property(containers, "title", name, value)
 
 
 # --- Header ----------------------------------------------------------------
@@ -234,10 +253,15 @@ def build_header(
 
     bottom = y + row
     if places:
+        sizes = {**DEFAULTS["fontSizes"], **config["fontSizes"]}
         for item, x in places:
-            item.place(x, bottom + header["rowGap"], item.position["width"], header["filterHeight"])
+            buttons = item.type == "advancedSlicerVisual"
+            if buttons:
+                label_buttons(item, sizes["filterLabel"], config["titleFontFamily"] or config["fontFamily"])
+            item.place(x, bottom + header["rowGap"], item.position["width"],
+                       header["buttonHeight" if buttons else "filterHeight"])
             order.append(item)
-        bottom += header["rowGap"] + header["filterHeight"]
+        bottom += header["rowGap"] + max(item.position["height"] for item, _ in places)
     for number, item in enumerate(order):  # the Tab key follows the reading order
         item.position["tabOrder"] = number
 
